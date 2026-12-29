@@ -15,7 +15,8 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    # A release may wait for someone to approve its signature.
+    timeout-minutes: ${{ github.ref_type == 'tag' && 180 || 25 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,6 +30,11 @@ jobs:
         shell: bash
         run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
+      - name: Build x64 Windows media helpers
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          node scripts/build-inventory.mjs --required
       - name: Code style
         run: npx prettier --check app desktop integrations scripts tests
       - name: Known security problems
@@ -42,11 +48,68 @@ jobs:
         env:
           FILE: ${{ secrets.YOUTUBE_APP_JSON }}
         run: if [ -n "$FILE" ]; then printf '%s' "$FILE" > youtube-app.json; fi
+      # Signed only for a release, and only when a certificate is configured. See docs/code-signing.md.
       - name: Installer and zip
-        run: npx electron-builder --win --publish never
+        run: node scripts/package.mjs
+        env:
+          CSC_LINK: ${{ github.ref_type == 'tag' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ github.ref_type == 'tag' && secrets.CSC_KEY_PASSWORD || '' }}
+          AZURE_TENANT_ID: ${{ github.ref_type == 'tag' && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_CLIENT_ID: ${{ github.ref_type == 'tag' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ github.ref_type == 'tag' && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_SIGN_ENDPOINT: ${{ github.ref_type == 'tag' && vars.AZURE_SIGN_ENDPOINT || '' }}
+          AZURE_SIGN_ACCOUNT: ${{ github.ref_type == 'tag' && vars.AZURE_SIGN_ACCOUNT || '' }}
+          AZURE_SIGN_PROFILE: ${{ github.ref_type == 'tag' && vars.AZURE_SIGN_PROFILE || '' }}
+          AZURE_SIGN_PUBLISHER: ${{ github.ref_type == 'tag' && vars.AZURE_SIGN_PUBLISHER || '' }}
+      # SignPath signs the programs first, then the installer that is made from them.
+      - name: Programs for SignPath
+        id: unsigned-app
+        if: github.ref_type == 'tag' && vars.SIGNPATH_PROJECT != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app
+          path: |
+            dist/win-unpacked/Vopicast.exe
+            dist/win-unpacked/resources/app/build/*.exe
+          retention-days: 1
+      - name: Sign the programs
+        if: steps.unsigned-app.outputs.artifact-id != ''
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist/win-unpacked
+      - name: Installer from the signed programs
+        if: steps.unsigned-app.outputs.artifact-id != ''
+        run: node scripts/package.mjs --prepackaged dist/win-unpacked
+      - name: Installer for SignPath
+        id: unsigned-installer
+        if: steps.unsigned-app.outputs.artifact-id != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installer
+          path: dist/Vopicast-Setup.exe
+          retention-days: 1
+      - name: Sign the installer
+        if: steps.unsigned-installer.outputs.artifact-id != ''
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist
       - name: The packaged app opens
         run: npm run packaged
-      # Tests that need a sound card or a game in front are left to a real PC.
+      # Tests that need a sound card, a video encoder or a game in front are left to a real PC.
       - name: Tests in the real window
         shell: bash
         run: |

@@ -1,3 +1,4 @@
+import { Standby } from '../components/Standby'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { renderProgram } from '../media/compositor.mjs'
 import { createMixer } from '../media/mixer.mjs'
@@ -12,6 +13,7 @@ import { HeardNote } from '../components/HeardNote'
 import { Header } from '../components/Header'
 import { Mixer } from '../components/Mixer'
 import { QuickStart } from '../components/QuickStart'
+import { Readiness } from '../components/Readiness'
 import { SceneDesigner } from '../components/SceneDesigner'
 import { SceneEditor } from '../components/SceneEditor'
 import { SceneShelf } from '../components/SceneShelf'
@@ -33,6 +35,7 @@ import { useAssistant } from './useAssistant'
 import { useChat } from './useChat'
 import { useClips } from './useClips'
 import { useEchoGuard } from './useEchoGuard'
+import { useHandover } from './useHandover'
 import { useExtras } from './useExtras'
 import { useMusic } from './useMusic'
 import { useNews } from './useNews'
@@ -58,7 +61,9 @@ export default function Studio() {
   const details = useRef(null)
   const clipList = useRef(null)
   const reportCard = useRef(null)
+  const readiness = useRef(null)
   const [desktop, setDesktop] = useState(null)
+  const [hold, setHold] = useState(null)
   const [options, update] = useOptions()
   const [scene, setScene] = useState('intro')
   const [muted, setMuted] = useState({})
@@ -168,6 +173,13 @@ export default function Studio() {
       overlay.current,
     )
   }, [options, active, scene, !!phase, chat.moving, extras.logo, pictures.version])
+  useHandover({
+    ...{ desktop, media, options, scene, active, volume, width },
+    on: outputs.streams.some(({ slot, protected: safe }) => slot === 'live' && safe),
+    devices: sources.devices,
+    logo: extras.logo,
+    version: pictures.version,
+  })
   // A second platform with another shape gets a picture of its own from the same sources.
   const { second } = outputs
   useEffect(() => {
@@ -331,7 +343,7 @@ export default function Studio() {
     // Otherwise the first platform gets the outline and looks chosen.
     goLive.current.querySelector('[aria-pressed=true]')?.focus()
   }
-  useNews({ desktop, options, busy: outputs.busy, say, openGoLive })
+  useNews({ desktop, options, busy: outputs.busy, say, openGoLive, setHold })
   const assistant = useAssistant({
     desktop,
     say,
@@ -484,7 +496,9 @@ export default function Studio() {
         music={music.playing}
         openReport={report.last && (() => reportCard.current.showModal())}
       />
+      <Readiness {...{ desktop, options, update, media, phase, openGoLive }} dialog={readiness} />
       <StreamReport report={report} dialog={reportCard} />
+      {hold && <Standby {...{ hold, desktop, outputs, picture }} dismiss={() => setHold(null)} />}
       <LiveCheck {...{ outputs, desktop, youtube }} />
       <StreamDetails {...{ youtube, options }} seen={youtube.seen} dialog={details} />
       <ClipsDialog clips={clips} dialog={clipList} />
@@ -502,12 +516,21 @@ export default function Studio() {
       <Settings
         {...{ settings, options, update, desktop, phase, labels, active, pending }}
         blocked={blocked}
+        checkSetup={() => {
+          settings.current.close()
+          readiness.current.showModal()
+        }}
         devices={sources.devices}
+        refresh={sources.refresh}
       />
       <StreamDialog
         {...{ desktop, scenes, scene, options, update, active, volume, toggle, pending }}
         {...{ youtube, twitch, openDetails, sources, setScene, setTall }}
         dialog={goLive}
+        checkSetup={() => {
+          goLive.current.close()
+          readiness.current.showModal()
+        }}
         start={outputs.start}
         recording={recording}
         music={!!music.songs.length && options.musicOn}

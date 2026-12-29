@@ -76,7 +76,7 @@ Windows x64 desktop studio with local MP4 recording and live H.264/AAC output. U
 
 ## When something breaks
 
-If the window crashes, Vopicast finishes the recording, opens the window again and says what happened. A stream ends in that case, because the picture came from that window. Faults are written to `problems.log` in the settings folder without keys, server addresses or your Windows user name, and never sent. Settings opens the file. `npm run crash` breaks the window on purpose and checks all of this.
+If the window crashes, Vopicast finishes the recording, opens the window again and says what happened. A stream to your main platform goes on meanwhile, because a separate program takes it over (see [broadcasting](broadcasting/README.md)). A second platform ends. Faults are written to `problems.log` in the settings folder without keys, server addresses or your Windows user name, and never sent. Settings opens the file. `npm run crash` breaks the window on purpose and checks all of this.
 
 ## New versions
 

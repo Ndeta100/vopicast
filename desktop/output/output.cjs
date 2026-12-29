@@ -5,6 +5,8 @@ const fs = require('node:fs')
 const ffmpeg = require('ffmpeg-static')
 const { args, recordArgs, indexRecording } = require('./encoder.cjs')
 const hardware = require('./hardware.cjs')
+const { Timeline, standby } = require('./continuity.cjs')
+const { createBroadcaster } = require('./broadcaster.cjs')
 const bindClips = require('./clips.cjs')
 const createVault = require('../accounts/destination.cjs')
 const bindTwitch = require('../accounts/twitch-window.cjs')
@@ -26,6 +28,8 @@ const PAGES = {
   'google-access': 'https://myaccount.google.com/permissions',
 }
 
+const heights = { 720: 1280, 1080: 1920, 1280: 720, 1920: 1080 }
+
 module.exports = function bindOutput(win, bridge, log) {
   const contents = win.webContents
   // Every output is independent, so an outage at one platform cannot damage the others.
@@ -41,6 +45,7 @@ module.exports = function bindOutput(win, bridge, log) {
     console.warn('Vopicast output failed', reason)
     log.write('Output failed', `${job.kind}: ${reason}`)
     job.failed = true
+    if (job.slate) setImmediate(() => finish(job.kind))
     job.child?.kill()
     job.stream.destroy()
     status({ type: 'failed', kind: job.kind, reason })
@@ -48,6 +53,9 @@ module.exports = function bindOutput(win, bridge, log) {
   const youtube = bindYoutube(win, bridge)
   const twitch = bindTwitch(win, bridge)
   bindClips(win, bridge, log)
+  const broadcaster = createBroadcaster(log)
+  bridge.on('output:handover', broadcaster.describe)
+  bridge.on('output:layers', broadcaster.layers)
   const vault = createVault(app.getPath('userData'), safeStorage)
   handle('page', (id) => Object.hasOwn(PAGES, id) && shell.openExternal(PAGES[id]))
   handle('servers', () => vault.servers())
@@ -55,6 +63,32 @@ module.exports = function bindOutput(win, bridge, log) {
   handle('forget', (server) => vault.clear(server))
   handle('start', async (options) => {
     const kind = options.live ? (options.second ? 'live2' : 'live') : 'record'
+    if (options.resume) {
+      const job = jobs[kind]
+      if (
+        !job?.slate ||
+        job.ending ||
+        job.failed ||
+        closing ||
+        !options.encoded ||
+        job.width !== options.width ||
+        job.fps !== options.fps
+      )
+        return {
+          ok: false,
+          note: 'Cannot resume this stream. Check the original quality and orientation.',
+        }
+      job.slate()
+      job.slate = null
+      clearTimeout(job.deadline)
+      // The part recorded without the window is complete. A new recording starts from the studio.
+      if (jobs.record?.continued) finish('record')
+      protect(job)
+      job.wrote = 0
+      job.ready = false
+      job.timeout = setTimeout(() => fail(job, 'Connection timed out'), 25000)
+      return { ok: true }
+    }
     if (jobs[kind] || starting.has(kind) || closing)
       return { ok: false, note: 'Vopicast is still busy. Try again in a moment.' }
     starting.add(kind)
@@ -83,8 +117,26 @@ module.exports = function bindOutput(win, bridge, log) {
       } catch {
         return { ok: false, note: 'Check the server address and stream key, then try again.' }
       }
-      console.log('Streaming encoder', codec)
+      job.encoder = options.encoded ? 'WebCodecs' : codec
+      console.log('Streaming encoder', job.encoder)
       launch(job, argv, options.encoded ? null : codec)
+      if (
+        options.continuity &&
+        options.encoded &&
+        kind === 'live' &&
+        [30, 60].includes(options.fps) &&
+        [720, 1080, 1280, 1920].includes(options.width)
+      ) {
+        const timeline = new Timeline()
+        job.stream.on('error', () => fail(job))
+        timeline.pipe(job.stream)
+        job.stream = timeline
+        job.width = options.width
+        job.fps = options.fps
+        job.platform = options.platform
+        job.kbps = options.kbps
+        protect(job)
+      }
     } else {
       const extension = options.encoded ? '.mp4' : '.webm'
       const now = new Date()
@@ -109,7 +161,8 @@ module.exports = function bindOutput(win, bridge, log) {
         filePath = filePath.replace(extension, '-' + Date.now() + extension)
       if (options.encoded) {
         job.file = filePath
-        launch(job, recordArgs(filePath))
+        const stems = Array.isArray(options.stems) && options.stems.length < 8 && options.stems
+        launch(job, recordArgs(filePath, stems && stems.map((name) => String(name).slice(0, 40))))
       } else {
         job.stream = fs.createWriteStream(filePath, { flags: options.auto ? 'wx' : 'w' })
         job.done = new Promise((resolve) => job.stream.once('close', resolve))
@@ -120,6 +173,21 @@ module.exports = function bindOutput(win, bridge, log) {
     job.stream.on('error', (error) => fail(job, job.reason || 'Output write failed ' + error.code))
     return { ok: true }
   }
+  // The program that can take over is ready a moment after the stream starts.
+  function protect(job) {
+    job.native = false
+    broadcaster.start({ ...job, height: heights[job.width] }, () => {
+      job.native = true
+      if (job.ready && jobs[job.kind] === job) tellSending(job)
+    })
+  }
+  const tellSending = (job) =>
+    status({
+      type: 'sending',
+      kind: job.kind,
+      encoder: job.encoder,
+      protected: job.width && (job.native ? 'live' : 'standby'),
+    })
   function launch(job, argv, codec) {
     const { kind } = job
     const child = spawn(ffmpeg, argv, {
@@ -169,21 +237,25 @@ module.exports = function bindOutput(win, bridge, log) {
       if (kind !== 'record' && jobs[kind] === job && !job.ready && flowing) {
         job.ready = true
         clearTimeout(job.timeout)
-        status({ type: 'sending', kind })
+        tellSending(job)
       }
     })
     if (kind !== 'record') job.timeout = setTimeout(() => fail(job, 'Connection timed out'), 25000)
   }
   handle('write', ({ kind, chunk }) => {
     const job = jobs[kind]
-    if (!job || job.failed || job.ending || !(chunk instanceof ArrayBuffer)) return false
+    if (!job || job.failed || job.ending || job.slate || !(chunk instanceof ArrayBuffer))
+      return false
     return new Promise((resolve) => {
+      job.writing = true
       const timer = setTimeout(() => {
         fail(job, 'Encoder or disk stalled')
         resolve(false)
       }, 15000)
       job.stream.write(Buffer.from(chunk), (error) => {
         clearTimeout(timer)
+        job.writing = false
+        job.wrote = Date.now()
         resolve(!error && !job.failed)
       })
     })
@@ -196,6 +268,10 @@ module.exports = function bindOutput(win, bridge, log) {
   }
   async function complete(kind, job) {
     job.ending = true
+    clearTimeout(job.deadline)
+    job.slate?.()
+    job.slate = null
+    if (kind === 'live') broadcaster.stop()
     clearTimeout(job.timeout)
     job.stream.end()
     const timer = setTimeout(() => fail(job), 8000)
@@ -204,6 +280,7 @@ module.exports = function bindOutput(win, bridge, log) {
     if (powerSaveBlocker.isStarted(job.wake)) powerSaveBlocker.stop(job.wake)
     if (job.file && !job.failed) await indexRecording(job.file)
     if (jobs[kind] === job) jobs[kind] = null
+    status({ type: 'finished', kind })
     if (closing === 'stopping' && !busy()) setImmediate(() => win.isDestroyed() || win.destroy())
     return !job.failed
   }
@@ -233,7 +310,80 @@ module.exports = function bindOutput(win, bridge, log) {
       if (!win.isDestroyed()) win.destroy()
     }, 12000)
   }
+  // A window can also freeze without breaking. Viewers would see a still picture, so after five
+  // seconds it counts as broken. A slow connection does not: then a write is still waiting.
+  let checked = Date.now()
+  const watch = setInterval(() => {
+    const now = Date.now()
+    const slept = now - checked > 4000
+    checked = now
+    const job = jobs.live
+    if (!job?.wrote || job.slate || job.ending || job.failed || job.writing || closing) return
+    if (slept) return (job.wrote = now)
+    if (now - job.wrote < 5000 || !broadcaster.ready() || contents.isDestroyed()) return
+    job.wrote = 0
+    log.write('The window froze during a stream')
+    contents.forcefullyCrashRenderer()
+  }, 1000)
+  win.on('closed', () => {
+    clearInterval(watch)
+    broadcaster.stop()
+  })
+
+  const held = (job) => ({
+    // Without an end when the real picture goes on.
+    until: job.until,
+    platform: job.platform,
+    kbps: job.kbps,
+    width: job.width,
+    fps: job.fps,
+    recording: !!jobs.record,
+  })
+  function stand(job) {
+    const expire = () => {
+      if (jobs.live === job && job.slate) finish('live')
+    }
+    job.slate = standby(job.stream, job.width, job.fps, expire)
+    job.deadline = setTimeout(expire, 60000)
+    job.until = Date.now() + 60000
+  }
+  // Keeps recording while the window restarts, as a second file. The first one is finished safely.
+  async function goOnRecording(source) {
+    const result = await open('record', { encoded: true, auto: true }).catch(() => null)
+    const job = jobs.record
+    if (!result?.ok || !job) return source.resume()
+    job.continued = true
+    source.pipe(job.stream)
+  }
   return {
+    async recover() {
+      const job = jobs.live
+      const usable = !closing && job?.width && job.ready && !job.failed && !job.ending
+      // The window broke again while the broadcaster is on air. Viewers notice nothing.
+      if (usable && job.slate && broadcaster.onAir()) return held(job)
+      if (usable && !job.slate) {
+        const recording = !!jobs.record
+        const taken = broadcaster.takeOver(job.stream, () => {
+          // The broadcaster failed too, so viewers get the standby picture.
+          if (jobs.live !== job || !job.slate) return
+          log.write('Broadcaster', 'Switched to the standby picture')
+          stand(job)
+          if (jobs.record?.continued) finish('record')
+          status({ type: 'hold', hold: held(job) })
+        })
+        if (taken) {
+          job.slate = taken.stop
+          job.until = null
+          log.write('Broadcaster', 'Took over the stream')
+        } else stand(job)
+        await Promise.all(['record', 'live2'].map(finish))
+        if (taken && recording && job.slate) await goOnRecording(taken.copy)
+        else taken?.copy.resume()
+        if (job.slate) return held(job)
+      }
+      await Promise.all(Object.keys(jobs).map(finish))
+      return null
+    },
     active: () => ({ live: isLive(), record: !!jobs.record }),
     finishAll: () => Promise.all(Object.keys(jobs).map(finish)),
   }

@@ -129,7 +129,8 @@ static class ScreenHelper {
   static void Start() {
     int level;
     // The card Vopicast draws with, because a picture cannot be shared between two cards.
-    Check(D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, null, 0, 7, out device, out level, out context));
+    IntPtr card = Card();
+    Check(D3D11CreateDevice(card, card == IntPtr.Zero ? 1 : 0, IntPtr.Zero, 0x20, null, 0, 7, out device, out level, out context));
     // Pictures arrive on other threads.
     var threads = Ask(device, "9B7E4E00-342C-4106-A19F-4F2704F689F0");
     Fn<SetProtected>(threads, 5)(threads, 1);
@@ -179,6 +180,29 @@ static class ScreenHelper {
     if (ApiInformation.IsPropertyPresent("Windows.Graphics.Capture.GraphicsCaptureSession", "IsBorderRequired")) HideBorder();
     session.StartCapture();
   }
+
+  // Vopicast moves to another card when the usual one cannot encode video. Nothing means the usual one.
+  static IntPtr Card() {
+    var wanted = (Environment.GetEnvironmentVariable("VOPICAST_CARD") ?? "").Split(',');
+    int high;
+    uint low;
+    if (wanted.Length != 2 || !int.TryParse(wanted[0], out high) || !uint.TryParse(wanted[1], out low)) return IntPtr.Zero;
+    var kind = new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
+    IntPtr factory, card;
+    if (CreateDXGIFactory1(ref kind, out factory) < 0) return IntPtr.Zero;
+    IntPtr about = Marshal.AllocHGlobal(320);
+    try {
+      for (int i = 0; Fn<EnumCards>(factory, 7)(factory, i, out card) == 0; i++) {
+        Fn<Describe>(card, 8)(card, about);
+        if ((uint)Marshal.ReadInt32(about, 296) == low && Marshal.ReadInt32(about, 300) == high) return card;
+        Marshal.Release(card);
+      }
+      return IntPtr.Zero;
+    } finally { Marshal.FreeHGlobal(about); Marshal.Release(factory); }
+  }
+  delegate int EnumCards(IntPtr factory, int index, out IntPtr card);
+  delegate int Describe(IntPtr card, IntPtr about);
+  [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(ref Guid kind, out IntPtr factory);
 
   // On its own, because older versions of Windows do not know this setting.
   static void HideBorder() { try { session.IsBorderRequired = false; } catch (Exception) { } }

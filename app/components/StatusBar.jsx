@@ -30,6 +30,25 @@ function describe({ live, phase, health, streams, troubled }, scene, sound, musi
 
 export function StatusBar({ outputs, scene, width, fps, sound, music, openReport }) {
   const { live, phase, health, stats } = outputs
+  const senders = outputs.streams.filter((item) => item.phase === 'Sending')
+  const encoders = {
+    h264_qsv: 'Intel Quick Sync',
+    h264_nvenc: 'NVIDIA NVENC',
+    h264_amf: 'AMD AMF',
+    libx264: 'CPU x264',
+    WebCodecs: 'WebCodecs H.264',
+  }
+  const detail = senders
+    .map((item) =>
+      [
+        item.name,
+        encoders[item.encoder],
+        item.protected && (item.protected === 'live' ? 'Protected' : 'Standby enabled'),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    )
+    .join(' / ')
   return (
     <footer className={live === 'Sending' ? health : ''}>
       <Activity />
@@ -40,7 +59,8 @@ export function StatusBar({ outputs, scene, width, fps, sound, music, openReport
           Last stream
         </button>
       )}
-      <small>
+      <small title={detail}>
+        {senders[0]?.encoder && (encoders[senders[0].encoder] || '') + ' · '}
         {phase === 'Sending' && stats ? stats.fps + ' fps · ' + stats.rate + ' · ' : ''}
         {width} × {heightOf(width)} · {fps} fps target
       </small>

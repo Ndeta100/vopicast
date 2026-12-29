@@ -34,10 +34,19 @@ const packaged = [
   '-c',
   'copy',
 ]
+const titles = (names) =>
+  names.flatMap((name, i) => [
+    `-metadata:s:a:${i}`,
+    'handler_name=' + name,
+    `-disposition:a:${i}`,
+    i ? '0' : 'default',
+  ])
 // Fragments keep the recording playable even if the PC loses power.
 // delay_moov preserves the small start offset between picture and sound.
-const recordArgs = (file) => [
-  ...packaged,
+// Several sound tracks arrive as Matroska, with the names shown by editing programs.
+const recordArgs = (file, stems) => [
+  ...(stems ? packaged.map((word) => (word === 'flv' ? 'matroska' : word)) : packaged),
+  ...(stems ? ['-map', '0', ...titles(['Everything', ...stems])] : []),
   '-movflags',
   '+frag_keyframe+empty_moov+delay_moov+default_base_moof',
   '-f',
@@ -50,7 +59,18 @@ async function indexRecording(file, limit = 6e9) {
   const temporary = file + '.tmp'
   try {
     if ((await fs.stat(file)).size > limit) return false
-    const flags = ['-c', 'copy', '-movflags', '+faststart', '-f', 'mp4', '-y', temporary]
+    const flags = [
+      '-map',
+      '0',
+      '-c',
+      'copy',
+      '-movflags',
+      '+faststart',
+      '-f',
+      'mp4',
+      '-y',
+      temporary,
+    ]
     await run(require('ffmpeg-static'), ['-nostdin', '-loglevel', 'error', '-i', file, ...flags], {
       windowsHide: true,
     })

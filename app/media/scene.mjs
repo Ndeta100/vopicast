@@ -1,4 +1,5 @@
 import { findLayout, fitWords } from './layouts.mjs'
+import { composite } from './d3d.mjs'
 import { frameOf } from './frame.mjs'
 import { cameraLight } from './light.mjs'
 import { pictureFor } from './pictures.mjs'
@@ -64,12 +65,12 @@ export function view(screen, options, box = screenBox(options)) {
 let haze,
   soft,
   hazed = 0
-function paintHaze(ctx, screen, { w, h }) {
+function paintHaze(ctx, screen, { w, h }, still) {
   if (typeof OffscreenCanvas === 'undefined') return
   haze ??= new OffscreenCanvas(16, 9).getContext('2d')
   soft ??= new OffscreenCanvas(160, 90).getContext('2d')
   const now = performance.now()
-  if (now - hazed > 100) {
+  if (!still && now - hazed > 100) {
     haze.globalAlpha = now - hazed > 2000 ? 1 : 0.06
     haze.imageSmoothingQuality = 'high'
     haze.drawImage(screen, 0, 0, 16, 9)
@@ -86,7 +87,7 @@ function paintHaze(ctx, screen, { w, h }) {
   ctx.restore()
 }
 
-function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
+function cameraRect(camera, options, w, h) {
   const zoom = Math.min(3, Math.max(1, Number(options.zoom) || 1))
   // Moving sideways needs picture beyond the edge. A round frame has plenty, a full one grows a little.
   const aside = Math.abs((options.cameraX ?? 0.5) - 0.5) * 2
@@ -96,6 +97,12 @@ function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
   )
   const dw = camera.videoWidth * scale,
     dh = camera.videoHeight * scale
+  const shift = (room, at = 0.5) => Math.max(0, room) * (at - 0.5)
+  return { dw, dh, dx: shift(dw - w, options.cameraX), dy: shift(dh - h, options.cameraY) }
+}
+
+function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
+  const { dw, dh, dx, dy } = cameraRect(camera, options, w, h)
   ctx.save()
   ctx.translate(x + w / 2, y + h / 2)
   ctx.beginPath()
@@ -103,8 +110,7 @@ function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
   else ctx.rect(-w / 2, -h / 2, w, h)
   ctx.clip()
   // What hangs over the edge can be moved, for people who do not sit in the middle.
-  const shift = (room, at = 0.5) => Math.max(0, room) * (at - 0.5)
-  ctx.translate(shift(dw - w, options.cameraX), shift(dh - h, options.cameraY))
+  ctx.translate(dx, dy)
   if (options.mirror) ctx.scale(-1, 1)
   ctx.drawImage(camera, -dw / 2, -dh / 2, dw, dh)
   // Laying the picture over itself lifts the dark parts and leaves the bright ones alone.
@@ -222,7 +228,8 @@ function paintSampleChat(ctx, { x, y, w, h }) {
 function paintLayout(ctx, media, options, layout, designing) {
   const frame = frameOf(options)
   const [px, py] = [frame.w / 100, frame.h / 100]
-  if (layout.background === 'Blur' && media.screen?.videoWidth) paintHaze(ctx, media.screen, frame)
+  if (layout.background === 'Blur' && media.screen?.videoWidth)
+    paintHaze(ctx, media.screen, frame, options.still)
   else if (layout.background.startsWith('#')) {
     ctx.fillStyle = layout.background
     ctx.fillRect(0, 0, frame.w, frame.h)
@@ -266,6 +273,11 @@ function paintLayout(ctx, media, options, layout, designing) {
 }
 
 function paintScene(ctx, media, options, designing) {
+  if (
+    ctx.canvas?.dataset?.compositor &&
+    (options.scene !== 'mix' || options.tall || !options.d3d || !media.camera || !media.screen)
+  )
+    delete ctx.canvas.dataset.compositor
   const { scene, tall } = options
   const { w: width, h: height } = frameOf(options)
   const ready = (source) => (source?.videoWidth ? source : null)
@@ -280,16 +292,43 @@ function paintScene(ctx, media, options, designing) {
   const screen = scene === 'camera' ? null : ready(media.screen)
   const camera = scene === 'screen' ? null : ready(media.camera)
   if (tall && screen) {
-    paintHaze(ctx, screen, { w: width, h: height })
+    paintHaze(ctx, screen, { w: width, h: height }, options.still)
     paintScreen(ctx, screen, options, screenBox(options, !!camera), 0)
     if (camera) paintCamera(ctx, camera, options, TALL_CAMERA, 0)
     if (options.lower) paintLabel(ctx, options, false, camera ? 312 : 912)
     return
   }
   if (scene === 'duo' && screen && camera) return paintDuo(ctx, screen, camera, options)
+  if (screen && camera && options.d3d && !options.lower && !designing) {
+    const rect = view(screen, options)
+    const { left, top, w, h } = bounds(options)
+    const { dw, dh, dx, dy } = cameraRect(camera, options, w, h)
+    const width = options.mirror ? -dw : dw
+    const crop = [left + (w - width) / 2 + dx, top + (h - dh) / 2 + dy, width, dh]
+    if (
+      rect.w >= 1279.99 &&
+      rect.h >= 719.99 &&
+      composite(
+        ctx,
+        screen,
+        camera,
+        rect,
+        crop,
+        [left, top, w, h],
+        options.shape === 'Circle' ? w / 2 : 20,
+        cameraLight(camera, options) / 50,
+        palettes[options.theme || 'Tide'][3],
+      )
+    ) {
+      if (ctx.canvas.dataset && ctx.canvas.dataset.compositor !== 'd3d11')
+        ctx.canvas.dataset.compositor = 'd3d11'
+      return
+    }
+  }
+  if (ctx.canvas?.dataset?.compositor) delete ctx.canvas.dataset.compositor
   if (screen) {
     const { x, y, w, h } = view(screen, options)
-    if (w < 1270 || h < 710) paintHaze(ctx, screen, { w: width, h: height })
+    if (w < 1270 || h < 710) paintHaze(ctx, screen, { w: width, h: height }, options.still)
     ctx.drawImage(screen, x, y, w, h)
   } else if (!camera) {
     const glow = ctx.createRadialGradient(640, 680, 20, 640, 520, 760)

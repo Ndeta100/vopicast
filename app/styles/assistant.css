@@ -12,8 +12,8 @@
   height: 32px;
   padding: 8px;
   color: white;
-  background: var(--brand);
-  border-radius: 10px;
+  background: var(--blue);
+  border-radius: 14px;
 }
 .talkTop > div:not(.menu) {
   flex: 1;
@@ -36,8 +36,7 @@
   min-width: 190px;
   color: var(--ink);
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 20px;
   box-shadow: var(--lift);
   transform-origin: 100% 0;
   transition:
@@ -72,7 +71,7 @@
   padding: 0 11px;
   font-size: 12.5px;
   background: var(--raised);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 .now b {
   display: flex;
@@ -162,7 +161,7 @@
   padding: 10px 12px;
   color: var(--caution);
   background: var(--raised);
-  border-radius: 12px;
+  border-radius: 16px;
 }
 .problem .link {
   display: block;
@@ -172,7 +171,7 @@
   padding: 13px;
   background: var(--active);
   border: 1px solid var(--accent);
-  border-radius: 14px;
+  border-radius: 18px;
 }
 .question p {
   color: var(--ink);
@@ -236,7 +235,7 @@
   font-size: 13px;
   line-height: 1.35;
   background: var(--raised);
-  border-radius: 12px;
+  border-radius: 16px;
 }
 .assistantTalk .action + .action {
   margin-top: -8px;
@@ -249,7 +248,7 @@
   place-items: center;
   color: var(--accent);
   background: var(--active);
-  border-radius: 9px;
+  border-radius: 12px;
 }
 .glyph.off {
   color: var(--sub);
@@ -336,7 +335,7 @@
   font-weight: 500;
   white-space: normal;
   text-align: left;
-  border-radius: 12px;
+  border-radius: 16px;
 }
 .ideas svg {
   width: 16px;
@@ -398,5 +397,5 @@
   width: 34px;
   min-height: 34px;
   flex-shrink: 0;
-  border-radius: 11px;
+  border-radius: 14px;
 }

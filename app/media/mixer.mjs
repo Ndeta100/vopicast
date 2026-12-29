@@ -18,6 +18,21 @@ export function createMixer() {
   const channels = {}
   const music = ctx.createGain()
   music.connect(limiter)
+  // Each kind of sound on its own, after its volume, for recordings that keep them apart.
+  const stems = new Map()
+  // Silence that never stops, so a track without any sound still has the full length.
+  const still = ctx.createConstantSource()
+  still.offset.value = 0
+  still.start()
+  function stem(name) {
+    if (!stems.has(name)) {
+      stems.set(name, ctx.createMediaStreamDestination())
+      still.connect(stems.get(name))
+    }
+    return stems.get(name)
+  }
+  for (const name of ['Microphone', 'Game and PC sound', 'Music']) stem(name)
+  music.connect(stem('Game and PC sound'))
   let timer,
     guard,
     ducked = false,
@@ -50,6 +65,7 @@ export function createMixer() {
       .connect(gain)
       .connect(meter)
       .connect(id === 'screen' ? music : limiter)
+    if (id === 'mic') meter.connect(stem('Microphone'))
     channels[id] = {
       ...channels[id],
       source,
@@ -125,6 +141,7 @@ export function createMixer() {
       song.fade.gain.value = 0
       ctx.createMediaElementSource(element).connect(song.volume).connect(song.duck)
       song.duck.connect(song.fade).connect(song.stream).connect(limiter)
+      song.stream.connect(stem('Music'))
       song.fade.connect(ctx.destination)
     }
     if (song.on !== on) {
@@ -155,7 +172,8 @@ export function createMixer() {
   function close() {
     clearInterval(timer)
     clearInterval(guard)
-    destination.stream.getTracks().forEach((t) => t.stop())
+    for (const { stream } of [destination, ...stems.values()])
+      stream.getTracks().forEach((t) => t.stop())
     return ctx.close()
   }
   return {
@@ -167,6 +185,7 @@ export function createMixer() {
     playMusic,
     chime,
     track: destination.stream.getAudioTracks()[0],
+    stems: [...stems].map(([name, { stream }]) => ({ name, track: stream.getAudioTracks()[0] })),
     volume(id, value) {
       channels[id]?.gain.gain.setTargetAtTime(value / 100, ctx.currentTime, 0.015)
     },

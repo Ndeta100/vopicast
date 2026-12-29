@@ -14,7 +14,7 @@ module.exports = function bindRecovery(win, bridge, output, log) {
     busy = true
     const was = output.active()
     log.write(kind, `${reason} (live: ${was.live}, recording: ${was.record})`)
-    await output.finishAll()
+    was.hold = await output.recover()
     if (win.isDestroyed()) return
     restarts = [...restarts.filter((time) => Date.now() - time < RECENT), Date.now()]
     if (restarts.length > 3) {

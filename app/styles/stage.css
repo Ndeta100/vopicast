@@ -3,35 +3,35 @@ header {
   app-region: drag;
   padding: 0 14px 0 16px;
   padding-right: calc(100vw - env(titlebar-area-width, 100vw) + 14px);
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  background: var(--ground);
 }
 header :is(button, select) {
   app-region: no-drag;
-  min-height: 34px;
+  min-height: 40px;
 }
 strong {
-  font: 680 16px var(--display);
-  gap: 9px;
+  font: 700 18px var(--display);
+  letter-spacing: -0.4px;
+  gap: 10px;
 }
 strong i {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   color: white;
-  border-radius: 9px;
+  border-radius: 10px;
   background: linear-gradient(145deg, #35c3ff, #2b6cf6 60%, #5b45e0);
 }
 .state {
   margin-left: 6px;
-  padding: 4px 11px;
+  padding: 6px 13px;
   gap: 8px;
   border-radius: 20px;
   font-size: 12px;
   font-weight: 620;
   color: var(--sub);
-  background: var(--raised);
+  background: var(--panel);
 }
 .state:before,
 .dot {
@@ -72,15 +72,24 @@ strong i {
   gap: 8px;
 }
 .actions select {
-  padding: 0 8px;
+  padding: 0 14px;
   font-size: 13px;
+}
+.actions button:not(.icon) {
+  padding-inline: 20px;
+}
+.actions :is(select, button:not(.icon, .primary, .stop)) {
+  background: var(--float);
+}
+.actions button:not(.icon, .primary, .stop, :disabled):hover {
+  background: var(--over);
 }
 
 /* Workspace */
 section {
-  padding: var(--gap) var(--gap) 0;
+  padding: 4px var(--gap) 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(280px, 23vw, 350px);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 372px);
   gap: var(--gap);
   min-height: 0;
 }
@@ -97,9 +106,10 @@ article {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 30px;
+  height: 40px;
   padding: 0 2px;
-  font-weight: 600;
+  font: 680 20px var(--display);
+  letter-spacing: -0.4px;
 }
 .program svg {
   color: var(--sub);
@@ -111,16 +121,17 @@ article {
 }
 .program button,
 button.theme {
-  min-height: 28px;
-  padding: 0 9px;
+  min-height: 34px;
+  padding: 0 14px;
   gap: 7px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--sub);
-  font-size: 13px;
+  background: var(--float);
+  color: var(--ink);
+  font: 600 13px var(--font);
+  letter-spacing: 0;
 }
 .program button[aria-pressed='true'] {
   color: var(--accent);
+  background: var(--active);
 }
 .work {
   container-type: size;
@@ -134,11 +145,9 @@ button.theme {
   width: min(100cqw, 177.77778cqh);
   aspect-ratio: 16/9;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 24px;
   background: black;
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--shade);
+  box-shadow: 0 0 0 1px var(--line);
   transition: box-shadow 0.3s;
 }
 .stage.tall {
@@ -146,7 +155,7 @@ button.theme {
   aspect-ratio: 9/16;
 }
 .stage.onair {
-  box-shadow: 0 0 0 2px var(--live);
+  box-shadow: 0 0 0 3px var(--live);
 }
 .drag {
   position: absolute;
@@ -171,14 +180,13 @@ button.expand {
   position: absolute;
   right: 12px;
   bottom: 12px;
-  width: 36px;
+  width: 40px;
   padding: 0;
   color: white;
-  background: #0b0e15c8;
-  border-color: #ffffff2b;
+  background: #050607b8;
 }
 button.expand:not(:disabled):hover {
-  background: #0b0e15;
+  background: #050607;
 }
 
 /* First screen */
@@ -188,45 +196,49 @@ button.expand:not(:disabled):hover {
   right: calc((100cqw - min(100cqw, 177.77778cqh)) / 2 + 3%);
   top: 50%;
   translate: 0 -50%;
-  width: min(290px, 42%);
+  width: min(312px, 42%);
   max-height: 96%;
   overflow: auto;
   display: grid;
-  gap: 8px;
-  padding: 18px;
+  gap: 6px;
+  padding: 20px 12px 12px;
   color: white;
-  background: #0c1120f2;
-  border: 1px solid #ffffff26;
-  border-radius: 18px;
+  background: #08090bf5;
+  border-radius: 26px;
   transition: opacity 0.25s;
   @starting-style {
     opacity: 0;
   }
 }
 .quick h2 {
-  font-size: 17px;
-  margin-bottom: 4px;
+  font-size: 21px;
+  letter-spacing: -0.5px;
+  margin: 0 8px 8px;
 }
 .quick button {
   justify-content: flex-start;
   gap: 13px;
-  min-height: 56px;
+  min-height: 62px;
+  padding: 0 10px;
   text-align: left;
-  border-radius: 12px;
-  background: #ffffff14;
-  border-color: #ffffff1c;
+  border-radius: 18px;
+  color: white;
+  background: transparent;
   white-space: normal;
 }
 .quick button:not(:disabled):hover {
-  background: #2b6cf6;
+  background: #ffffff17;
 }
 .quick svg {
-  width: 22px;
-  height: 22px;
+  width: 42px;
+  height: 42px;
+  padding: 11px;
+  background: var(--blue);
+  border-radius: 50%;
 }
 .quick small {
   display: block;
-  color: #d3dcf0;
+  color: #a9afb9;
   font-weight: 400;
 }
 
@@ -266,17 +278,16 @@ footer.bad svg {
   position: fixed;
   z-index: 5;
   left: 50%;
-  bottom: 46px;
+  bottom: 50px;
   translate: -50% 0;
   display: flex;
   align-items: center;
   gap: 12px;
   max-width: min(620px, 90vw);
-  padding: 9px 9px 9px 16px;
+  padding: 8px 8px 8px 20px;
   color: var(--ink);
-  background: var(--raised);
-  border: 1px solid var(--rail);
-  border-radius: 12px;
+  background: var(--over);
+  border-radius: 26px;
   box-shadow: var(--lift);
   transition:
     opacity 0.2s,
@@ -287,14 +298,15 @@ footer.bad svg {
   }
 }
 .toast button {
-  min-height: 28px;
+  min-height: 34px;
+  background: var(--raised);
 }
 
 /* Asks whether the platform is showing the stream */
 .liveCheck {
   position: fixed;
   z-index: 4;
-  top: 66px;
+  top: 74px;
   left: 50%;
   translate: -50% 0;
   width: min(430px, 92vw);
@@ -302,7 +314,7 @@ footer.bad svg {
   color: var(--ink);
   background: var(--raised);
   border: 1px solid var(--accent);
-  border-radius: 14px;
+  border-radius: 24px;
   box-shadow: var(--lift);
   transition:
     opacity 0.2s,

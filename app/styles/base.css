@@ -24,10 +24,10 @@ main.failure {
   justify-items: center;
 }
 main {
-  --gap: 14px;
+  --gap: 16px;
   height: 100dvh;
   display: grid;
-  grid-template-rows: 54px minmax(0, 1fr) 34px;
+  grid-template-rows: 64px minmax(0, 1fr) 36px;
 }
 
 /* Shared pieces */
@@ -54,7 +54,8 @@ svg {
   flex-shrink: 0;
 }
 h2 {
-  font: 620 15px var(--display);
+  font: 660 17px var(--display);
+  letter-spacing: -0.2px;
 }
 h3 {
   font: 620 14px var(--display);
@@ -90,14 +91,17 @@ input:not([type='checkbox'], [type='range'], [type='file']) {
   font: inherit;
   color: inherit;
   background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  min-height: 36px;
-  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  min-height: 40px;
+  padding: 0 16px;
+}
+input:not([type='checkbox'], [type='range'], [type='file']) {
+  border-radius: 14px;
 }
 button {
   justify-content: center;
-  font-weight: 560;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -132,22 +136,20 @@ select option {
 button.primary {
   position: relative;
   overflow: hidden;
-  color: white;
-  background: var(--brand);
-  border-color: #ffffff26;
-  box-shadow: 0 4px 16px #2b6cf640;
+  color: var(--ctaInk);
+  background: var(--cta);
 }
-/* The lighter layer fades in, which costs less than repainting the gradient. */
+/* A layer that fades in costs less than repainting the button. */
 button.primary::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: #ffffff24;
+  background: color-mix(in srgb, var(--ctaInk) 12%, transparent);
   opacity: 0;
   transition: opacity 0.16s;
 }
 button.primary:not(:disabled):hover {
-  background: var(--brand);
+  background: var(--cta);
 }
 button.primary:not(:disabled):hover::before {
   opacity: 1;
@@ -159,7 +161,12 @@ button.primary.busy::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 30%, #ffffff50 50%, transparent 70%);
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--ctaInk) 22%, transparent) 50%,
+    transparent 70%
+  );
   animation: sheen 1.3s ease-in-out infinite;
 }
 @keyframes sheen {
@@ -180,48 +187,43 @@ button.stop:not(:disabled):hover {
 }
 .icon {
   padding: 0;
-  width: 36px;
+  width: 40px;
   background: transparent;
-  border-color: transparent;
   color: var(--sub);
 }
 input {
   accent-color: var(--blue);
 }
+/* Every tick box is a switch. */
 input[type='checkbox'] {
   appearance: none;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 42px;
+  height: 26px;
+  padding: 3px;
   margin: 0;
   flex-shrink: 0;
-  background: var(--raised);
-  border: 1px solid var(--rail);
-  border-radius: 6px;
-  transition:
-    background 0.16s,
-    border-color 0.16s;
+  background: var(--rail);
+  border-radius: 13px;
+  transition: background 0.2s;
 }
 input[type='checkbox']::after {
   content: '';
-  width: 5px;
-  height: 9px;
-  margin-top: -2px;
-  border: solid white;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg) scale(0);
+  display: block;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0005;
   transition: transform 0.26s var(--spring);
 }
 input[type='checkbox']:checked {
   background: var(--blue);
-  border-color: var(--blue);
 }
 input[type='checkbox']:checked::after {
-  transform: rotate(45deg) scale(1);
+  transform: translateX(16px);
 }
 input[type='checkbox']:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
 input[type='range'] {
@@ -229,17 +231,17 @@ input[type='range'] {
   height: 18px;
   appearance: none;
   border-radius: 6px;
-  background: linear-gradient(to right, var(--blue) var(--level, 0%), var(--rail) var(--level, 0%))
-    center/100% 4px no-repeat;
+  background: linear-gradient(to right, var(--ink) var(--level, 0%), var(--rail) var(--level, 0%))
+    center/100% 5px no-repeat;
 }
 input[type='range']::-webkit-slider-thumb {
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: white;
   border: 1px solid #0002;
-  box-shadow: 0 1px 4px #0006;
+  box-shadow: 0 2px 8px #0005;
   transition: transform 0.14s var(--ease);
 }
 input[type='range']:active::-webkit-slider-thumb {

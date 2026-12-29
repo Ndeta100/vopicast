@@ -16,6 +16,12 @@ ipcRenderer.on('capture:frame', (_, slot) => {
 })
 contextBridge.exposeInMainWorld('studio', {
   choose: (index) => ipcRenderer.send('capture:select', index),
+  inventory: () => ipcRenderer.invoke('capture:inventory'),
+  micStart: (id, name) => ipcRenderer.invoke('mic:start', id, name),
+  micStop: (id) => ipcRenderer.send('mic:stop', id),
+  micAck: (id) => ipcRenderer.send('mic:ack', id),
+  onMic: (fn) => listen('mic:audio', fn),
+  onMicLost: (fn) => listen('mic:lost', fn),
   list: () => ipcRenderer.invoke('capture:list'),
   servers: () => ipcRenderer.invoke('output:servers'),
   save: (data) => ipcRenderer.invoke('output:save', data),
@@ -35,6 +41,10 @@ contextBridge.exposeInMainWorld('studio', {
   theme: (night) => ipcRenderer.send('studio:theme', night),
   start: (options) => ipcRenderer.invoke('output:start', options),
   write: (kind, chunk) => ipcRenderer.invoke('output:write', { kind, chunk }),
+  readiness: (quality) => ipcRenderer.invoke('readiness:check', quality),
+  uploadSpeed: () => ipcRenderer.invoke('readiness:upload'),
+  handover: (facts) => ipcRenderer.send('output:handover', facts),
+  layers: (pictures) => ipcRenderer.send('output:layers', pictures),
   finish: (kind) => ipcRenderer.invoke('output:finish', kind),
   shortcuts: (enabled) => ipcRenderer.invoke('studio:shortcuts', enabled),
   about: () => ipcRenderer.invoke('studio:about'),

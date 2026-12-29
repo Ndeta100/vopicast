@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { cameraSettings, micSettings, pcSound, realDevice } from '../media/devices.mjs'
+import { openMic } from '../media/microphone.mjs'
+import { cameraSettings, micFailure, pcSound, realDevice } from '../media/devices.mjs'
 import { watchForBlack } from '../media/black.mjs'
 import { followScreen } from '../media/converted.mjs'
 import { programSound } from '../media/program-sound.mjs'
@@ -61,8 +62,11 @@ export function useSources({
   const refresh = () =>
     navigator.mediaDevices
       ?.enumerateDevices()
-      .then(setDevices)
-      .catch(() => {})
+      .then((list) => {
+        setDevices(list)
+        return true
+      })
+      .catch(() => false)
   useEffect(() => {
     refresh()
     navigator.mediaDevices?.addEventListener('devicechange', refresh)
@@ -160,18 +164,22 @@ export function useSources({
       height: { ideal: 1080 },
       frameRate: { ideal: fps, max: fps },
     }
-    const request =
-      id === 'camera'
-        ? { video: cameraSettings(options) }
-        : { audio: micSettings(deviceId ? { ...options, micId: deviceId } : options) }
-    const stream =
-      id === 'screen'
-        ? await navigator.mediaDevices.getDisplayMedia({
-            video,
-            audio: wantSound.current && !wantsProgram(sharing.current) && pcSound,
-          })
-        : await navigator.mediaDevices.getUserMedia(request)
     const item = document.createElement('video')
+    if (id === 'mic')
+      item.helper = await openMic(
+        audio().ctx,
+        deviceId ? { ...options, micId: deviceId } : options,
+        desktop,
+      )
+    const stream =
+      id === 'mic'
+        ? item.helper.stream
+        : id === 'screen'
+          ? await navigator.mediaDevices.getDisplayMedia({
+              video,
+              audio: wantSound.current && !wantsProgram(sharing.current) && pcSound,
+            })
+          : await navigator.mediaDevices.getUserMedia({ video: cameraSettings(options) })
     try {
       if (id === 'screen') stream.getVideoTracks()[0].contentHint = 'motion'
       item.muted = true
@@ -230,7 +238,7 @@ export function useSources({
     track.onended = item.lost = () => {
       if (!current()) return
       disable(id)
-      if (id === 'mic' && busy() && item.deviceId) {
+      if (id === 'mic' && busy() && item.deviceId && !options.nativeMic) {
         lostMic.current = { deviceId: item.deviceId, until: Date.now() + RETURN_MS }
         setTimeout(awaitMic, 1000, lostMic.current)
         say('Mic disconnected. It turns back on if it returns within a minute.')
@@ -254,6 +262,10 @@ export function useSources({
   // Switching to another one could put a microphone on air that nobody chose.
   async function awaitMic(lost) {
     if (lostMic.current !== lost) return
+    if (latest.current.options.nativeMic) {
+      lostMic.current = null
+      return
+    }
     if (Date.now() > lost.until || !latest.current.busy()) {
       lostMic.current = null
       return
@@ -304,18 +316,24 @@ export function useSources({
     if (previous && !replace) return disable(id)
     if (desktop && id === 'screen' && !chosen) return openPicker(nextScene)
     setPending(id)
+    let item
     try {
       const mix = audio()
-      const item = await capture(id, deviceId)
+      item = await capture(id, deviceId)
       const stream = item.srcObject
       if (returning && (lostMic.current !== lost || !latest.current.busy())) {
-        stopTracks(stream)
+        closeSource(item)
         return
       }
       if (id === 'mic') {
         lostMic.current = null
-        const known = await navigator.mediaDevices.enumerateDevices().catch(() => [])
-        item.deviceId = realDevice(stream.getAudioTracks()[0].getSettings(), known)
+        const known = item.helper.raw
+          ? await navigator.mediaDevices.enumerateDevices().catch(() => [])
+          : []
+        if (!stream.active) throw new DOMException('Mic stopped', 'AbortError')
+        item.deviceId = item.helper.raw
+          ? realDevice(item.helper.raw.getAudioTracks()[0].getSettings(), known)
+          : ''
       }
       if (id === 'mic') mix.attach(id, stream, 0)
       if (previous) {
@@ -349,8 +367,10 @@ export function useSources({
       }
       return true
     } catch (error) {
+      if (item && media.current[id] !== item) closeSource(item)
       if (returning) return
-      if (['NotAllowedError', 'AbortError'].includes(error.name))
+      if (id === 'mic') say(micFailure(error, deviceId || options.micId, options.nativeMic))
+      else if (['NotAllowedError', 'AbortError'].includes(error.name))
         say(previous ? 'Current source unchanged.' : 'Capture canceled or permission denied.')
       else say(labels[id] + ' unavailable. Check permissions or choose another device.')
     } finally {
@@ -372,6 +392,7 @@ export function useSources({
     active,
     pending,
     devices,
+    refresh,
     sound: active.screen ? !!active.sound : wantSound.current,
     setSound,
     chooseSound,

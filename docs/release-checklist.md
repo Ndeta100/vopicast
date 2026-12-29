@@ -2,6 +2,8 @@
 
 ## Local coverage
 
+- Takeover by the broadcaster after a crash and after a freeze, on both graphics cards of one AMD PC.
+- Separate audio tracks, the readiness check with generated devices, automatic choice of graphics card.
 - AMD live encoding, receiver interruption, scene changes and window switching.
 - Camera and microphone signal checks, digital zoom, mixer metering, game attenuation.
 - Synthetic WebGL motion, frame identifiers, 1080p60 local RTMP and decoded audio.
@@ -17,7 +19,8 @@
 - Watch a real sub, gift, cheer and raid arrive as alerts.
 - Confirm OAuth with a registered app and test an approved destination.
 - Repeat the one-hour soak on the current GPU-enabled release candidate.
-- Obtain a code-signing certificate and verify the signed release on a clean Windows PC.
+- Run Check my setup and a one-hour stream on the T500 laptop, and note the graphics card it chose.
+- Obtain a code-signing certificate (see [code signing](code-signing.md)) and verify the signed release on a clean Windows PC.
 - Put the pages from website/vopicast on the site.
 - Pass Google's app verification. Until then only listed test users can use Continue with YouTube.
 - Add the Partner Center values and test the Microsoft Store package on a PC.

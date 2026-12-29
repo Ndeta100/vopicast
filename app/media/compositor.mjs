@@ -19,6 +19,18 @@ function remember(canvas, scene) {
   return melt
 }
 
+// Decides which source pictures to draw. Screens rarely run at a multiple of the stream's rate, so
+// pictures arrive early and late by turns. Dropping an early one would leave a hole in the stream.
+export function createPace(period) {
+  let target = 0
+  return (now) => {
+    // One picture ahead is fine: the encoder gives it the next free place.
+    if (now + period + 1 < target) return false
+    target = target && now - target < period ? target + period : now + period
+    return true
+  }
+}
+
 // Follow the video source instead of sampling it with an independent timer.
 // The watchdog takes over when a source is slower than the target, such as a still slide.
 export function renderProgram(canvas, media, options, width, fps, output, drawn, overlay) {
@@ -63,17 +75,14 @@ export function renderProgram(canvas, media, options, width, fps, output, drawn,
     return () => clearInterval(melt)
   }
   if (source?.requestVideoFrameCallback) {
-    let target = 0,
-      previous,
+    const due = createPace(period)
+    let previous,
       misses = 0
     function next(now) {
       if (previous !== undefined && now - previous <= period * 1.6) misses = 0
       previous = now
       // One late frame is jitter. Repeated misses mean the watchdog sets the pace.
-      if (misses < 2 && now + 1 >= target) {
-        draw()
-        target = target && now - target < period ? target + period : now + period
-      }
+      if (misses < 2 && due(now)) draw()
       callback = source.requestVideoFrameCallback(next)
     }
     callback = source.requestVideoFrameCallback(next)

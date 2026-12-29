@@ -9,12 +9,14 @@ export function EncoderCheck({ options, disabled }) {
   async function check() {
     setBusy(true)
     setResult('')
-    const speed = await measure(width, fps, 6000)
+    const speed = await measure(width, fps, 6000).catch(() => null)
     setBusy(false)
     if (!speed)
-      setResult('No graphics encoder found. Vopicast will use the processor. Try 720p30 first.')
+      setResult(
+        'The WebCodecs audio and video test failed. Try 720p30 and check a short recording.',
+      )
     else if (speed >= fps * 2)
-      setResult(`Ready. Your graphics card is ${Math.floor(speed / fps)}× faster than needed.`)
+      setResult(`Test frames encoded at ${speed} fps. Check your actual scene before going live.`)
     else setResult('This quality may stutter while gaming. Choose a lower one.')
   }
   return (

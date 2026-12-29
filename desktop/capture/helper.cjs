@@ -3,6 +3,8 @@ const { spawn } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const createSound = require('./sound.cjs')
+const shared = require('./shared.cjs')
+const graphics = require('../graphics.cjs')
 
 const program = path.join(__dirname, '..', '..', 'build', 'screen-helper.exe')
 
@@ -36,6 +38,8 @@ module.exports = function createHelper(win, bridge) {
     const child = spawn(program, [...place(source), String(fps), String(process.pid)], {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'ignore'],
+      // The same card as the window, because a picture cannot be shared between two.
+      env: { ...process.env, VOPICAST_CARD: graphics.current() },
     })
     let open = false,
       last,
@@ -132,5 +136,10 @@ module.exports = function createHelper(win, bridge) {
     if (event.isMainFrame && !event.isSameDocument) silence()
   })
   win.on('closed', silence)
-  return { shared: (video) => (source = video) }
+  return {
+    shared(video) {
+      source = video
+      shared.picture = place(video)
+    },
+  }
 }

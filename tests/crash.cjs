@@ -23,6 +23,13 @@ start(async () => {
   const contents = BrowserWindow.getAllWindows()[0].webContents
   receive('rtmp://127.0.0.1:19483/live/test', 'live.flv')
   await delay(700)
+  if (live) {
+    // Without the protection, which takeover.cjs and standby.cjs cover.
+    await click('Settings')
+    await run(
+      `[...document.querySelectorAll('.settings label')].find(l=>l.innerText.includes('Keep primary')).querySelector('input').click();document.querySelector('.settings').close();0`,
+    )
+  }
   await click('Record')
   await waitFor('Recording')
   if (live) {

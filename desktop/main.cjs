@@ -3,6 +3,7 @@ const path = require('node:path')
 const createBridge = require('./bridge.cjs')
 const createFrame = require('./window/frame.cjs')
 const tune = require('./performance.cjs')
+const graphics = require('./graphics.cjs')
 const { createLog } = require('./log.cjs')
 const moveSettings = require('./window/move.cjs')
 const bindOutput = require('./output/output.cjs')
@@ -11,6 +12,9 @@ const { bindUpdates } = require('./window/updates.cjs')
 
 const features = [
   require('./window/picker.cjs'),
+  require('./capture/inventory.cjs').bindInventory,
+  require('./capture/microphone.cjs'),
+  require('./readiness.cjs').bindReadiness,
   require('./window/shortcuts.cjs'),
   require('./window/chat.cjs'),
   require('./assistant/assistant.cjs'),
@@ -25,6 +29,7 @@ process.on('unhandledRejection', (error) => log.write('Fault', error?.stack || e
 
 // Two copies would share settings, status and the saved destination.
 if (!app.requestSingleInstanceLock()) app.exit(0)
+else graphics.prepare(app.getPath('userData'), log)
 app.on('second-instance', () => {
   const [win] = BrowserWindow.getAllWindows()
   if (win?.isMinimized()) win.restore()

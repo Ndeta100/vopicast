@@ -1,5 +1,6 @@
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
+const shared = require('./shared.cjs')
 
 const RATE = 48000
 const CHUNK = (RATE / 50) * 8
@@ -70,11 +71,13 @@ module.exports = function createSound(program, bridge) {
     // Called when something is shared, when its program is known, and when a game opens or closes.
     aim(next) {
       target = next
+      shared.program = next?.id || 0
       listen()
     },
     stop() {
       wanted = false
       target = null
+      shared.program = 0
       stop()
     },
   }
