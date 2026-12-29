@@ -10,7 +10,7 @@ const { share } = require('./stand-ins.cjs')
 
 const shot = async (name) => {
   const image = await BrowserWindow.getAllWindows()
-    .find((win) => win.getTitle().includes('Studio'))
+    .find((win) => win.getTitle().includes('Vopicast') && !win.getTitle().includes('wide game'))
     .webContents.capturePage()
   fs.writeFileSync(path.join(tmp, name + '.png'), image.toPNG())
 }
@@ -57,13 +57,8 @@ start(async () => {
   await click('Mic · Off')
   await delay(900)
   await shot('4-wide')
-  const bar = await pixel(640, 30)
-  assert(Math.max(...bar) > 24, 'The space above a wide game is still black: ' + bar)
-  assert((await pixel(40, 360))[0] > 150, 'The whole game should be visible at first')
+  assert((await pixel(40, 200))[1] > 100, 'A very wide game fills the picture by itself')
 
-  await click('Fill the picture')
-  await delay(400)
-  assert((await pixel(40, 200))[1] > 100, 'Filling should crop the sides')
   const { left, top, width } = await run(
     `(({left,top,width})=>({left,top,width}))(document.querySelector('.stage').getBoundingClientRect())`,
   )
@@ -79,6 +74,10 @@ start(async () => {
   assert((await pixel(40, 200))[0] > 150, 'Dragging should reveal the left side')
   await shot('5-filled')
   await click('Show whole screen')
+  await delay(400)
+  const bar = await pixel(640, 30)
+  assert(Math.max(...bar) > 24, 'The space above a wide game is still black: ' + bar)
+  assert((await pixel(40, 360))[0] > 150, 'The whole game should be visible')
   for (const [name, id] of [
     ['Side by side', 'duo'],
     ['Just chatting', 'camera'],
