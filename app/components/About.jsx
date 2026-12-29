@@ -7,7 +7,6 @@ export function About({ desktop, options, update }) {
   }, [desktop])
   return (
     <>
-      <h3>About Vopicast {version}</h3>
       <label>
         <input
           type="checkbox"
@@ -17,8 +16,8 @@ export function About({ desktop, options, update }) {
         Tell me about new versions
       </label>
       <p>
-        Free and open source, made by Vopiqo. Problems are written to a file on this PC and never
-        sent.
+        Vopicast {version}. Free and open source, made by Vopiqo. Problems are written to a file on
+        this PC and never sent.
       </p>
       <div className="row">
         <button onClick={() => desktop.openLog()}>Show problem log</button>

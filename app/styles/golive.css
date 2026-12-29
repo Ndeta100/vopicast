@@ -9,7 +9,7 @@ dialog.stream {
   --glow: #35c3ff;
   background: radial-gradient(
       ellipse 85% 190px at 50% -40px,
-      color-mix(in srgb, var(--glow) 34%, transparent),
+      color-mix(in srgb, var(--glow) 24%, transparent),
       transparent
     )
     var(--panel);
@@ -26,8 +26,8 @@ dialog.stream[data-platform='facebook'] {
   --glow: #2f86ff;
 }
 dialog.stream h2 {
-  font-size: 22px;
-  letter-spacing: -0.3px;
+  font-size: 26px;
+  letter-spacing: -0.7px;
   margin-bottom: 14px;
 }
 
@@ -36,9 +36,8 @@ dialog.stream h2 {
   display: grid;
   grid-template-columns: repeat(var(--count), minmax(0, 1fr));
   padding: 4px;
-  background: color-mix(in srgb, var(--ground) 70%, transparent);
-  border: 1px solid var(--line);
-  border-radius: 13px;
+  background: var(--raised);
+  border-radius: 22px;
 }
 .segments::before {
   content: '';
@@ -48,10 +47,7 @@ dialog.stream h2 {
   left: 4px;
   width: calc((100% - 8px) / var(--count));
   background: var(--over);
-  border-radius: 9px;
-  box-shadow:
-    inset 0 1px #ffffff1c,
-    0 2px 8px #0004;
+  border-radius: 18px;
   transform: translateX(calc(var(--at) * 100%));
   transition: transform 0.36s var(--spring);
 }
@@ -67,6 +63,7 @@ dialog .segments button[aria-pressed='true'] {
   transition: color 0.2s;
 }
 .segments button:not(:disabled):hover,
+.segments button[aria-pressed='true'],
 dialog .segments button[aria-pressed='true'] {
   color: var(--ink);
   background: none;
@@ -88,7 +85,7 @@ dialog .segments button[aria-pressed='true'] {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 14px 24px 4px;
+  padding: 2px 24px 0;
   text-align: center;
 }
 .signIn p {
@@ -97,11 +94,13 @@ dialog .segments button[aria-pressed='true'] {
 }
 .signIn h4 {
   margin: 6px 0 -4px;
-  font: 640 18px var(--display);
+  font: 680 21px var(--display);
+  letter-spacing: -0.5px;
 }
 .signIn .primary {
   min-width: 260px;
-  min-height: 44px;
+  min-height: 48px;
+  border-radius: 24px;
   margin-top: 6px;
   font-size: 15px;
 }
@@ -120,9 +119,8 @@ dialog .segments button[aria-pressed='true'] {
   width: 60px;
   height: 60px;
   color: white;
-  background: var(--brand);
+  background: var(--blue);
   border-radius: 50%;
-  box-shadow: 0 8px 28px #2b6cf666;
 }
 .orb svg {
   width: 26px;
@@ -166,7 +164,7 @@ dialog .segments button[aria-pressed='true'] {
   overflow: hidden;
   background: var(--raised);
   border: 1px solid #ffffff1f;
-  border-radius: 13px;
+  border-radius: 16px;
 }
 .cover {
   box-shadow: 0 10px 28px #0006;
@@ -301,13 +299,12 @@ dialog :is(input[type='text'], textarea):focus-visible {
 dialog.stream .checks {
   gap: 0;
   margin: 10px 0 14px;
-  background: color-mix(in srgb, var(--raised) 60%, transparent);
-  border: 1px solid var(--line);
-  border-radius: 13px;
+  background: var(--raised);
+  border-radius: 20px;
 }
 dialog.stream .checks li {
-  min-height: 44px;
-  padding: 6px 8px 6px 11px;
+  min-height: 54px;
+  padding: 8px 10px 8px 14px;
   animation: rise 0.34s var(--ease) backwards;
 }
 dialog.stream .checks li:nth-child(2) {
@@ -315,6 +312,9 @@ dialog.stream .checks li:nth-child(2) {
 }
 dialog.stream .checks li:nth-child(3) {
   animation-delay: 0.1s;
+}
+dialog.stream .checks button {
+  background: var(--over);
 }
 dialog.stream .checks li + li {
   border-top: 1px solid var(--line);
@@ -339,21 +339,22 @@ dialog.stream .checks li + li {
 /* The buttons stay in reach however small the window is. */
 .foot {
   position: sticky;
-  bottom: -22px;
+  bottom: -26px;
   z-index: 2;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 18px -22px -22px;
-  padding: 14px 22px;
+  margin: 8px -26px -26px;
+  padding: 12px 26px 20px;
   background: var(--panel);
-  border-top: 1px solid var(--line);
 }
 .foot small {
   margin-right: auto;
 }
 .foot button {
-  min-height: 42px;
+  min-height: 46px;
+  padding-inline: 22px;
+  border-radius: 23px;
 }
 .foot .primary {
   min-width: 170px;
@@ -441,13 +442,13 @@ textarea {
   scrollbar-width: thin;
   background: var(--raised);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 .maker {
   padding: 12px;
   background: color-mix(in srgb, var(--ground) 70%, transparent);
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 16px;
   animation: rise 0.3s var(--ease);
 }
 .maker > input {
@@ -580,7 +581,7 @@ button.quiet.more {
   padding: 12px 14px 14px;
   background: color-mix(in srgb, var(--raised) 55%, transparent);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 18px;
   animation: rise 0.34s var(--ease);
 }
 .also h3 {
@@ -599,7 +600,7 @@ dialog.stream[data-platform='tiktok'] {
   margin: 0;
   background: color-mix(in srgb, var(--raised) 60%, transparent);
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 16px;
 }
 .who.large i {
   width: 34px;
@@ -616,4 +617,9 @@ dialog.stream[data-platform='tiktok'] {
   user-select: text;
   font: 700 26px/1 var(--display);
   letter-spacing: 4px;
+}
+dialog.stream .checkSetup {
+  position: absolute;
+  top: 36px;
+  right: 36px;
 }

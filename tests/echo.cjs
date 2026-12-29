@@ -15,7 +15,7 @@ start(async () => {
   await run(`{
     const make=AudioContext.prototype.createMediaStreamDestination
     let program;const a=new AudioContext({sampleRate:48000}),mic=make.call(a),back=a.createGain(),wait=a.createDelay(10)
-    AudioContext.prototype.createMediaStreamDestination=function(){const d=make.call(this);program=d.stream;return d}
+    AudioContext.prototype.createMediaStreamDestination=function(){const d=make.call(this);program??=d.stream;return d}
     const o=a.createOscillator(),voice=a.createGain();o.type='sawtooth';o.frequency.value=180;voice.gain.value=0;const mouth=a.createBiquadFilter();mouth.type='bandpass';mouth.Q.value=2;o.connect(mouth).connect(voice).connect(mic);o.start()
     const talk=()=>{voice.gain.setTargetAtTime(Math.random()<.3?0:.2+Math.random()*.8,a.currentTime,.01);mouth.frequency.value=250*2**(Math.random()*4);o.frequency.value=110+Math.random()*120;setTimeout(talk,60+Math.random()*350)};talk()
     wait.delayTime.value=3;back.gain.value=0;wait.connect(back).connect(mic)

@@ -30,6 +30,7 @@ export function StreamDialog({
   sources,
   setScene,
   setTall,
+  checkSetup,
 }) {
   const [servers, setServers] = useState([])
   const [error, setError] = useState('')
@@ -192,6 +193,11 @@ export function StreamDialog({
       }}
     >
       <h2>Go live</h2>
+      {desktop && (
+        <button type="button" className="link checkSetup" onClick={checkSetup}>
+          Check my setup first
+        </button>
+      )}
       {desktop ? (
         <form autoComplete="off" onSubmit={submit}>
           <Segments

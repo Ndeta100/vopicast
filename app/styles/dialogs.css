@@ -1,12 +1,12 @@
 /* Dialogs */
 dialog {
   width: min(440px, 96vw);
-  max-height: 90vh;
-  padding: 22px;
+  max-height: 94vh;
+  padding: 26px;
   color: inherit;
   background: var(--panel);
-  border: 1px solid var(--rail);
-  border-radius: 18px;
+  border: 0;
+  border-radius: 30px;
   box-shadow: var(--lift);
   scrollbar-width: thin;
   opacity: 0;
@@ -30,7 +30,7 @@ dialog[open] {
   }
 }
 dialog::backdrop {
-  background: radial-gradient(circle at 50% 40%, #070b16b0, #03050ae6);
+  background: #000000b8;
   opacity: 0;
   transition:
     opacity 0.22s,
@@ -43,17 +43,20 @@ dialog[open]::backdrop {
     opacity: 0;
   }
 }
-dialog.settings {
-  width: min(520px, 94vw);
-}
 dialog.stream {
   width: min(600px, 96vw);
 }
 dialog.picker {
   width: min(760px, 94vw);
 }
+/* Fields start at the same place, however long their names are. */
+dialog label:has(> input:not([type='checkbox'], [type='radio'], [type='range'])) {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+}
 dialog h2 {
-  font-size: 19px;
+  font-size: 24px;
+  letter-spacing: -0.6px;
 }
 dialog p {
   margin: 8px 0 14px;
@@ -78,22 +81,146 @@ dialog .line > button {
   background: transparent;
   border-color: transparent;
 }
-.settings > .line {
-  position: sticky;
-  top: -22px;
-  z-index: 2;
-  margin: -10px 0 0;
-  padding: 10px 0;
-  background: var(--panel);
+/* Settings: chapters on the left, one card for each on the right. */
+dialog.settings {
+  width: min(900px, 94vw);
+  height: min(760px, 90vh);
+  padding: 0;
+  overflow: hidden;
 }
-/* Every list starts at the same place, however long its name is. */
-.settings > label:has(select) {
+dialog.settings[open] {
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
+  grid-template-columns: 216px minmax(0, 1fr);
 }
-.settings > .primary {
-  width: 100%;
-  margin-top: 18px;
+.settings nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 26px 12px 16px;
+  background: color-mix(in srgb, var(--ground) 45%, var(--panel));
+}
+.settings nav h2 {
+  margin: 0 12px 16px;
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+.settings nav button {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--sub);
+  background: none;
+}
+.settings nav button:hover {
+  color: var(--ink);
+}
+.settings nav button[aria-current='true'] {
+  color: var(--ink);
+  background: var(--over);
+}
+.settings nav .done {
+  justify-content: center;
+  margin-top: auto;
+  color: var(--ink);
+  background: var(--over);
+}
+.sheet {
+  position: relative;
+  min-height: 0;
+  /* Room at the side, so the close button never covers a switch. */
+  padding: 0 74px 26px 26px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.settings .close {
+  position: absolute;
+  top: 26px;
+  right: 22px;
+  width: 40px;
+  padding: 0;
+  background: var(--raised);
+}
+.group {
+  scroll-margin-top: 0;
+  padding-top: 26px;
+}
+.group:last-child {
+  min-height: 100%;
+}
+.group h3 {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  font: 680 20px/40px var(--display);
+  letter-spacing: -0.4px;
+}
+.card {
+  padding: 4px 18px;
+  background: var(--raised);
+  border-radius: 22px;
+}
+.card + .card {
+  margin-top: 12px;
+}
+.card > label {
+  justify-content: space-between;
+  min-height: 56px;
+  margin: 0;
+  font-weight: 560;
+}
+.card > label:has([type='checkbox']) {
+  flex-direction: row-reverse;
+}
+.card > * + :is(label, .check) {
+  border-top: 1px solid var(--line);
+}
+.card > label select {
+  flex: 0 1 300px;
+  background: var(--over);
+}
+.card > p {
+  margin: -8px 58px 14px 0;
+}
+.card > label:has(select) + p {
+  margin-top: 2px;
+}
+.card > p:first-child {
+  margin: 14px 0 10px;
+}
+.card .check {
+  padding: 14px 0;
+  border-radius: 0;
+}
+.card .row {
+  margin: 10px 0;
+}
+.card :is(.row, .corners) button {
+  background: var(--over);
+}
+.card .row button[aria-pressed='true'],
+.card .corners button[aria-pressed='true'] {
+  color: var(--ctaInk);
+  background: var(--cta);
+  border-color: transparent;
+}
+.card .corners button {
+  min-height: 54px;
+  border-radius: 16px;
+}
+@media (max-width: 700px) {
+  dialog.settings[open] {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .settings nav {
+    flex-direction: row;
+    padding: 12px;
+    overflow: auto;
+  }
+  .settings nav h2 {
+    display: none;
+  }
 }
 /* How a stream went */
 dialog.report {
@@ -113,8 +240,7 @@ dialog.report {
 .report dl div {
   padding: 12px 14px;
   background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 18px;
 }
 .report dt {
   font-size: 12px;
@@ -166,7 +292,7 @@ dialog.report {
   margin-top: 18px;
   padding: 13px 14px;
   background: var(--active);
-  border-radius: 12px;
+  border-radius: 16px;
 }
 .advice svg {
   color: var(--accent);
@@ -178,7 +304,15 @@ dialog.report {
 .check {
   padding: 12px;
   background: var(--raised);
-  border-radius: 12px;
+  border-radius: 16px;
+}
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.check p {
+  flex-basis: 100%;
 }
 .check button {
   background: var(--over);
@@ -220,6 +354,7 @@ dialog.report {
   gap: 8px;
   min-width: 0;
   padding: 8px;
+  border-radius: 20px;
 }
 .choices button:not(:disabled):hover {
   border-color: var(--accent);
@@ -231,7 +366,7 @@ dialog.report {
   overflow: hidden;
   color: var(--sub);
   background: var(--ground);
-  border-radius: 7px;
+  border-radius: 14px;
 }
 .shot img {
   width: 100%;
@@ -249,7 +384,7 @@ dialog.report {
 }
 .demo {
   margin: 14px 0;
-  border-radius: 10px;
+  border-radius: 14px;
   overflow: hidden;
 }
 .swatch {
@@ -301,7 +436,7 @@ button.link:not(:disabled):hover {
   padding: 10px 12px;
   background: var(--raised);
   border: 1px solid var(--rail);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 .savedKey span {
   display: flex;
@@ -310,4 +445,62 @@ button.link:not(:disabled):hover {
 }
 .savedKey svg {
   color: var(--positive);
+}
+
+/* Readiness check */
+.readiness {
+  width: min(520px, 94vw);
+}
+.readiness ul {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.readiness li {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+}
+.readiness li > svg {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 9px;
+  border-radius: 50%;
+  color: var(--positive);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.readiness li[data-state='warn'] > svg {
+  color: #f5a524;
+}
+.readiness li[data-state='bad'] > svg {
+  color: #ff5d5d;
+}
+.readiness li[data-state='now'] > svg {
+  color: var(--accent);
+  animation: turn 1s linear infinite;
+}
+.readiness li[data-state='now'] {
+  align-items: center;
+}
+.readiness li b,
+.readiness li span {
+  display: block;
+}
+.readiness li span {
+  margin-top: 2px;
+  color: var(--sub);
+}
+.readiness .wide {
+  width: 100%;
+  margin-bottom: 12px;
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
 }

@@ -26,11 +26,13 @@ async function attempt(session) {
   const kbps = options.live ? options.kbps : recordingKbps(canvas.width, fps)
   if (desktop && engine && options.encoder !== 'cpu')
     if (await hardwareReady(canvas.width, fps, kbps)) return encoded(session, kbps)
+  if (options.resume) return session.done('Could not resume the hardware encoder.')
   return recorded(session)
 }
 
 async function encoded(session, kbps) {
   const { canvas, track, fps, options, desktop, engine, status, health, done } = session
+  const stems = !options.live && options.stems ? session.stems : null
   const kind = kindOf(options)
   const pacer = createPacer(kbps)
   let opened = false,
@@ -42,6 +44,8 @@ async function encoded(session, kbps) {
   const sink = createSink({
     live: options.live,
     kbps,
+    stems,
+    size: { width: canvas.width, height: canvas.height },
     send: (parts) => desktop.write(kind, join(parts).buffer),
     fail: (reason) => stop(reason),
   })
@@ -76,7 +80,11 @@ async function encoded(session, kbps) {
     health?.(level)
   }
   try {
-    const result = await desktop.start({ ...options, encoded: true })
+    const result = await desktop.start({
+      ...options,
+      encoded: true,
+      stems: stems?.map(({ name }) => name),
+    })
     if (!result.ok) {
       unsubscribe()
       done(result.note)

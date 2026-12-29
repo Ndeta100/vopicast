@@ -54,6 +54,8 @@ export function useOutputs({ canvas, audio, desktop, options, picture, say, repo
   useEffect(
     () =>
       desktop?.subscribe((info) => {
+        if (info?.type === 'sending' && slots.includes(info.kind))
+          change(info.kind, { encoder: info.encoder, protected: info.protected })
         if (info?.type === 'stats') setStats({ fps: info.fps, rate: info.rate })
       }),
     [desktop],
@@ -125,6 +127,7 @@ export function useOutputs({ canvas, audio, desktop, options, picture, say, repo
     const copy = !!(
       destination.live &&
       !destination.second &&
+      !destination.resume &&
       options.keepCopy &&
       !running.current.recording
     )
@@ -136,12 +139,18 @@ export function useOutputs({ canvas, audio, desktop, options, picture, say, repo
         engine,
         canvas,
         track: audio().track,
+        stems: audio().stems,
         fps,
         desktop,
         options: {
           live: false,
           encoder: options.encoder,
-          reconnect: options.reconnect,
+          reconnect: options.reconnect && !destination.resume,
+          continuity: options.continuity,
+          stems: options.stems,
+          width: canvas.width,
+          fps,
+          platform: id,
           quality,
           kbps: Math.min(rate * 1000, destination.maxKbps || Infinity),
           ...destination,

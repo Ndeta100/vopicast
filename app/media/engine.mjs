@@ -1,4 +1,5 @@
 import { heightOf } from './frame.mjs'
+import { createClusters, joined, mkvHeader, parametersOf } from './mkv.mjs'
 import { audioConfig, audioTag, flvHeader, videoConfig, videoTag } from './flv.mjs'
 
 const RATE = 48000
@@ -19,7 +20,25 @@ const sound = {
   numberOfChannels: 2,
   bitrate: 192000,
 }
-export async function hardwareReady(width, fps, kbps) {
+// A codec advertised by the driver may still fail when opening an actual session.
+const checks = new Map()
+export function hardwareReady(width, fps, kbps) {
+  const key = [width, fps, kbps].join('/')
+  const cached = checks.get(key)
+  if (cached?.until > performance.now()) return cached.ready
+  if (checks.size >= 24) checks.delete(checks.keys().next().value)
+  const entry = { until: Infinity }
+  entry.ready = measure(width, fps, kbps, 6)
+    .catch(() => null)
+    .then((speed) => {
+      entry.until = performance.now() + (speed ? 300000 : 15000)
+      return !!speed
+    })
+  checks.set(key, entry)
+  return entry.ready
+}
+
+async function supportsFormat(width, fps, kbps) {
   if (typeof VideoEncoder === 'undefined' || typeof MediaStreamTrackProcessor === 'undefined')
     return false
   try {
@@ -57,6 +76,7 @@ export function createEngine() {
 
   function fail(session) {
     if (run !== session) return
+    checks.clear()
     const lost = [...sinks]
     close()
     lost.forEach((sink) => sink.fail('Video encoder error'))
@@ -68,8 +88,14 @@ export function createEngine() {
     if (!session) return
     session.reader?.cancel().catch(() => {})
     session.copy?.stop()
-    for (const encoder of [session.video, session.audio])
-      if (encoder.state !== 'closed') encoder.close()
+    session.video.state !== 'closed' && session.video.close()
+    session.sounds.forEach(silence)
+  }
+  function silence(sound) {
+    sound.closed = true
+    sound.reader?.cancel().catch(() => {})
+    sound.copy?.stop()
+    if (sound.encoder.state !== 'closed') sound.encoder.close()
   }
   const wanted = () => shared([...sinks])
   function retune() {
@@ -90,6 +116,7 @@ export function createEngine() {
       frames: 0,
       bytes: 0,
       dropped: 0,
+      sounds: [],
     }
     run = session
     session.video = new VideoEncoder({
@@ -108,35 +135,46 @@ export function createEngine() {
       error: () => fail(session),
     })
     session.video.configure(settings(canvas.width, fps, kbps))
-    session.audio = new AudioEncoder({
+    session.sounds.push(hear(session, track, 0))
+  }
+  // One sound track with its own encoder. Number 0 is the finished mix, which every output gets.
+  function hear(session, track, number) {
+    const own = { clock: audioClock(), closed: false }
+    const lost = () => {
+      if (own.closed) return
+      if (!number) return fail(session)
+      // Losing one of the extra tracks must not cost anyone the stream.
+      silence(own)
+    }
+    own.encoder = new AudioEncoder({
       output(chunk, meta) {
-        if (run !== session) return
+        if (run !== session || own.closed) return
         const description = meta?.decoderConfig?.description
-        if (description) session.aac = new Uint8Array(description)
+        if (description && !number) session.aac = new Uint8Array(description)
         const data = new Uint8Array(chunk.byteLength)
         chunk.copyTo(data)
-        const packet = { ms: Math.max(0, Math.round(session.clock.next())), data }
-        for (const sink of [...sinks]) sink.audio(packet, session)
+        const packet = { ms: Math.max(0, Math.round(own.clock.next())), data, number }
+        for (const sink of [...sinks]) if (!number || sink.stems) sink.audio(packet, session)
       },
-      error: () => fail(session),
+      error: lost,
     })
-    session.audio.configure(sound)
-    session.clock = audioClock()
-    session.copy = track.clone()
-    session.reader = new MediaStreamTrackProcessor({ track: session.copy }).readable.getReader()
-    listen(session).catch(() => fail(session))
+    own.encoder.configure(sound)
+    own.copy = track.clone()
+    own.reader = new MediaStreamTrackProcessor({ track: own.copy }).readable.getReader()
+    listen(session, own).catch(lost)
+    return own
   }
-  async function listen(session) {
-    while (run === session) {
-      const { value, done } = await session.reader.read()
+  async function listen(session, own) {
+    while (run === session && !own.closed) {
+      const { value, done } = await own.reader.read()
       if (done) return
-      if (run === session) {
+      if (run === session && !own.closed) {
         // Chromium stamps sound on the same clock as performance.now(). Arrival is the fallback.
         const arrived = performance.now() - (value.numberOfFrames * 1000) / RATE
         const stamped = value.timestamp / 1000
         const began = Math.abs(stamped - arrived) < 1000 ? stamped : arrived
-        session.clock.heard(began - session.start, value.numberOfFrames)
-        session.audio.encode(value)
+        own.clock.heard(began - session.start, value.numberOfFrames)
+        own.encoder.encode(value)
       }
       value.close()
     }
@@ -180,11 +218,16 @@ export function createEngine() {
         throw error
       }
       run.wantKey = true
+      const session = run
+      const extra = (sink.stems || []).map(({ track }, i) => hear(session, track, i + 1))
+      session.sounds.push(...extra)
       return {
         retune,
         needKey: () => run && (run.wantKey = true),
         detach() {
           if (!sinks.delete(sink)) return
+          extra.forEach(silence)
+          session.sounds = session.sounds.filter((own) => !extra.includes(own))
           if (sinks.size) retune()
           else close()
         },
@@ -233,7 +276,7 @@ export function audioClock(packet = 1024) {
 }
 
 // Turns encoder packets into a byte queue for one output, starting on a key frame.
-export function createSink({ live, kbps, send, fail, onLag, overflow = 5000 }) {
+export function createSink({ live, kbps, send, fail, onLag, stems, size, overflow = 5000 }) {
   let base = null,
     avcC = null,
     heardConfig = false,
@@ -273,9 +316,12 @@ export function createSink({ live, kbps, send, fail, onLag, overflow = 5000 }) {
     }
     pump()
   }
+  // A recording with several sound tracks is packed differently, see mkv.mjs.
+  const cluster = stems && createClusters()
   const sink = {
     live,
     kbps,
+    stems,
     fail(reason) {
       if (ended) return
       ended = true
@@ -285,9 +331,20 @@ export function createSink({ live, kbps, send, fail, onLag, overflow = 5000 }) {
       if (ended || (waiting && !key)) return
       if (base === null) {
         base = ms
-        push(0, flvHeader())
+        if (stems) {
+          avcC = session.avcC
+          const names = ['Everything', ...stems.map(({ name }) => name)]
+          push(0, mkvHeader({ ...size, avcC, names }))
+        } else push(0, flvHeader())
       }
       const at = ms - base
+      if (stems) {
+        waiting = false
+        const changed = key && session.avcC !== avcC
+        if (changed) avcC = session.avcC
+        push(at, cluster(at, 1, key, changed ? joined(parametersOf(avcC), data) : data))
+        return
+      }
       if (session.avcC && session.avcC !== avcC) {
         avcC = session.avcC
         push(at, videoConfig(at, avcC))
@@ -299,9 +356,11 @@ export function createSink({ live, kbps, send, fail, onLag, overflow = 5000 }) {
       waiting = false
       push(at, videoTag(at, key, data))
     },
-    audio({ ms, data }, session) {
+    audio({ ms, data, number = 0 }, session) {
       if (ended || waiting || ms < base) return
       const at = ms - base
+      if (stems) return push(at, cluster(at, number + 2, true, data))
+      if (number) return
       if (!heardConfig) {
         heardConfig = true
         push(at, audioConfig(at, session.aac))
@@ -351,12 +410,19 @@ export function createPacer(target) {
 
 // A quick local speed check on generated pictures. Nothing is recorded or sent.
 export async function measure(width, fps, kbps, frames = 180) {
-  if (!(await hardwareReady(width, fps, kbps))) return null
+  if (!(await supportsFormat(width, fps, kbps))) return null
   const canvas = new OffscreenCanvas(width, heightOf(width))
   const ctx = canvas.getContext('2d', { alpha: false })
   let done = 0,
     failed = false
   const encoder = new VideoEncoder({ output: () => done++, error: () => (failed = true) })
+  const timeout = setTimeout(
+    () => {
+      failed = true
+      if (encoder.state !== 'closed') encoder.close()
+    },
+    frames <= 8 ? 3000 : 10000,
+  )
   try {
     encoder.configure(settings(width, fps, kbps))
     const start = performance.now()
@@ -366,16 +432,22 @@ export async function measure(width, fps, kbps, frames = 180) {
       ctx.fillStyle = 'white'
       ctx.fillRect((i * 17) % width, 0, 80, canvas.height)
       const image = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps) })
-      encoder.encode(image, { keyFrame: i === 0 })
-      image.close()
+      try {
+        encoder.encode(image, { keyFrame: i === 0 })
+      } finally {
+        image.close()
+      }
       while (encoder.encodeQueueSize > 4 && !failed)
         await new Promise((resolve) => setTimeout(resolve, 1))
     }
     await encoder.flush()
-    return failed || !done ? null : Math.round((done * 1000) / (performance.now() - start))
+    return failed || done !== frames
+      ? null
+      : Math.round((done * 1000) / (performance.now() - start))
   } catch {
     return null
   } finally {
+    clearTimeout(timeout)
     if (encoder.state !== 'closed') encoder.close()
   }
 }

@@ -3,9 +3,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const titleBar = (night) => ({
-  color: night ? '#141924' : '#ffffff',
-  symbolColor: night ? '#a3adc2' : '#55607a',
-  height: 53,
+  color: night ? '#050607' : '#f1f2f4',
+  symbolColor: night ? '#9298a1' : '#5c636d',
+  height: 64,
 })
 
 // Ignore a saved position on a display that is no longer connected.
@@ -35,7 +35,7 @@ module.exports = function createFrame() {
       width: Math.min(width, 1440),
       height: Math.min(height, 900),
       ...place.bounds,
-      backgroundColor: place.night === false ? '#e9edf5' : '#0b0e15',
+      backgroundColor: place.night === false ? '#f1f2f4' : '#050607',
       titleBarStyle: 'hidden',
       titleBarOverlay: titleBar(place.night !== false),
     },

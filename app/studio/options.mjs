@@ -12,6 +12,12 @@ export const defaults = {
   tall: false,
   hideSelf: true,
   encoder: 'auto',
+  // The stream goes on with the real picture and sound if this window breaks.
+  continuity: true,
+  stems: false,
+  nativeMic: false,
+  aiNoise: false,
+  d3d: false,
   reconnect: true,
   brand: 'Live session',
   title: 'Starting soon',
@@ -37,7 +43,7 @@ export const defaults = {
   lower: false,
   x: 0,
   y: 0,
-  since: 4,
+  since: 5,
   size: 210,
   shape: 'Circle',
   mirror: true,
@@ -108,7 +114,9 @@ function updated(saved) {
   // Version 4 fits very wide screens by itself.
   const { since = 1 } = saved
   return {
-    since: 4,
+    since: 5,
+    // Version 5 keeps the stream going when the window breaks.
+    ...(since < 5 ? { continuity: true } : {}),
     ...(since < 4 && !saved.fill ? { fill: null } : {}),
     ...(since < 3 ? { duck: true } : {}),
     ...(since < 2 ? { autoLight: !saved.light } : {}),

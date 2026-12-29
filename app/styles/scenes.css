@@ -1,24 +1,18 @@
 /* The scene shelf. Only opacity and transform move, so it costs a stream nothing. */
-.sceneShelf,
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: var(--shade);
-}
 .sceneShelf {
   --tall: clamp(56px, 11.5vh, 132px);
-  padding: 11px 14px 12px;
-  border-radius: 16px;
+  padding: 4px 0 2px;
 }
 .sceneShelf .kinds {
+  background: var(--float);
   width: min(390px, 46%);
   margin-right: auto;
   margin-left: 8px;
 }
 .kinds button {
-  min-height: 28px;
+  min-height: 32px;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kinds svg {
   width: 15px;
@@ -28,7 +22,7 @@
   display: grid;
   grid-template-columns: repeat(var(--cards), minmax(118px, calc(var(--tall) * 16 / 9)));
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   /* Room for the ring and the lift, which scrolling would otherwise cut off. */
   margin: 5px -6px -6px;
   padding: 6px;
@@ -64,9 +58,8 @@
 .thumbnail {
   position: relative;
   aspect-ratio: 16/9;
-  border-radius: 11px;
-  background: #18223c;
-  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 16px;
+  background: var(--raised);
   transition: transform 0.28s var(--spring);
 }
 /* A tall picture stands in the middle of its card, so the row keeps its height. */
@@ -83,8 +76,8 @@
   content: '';
   position: absolute;
   inset: -4px;
-  border: 2px solid var(--blue);
-  border-radius: 15px;
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
   opacity: 0;
   transform: scale(0.95);
   transition:
@@ -98,32 +91,30 @@
   opacity: 1;
   transform: none;
 }
-.scenes button[aria-pressed='true'] {
-  color: var(--accent);
-}
 .scenes button:has(.onairTag) .thumbnail::after {
   border-color: var(--live);
 }
 kbd,
 .onairTag {
   position: absolute;
-  top: 6px;
+  top: 8px;
   font: 650 11px/19px var(--font);
   color: white;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 kbd {
-  right: 6px;
+  right: 8px;
   min-width: 20px;
   text-align: center;
-  background: #0b0e15cc;
+  background: #050607b8;
 }
 [aria-pressed='true'] kbd {
-  background: var(--blue);
+  color: #08090b;
+  background: white;
 }
 .onairTag {
-  left: 6px;
-  padding: 0 7px;
+  left: 8px;
+  padding: 0 8px;
   background: var(--live);
   animation: pop 0.4s var(--spring);
 }
@@ -143,7 +134,7 @@ kbd {
   font-weight: 620;
   color: #2a1a00;
   background: linear-gradient(135deg, #ffdb8f, #ffb84d);
-  border-radius: 14px;
+  border-radius: 26px;
   box-shadow: 0 12px 36px #0009;
   animation: rise 0.4s var(--spring);
 }
@@ -179,8 +170,7 @@ select::picker(select) {
   padding: 5px;
   color: var(--ink);
   background: var(--raised);
-  border: 1px solid var(--rail);
-  border-radius: 13px;
+  border-radius: 20px;
   box-shadow: var(--lift);
   opacity: 0;
   transform: translateY(-6px);
@@ -199,9 +189,9 @@ select:open::picker(select) {
   }
 }
 option {
-  min-height: 34px;
-  padding: 0 11px;
-  border-radius: 9px;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 14px;
 }
 option:is(:hover, :focus-visible) {
   outline: none;
@@ -227,7 +217,7 @@ option::checkmark {
   min-width: 0;
   padding: 1px 5px;
   border-radius: 5px;
-  background: var(--raised);
+  background: var(--float);
   color: inherit;
   font-size: 10.5px;
 }

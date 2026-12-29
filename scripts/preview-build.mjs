@@ -43,13 +43,18 @@ async function buildWindow() {
     },
     { format: 'iife' },
   )
+  const noise = 'node_modules/@sapphi-red/web-noise-suppressor/dist/'
+  const assets = JSON.stringify({
+    processor: fs.readFileSync(noise + 'rnnoise/workletProcessor.js', 'utf8'),
+    wasm: fs.readFileSync(noise + 'rnnoise.wasm', 'base64'),
+  })
   const css = styles.map((name) => fs.readFileSync(`app/styles/${name}.css`, 'utf8')).join('\n')
   fs.writeFileSync(
     'Vopicast.html',
     '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vopicast</title><style>' +
       css +
       '</style><div id="root"></div><script>' +
-      code.replaceAll(/<\/script/gi, '<\\/script') +
+      ('window.vopicastNoise=' + assets + ';' + code).replaceAll(/<\/script/gi, '<\\/script') +
       '</script></html>',
   )
 }

@@ -1,6 +1,6 @@
 // Opens the packaged app, not the source code, and checks that its window works.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -10,9 +10,19 @@ const inside = path.join(folder, 'resources', 'app')
 for (const file of [
   'node_modules/ffmpeg-static/ffmpeg.exe',
   'build/screen-helper.exe',
+  'build/inventory.exe',
+  'build/wasapi.exe',
+  'build/broadcaster.exe',
   'build/Vopicast.mcpb',
 ])
   assert(existsSync(path.join(inside, file)), file + ' is missing')
+// The helpers have to start without anything else installed.
+const cards = execFileSync(path.join(inside, 'build/broadcaster.exe'), ['--cards'], {
+  encoding: 'utf8',
+  timeout: 20000,
+})
+assert(cards.includes('cards-ok'), 'The broadcaster did not start')
+console.log(cards.trim())
 console.log('Libraries inside:', readdirSync(path.join(inside, 'node_modules')).join(', '))
 
 const port = 9471

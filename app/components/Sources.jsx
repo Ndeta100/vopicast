@@ -28,24 +28,26 @@ export function Sources({ sources, options, update, openSettings }) {
           <SlidersHorizontal />
         </button>
       </div>
-      {Object.entries(labels).map(([id, label]) => {
-        const Icon = icons[id]
-        return (
-          <button
-            key={id}
-            className="source"
-            aria-label={label + ' · ' + (active[id] ? 'On' : 'Off')}
-            aria-pressed={!!active[id]}
-            disabled={!!pending}
-            onClick={() => toggle(id)}
-          >
-            <Icon />
-            {id === 'mic' ? 'Microphone' : label}
-            <em>{pending === id ? '…' : active[id] ? 'On' : 'Off'}</em>
-            <i />
-          </button>
-        )
-      })}
+      <div className="tiles">
+        {Object.entries(labels).map(([id, label]) => {
+          const Icon = icons[id]
+          return (
+            <button
+              key={id}
+              className="source"
+              aria-label={label + ' · ' + (active[id] ? 'On' : 'Off')}
+              aria-pressed={!!active[id]}
+              disabled={!!pending}
+              onClick={() => toggle(id)}
+            >
+              <Icon />
+              {id === 'mic' ? 'Microphone' : label}
+              <em>{pending === id ? '…' : active[id] ? 'On' : 'Off'}</em>
+              <i />
+            </button>
+          )
+        })}
+      </div>
       {active.camera && (
         <>
           <Slider label="Camera zoom" name="zoom" value={options.zoom} {...zoom} update={update} />

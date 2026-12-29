@@ -24,7 +24,7 @@ dialog.editor .line .ask {
   position: relative;
   aspect-ratio: 16/9;
   touch-action: none;
-  border-radius: 12px;
+  border-radius: 16px;
   box-shadow:
     0 0 0 1px var(--line),
     0 14px 40px #0006;
@@ -117,7 +117,7 @@ dialog.editor .line .ask {
   padding: 12px;
   background: var(--raised);
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 16px;
   animation: rise 0.28s var(--ease);
 }
 .chosen h4 {
@@ -149,6 +149,7 @@ dialog.editor input[type='color'] {
 }
 .editor .foot {
   margin: 18px 0 0;
+  padding: 0;
 }
 dialog.editor .foot button {
   flex: none;

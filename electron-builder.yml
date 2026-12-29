@@ -14,14 +14,20 @@ files:
   - build/assistant.cjs
   - build/Vopicast.mcpb
   - build/screen-helper.exe
+  - build/inventory.exe
+  - build/wasapi.exe
+  - build/broadcaster.exe
   - youtube-app.json
   - twitch-app.json
 extraFiles:
+  - from: assets/notices
+    to: notices
   - QUICKSTART.txt
   - LICENSE
   - from: node_modules
     to: notices
     filter:
+      - '@sapphi-red/web-noise-suppressor/LICENSE'
       - lucide-react/LICENSE
       - react/LICENSE
       - react-dom/LICENSE

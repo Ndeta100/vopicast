@@ -5,11 +5,12 @@ export const RATE = 48000
 const processor = `
 const RATE=${RATE},TARGET=RATE*.06,SLACK=RATE*.02,MOST=RATE
 registerProcessor('program-sound',class extends AudioWorkletProcessor{
-  constructor(){
-    super();this.left=new Float32Array(MOST);this.right=new Float32Array(MOST)
-    this.at=0;this.fill=0;this.usual=TARGET;this.ready=false
+  constructor(options){
+    super();this.target=options.processorOptions?.microphone?RATE*.025:TARGET
+    this.left=new Float32Array(MOST);this.right=new Float32Array(MOST)
+    this.at=0;this.fill=0;this.usual=this.target;this.ready=false;this.settled=0
     this.port.onmessage=({data})=>{
-      const frames=data.length>>1
+      const frames=data.length>>1; if(frames>MOST)return
       if(this.fill+frames>MOST){this.fill=0;this.ready=false}
       let to=(this.at+this.fill)%MOST
       for(let i=0;i<frames;i++){this.left[to]=data[i*2];this.right[to]=data[i*2+1];if(++to===MOST)to=0}
@@ -18,10 +19,18 @@ registerProcessor('program-sound',class extends AudioWorkletProcessor{
   }
   process(_,[out]){
     const [l,r]=out,n=l.length
-    if(!this.ready){if(this.fill<TARGET)return true;this.ready=true;this.usual=this.fill}
+    if(!this.ready){if(this.fill<this.target)return true;this.ready=true;this.usual=this.fill}
     if(this.fill<=n){this.ready=false;return true}
     this.usual+=(this.fill-this.usual)*.004
-    const step=this.usual>TARGET+SLACK?1:this.usual<TARGET-SLACK?-1:0
+    // Sound that piled up while starting would play late and too fast for many seconds. Skip it.
+    // Later on, only a pile so large that viewers would notice the delay.
+    if(this.settled<RATE)this.settled+=n
+    const extra=(this.settled<RATE?this.fill:this.usual)-this.target
+    if(extra>(this.settled<RATE?SLACK:RATE*.12)){
+      const skip=Math.min(Math.round(extra),this.fill-n-1)
+      if(skip>0){this.at=(this.at+skip)%MOST;this.fill-=skip;this.usual=this.fill}
+    }
+    const step=this.usual>this.target+SLACK?1:this.usual<this.target-SLACK?-1:0
     for(let i=0;i<n;i++){
       l[i]=this.left[this.at];r[i]=this.right[this.at]
       if(i===0&&step===-1)continue
@@ -32,7 +41,7 @@ registerProcessor('program-sound',class extends AudioWorkletProcessor{
   }
 })`
 const loaded = new WeakMap()
-function load(ctx) {
+export function load(ctx) {
   if (!loaded.has(ctx)) {
     const address = URL.createObjectURL(new Blob([processor], { type: 'text/javascript' }))
     loaded.set(

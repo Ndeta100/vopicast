@@ -34,6 +34,9 @@ start(async () => {
   const [display] = await desktopCapturer.getSources({ types: ['screen'] })
   await click(display.name)
   await delay(2500)
+  // Everything, not only the game, comes through the browser, so that is where it could go wrong.
+  await click('Everything')
+  await delay(1500)
   // Game sound has to stay stereo and untouched, not cleaned up like a phone call.
   const heard = await run('window.heard')
   assert.equal(heard.channelCount, 2)

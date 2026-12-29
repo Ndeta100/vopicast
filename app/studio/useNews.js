@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 
 // After a crash, says what happened. Otherwise mentions a newer version, but never during a stream.
-export function useNews({ desktop, options, busy, say, openGoLive }) {
+export function useNews({ desktop, options, busy, say, openGoLive, setHold }) {
   useEffect(() => {
     if (!desktop) return
     let gone = false
     desktop.recovered().then(async (was) => {
       if (gone) return
+      if (was?.hold) return setHold(was.hold)
       if (was?.live)
         return say('Vopicast had a problem and started again. Your stream has stopped.', {
           label: 'Go live again',

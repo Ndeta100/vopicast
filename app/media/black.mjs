@@ -13,7 +13,7 @@ export function isBlack(pixels) {
 export function watchForBlack(video, onBlack, look = glance) {
   let seen = 0
   const timer = setInterval(() => {
-    if (!video.videoWidth) return
+    if (seen >= TIMES || !video.videoWidth) return
     seen = isBlack(look(video)) ? seen + 1 : 0
     if (seen < TIMES) return
     clearInterval(timer)

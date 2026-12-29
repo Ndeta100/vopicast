@@ -130,7 +130,7 @@ test('Studio and local check share requested source constraints', () => {
   assert.equal(micSettings(opts).sampleRate.ideal, 48000)
 })
 
-import { renderProgram } from '../app/media/compositor.mjs'
+import { createPace, renderProgram } from '../app/media/compositor.mjs'
 test('Compositor follows the video clock and releases callbacks on scene changes', () => {
   let next,
     draws = 0,
@@ -158,10 +158,12 @@ test('Compositor follows the video clock and releases callbacks on scene changes
   const dispose = renderProgram(canvas, { screen }, { scene: 'screen' }, 1920, 60, true)
   try {
     next(100)
+    // One early picture is kept for the next place. Another one is too many.
     next(105)
+    next(108)
     next(117)
     next(133.3)
-    assert.equal(draws, 4)
+    assert.equal(draws, 5)
   } finally {
     dispose()
   }
@@ -197,4 +199,21 @@ test('Camera overlay keeps full frame rate over a still screen', (t) => {
   }
   dispose()
   assert(draws >= 50 && draws <= 66, 'Composed ' + draws + ' frames in two seconds')
+})
+
+test('Pictures from a 175 Hz screen all reach a 60 fps stream', () => {
+  const due = createPace(1000 / 60)
+  // A 60 fps game on this screen lands on whole refreshes, so it is early and late by turns.
+  const refresh = 1000 / 175
+  let drawn = 0
+  for (let i = 0; i < 600; i++) if (due(Math.round((i * 1000) / 60 / refresh) * refresh)) drawn++
+  assert.equal(drawn, 600)
+})
+test('A fast game is still slowed down to the rate of the stream', () => {
+  for (const hz of [120, 144, 175, 240]) {
+    const due = createPace(1000 / 60)
+    let drawn = 0
+    for (let i = 0; i < hz * 10; i++) if (due((i * 1000) / hz)) drawn++
+    assert(Math.abs(drawn - 600) <= 2, hz + ' Hz drew ' + drawn)
+  }
 })
