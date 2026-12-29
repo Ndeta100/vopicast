@@ -1,4 +1,4 @@
-VOPICAST   /   Windows x64 preview
+VOPICAST   /   Windows x64
 
 With the ZIP, extract all of it into its own folder, then open Vopicast.exe.
 This beta is unsigned, so Windows may ask before opening it.
@@ -18,6 +18,23 @@ This beta is unsigned, so Windows may ask before opening it.
    Leave shared windows visible. Some covered windows can show blank video.
    Take a break hides the picture and silences both channels. Returning
    restores the previous levels. Stop output ends the stream.
+
+CHECK MY SETUP
+
+Open Go live and press Check my setup first. It tests your graphics card,
+microphone and camera and suggests the best quality. Nothing is sent.
+Test my upload is separate, because it sends test data over the internet.
+
+IF VOPICAST CRASHES
+
+With a graphics card that encodes video, your stream goes on with your
+screen, camera, microphone and game sound while the window comes back.
+Then press Resume broadcast or End broadcast. A second platform stops.
+
+SEPARATE AUDIO TRACKS
+
+In Settings, Streaming, turn on Separate audio tracks in recordings to
+edit your microphone, the game and the music on their own.
 
 EXTRAS
 

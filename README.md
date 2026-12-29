@@ -4,7 +4,7 @@
 
 **The streaming studio you do not have to learn.** A free, open-source app for Windows. Pick what you are making, check what viewers will see, and go live on YouTube, Twitch, Facebook or TikTok.
 
-![The Vopicast window](website/vopicast/pictures/studio.jpg)
+![Vopicast during a live stream, with a game, a camera and the scene buttons](website/vopicast/pictures/studio.jpg)
 
 |                       | OBS                                        | Vopicast                                                |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------- |
@@ -17,13 +17,23 @@
 | Clips for TikTok      | Save, then cut in a video editor           | Press Clip: one wide video and one upright              |
 | When you are stuck    | Search for a tutorial                      | Ask the assistant, with your own ChatGPT or Claude plan |
 
-OBS remains the better choice for plugins, complex layouts and multi-track production. Vopicast will not chase those.
+OBS remains the better choice for plugins, complex layouts and large productions. Vopicast will not chase those.
+
+## See it
+
+|                                                                                                                                              |                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| ![The Go live window with Continue with YouTube](website/vopicast/pictures/go-live.jpg) **Go live** with one sign-in, or paste a stream key. | ![Check my setup with its results](website/vopicast/pictures/check.jpg) **Check my setup** tests this PC and suggests the best quality. |
+| ![Chat beside a live stream](website/vopicast/pictures/chat.jpg) **Chat** stays beside your stream.                                          | ![The scene editor](website/vopicast/pictures/own-scene.jpg) **Your own scenes**, made by dragging.                                     |
+| ![Streaming settings](website/vopicast/pictures/settings.jpg) **Settings** in plain words.                                                   | ![The light theme](website/vopicast/pictures/light.jpg) **Light or dark**, whichever you like.                                          |
+
+The game, the streamer and the chat in these pictures are drawn examples.
 
 ## Get it
 
 Download `Vopicast-Setup.exe` from [Releases](https://github.com/Ndeta100/vopicast/releases). It needs 64-bit Windows 11 and no administrator password. The app is new and [not signed yet](docs/code-signing.md), so Windows may ask you to confirm.
 
-So far it has mostly run on one PC with an AMD graphics card. Reports from NVIDIA and Intel are very welcome. Streaming to TikTok has not been tried with a real TikTok account yet, so tell us how it goes.
+What changed in each version is on the [Releases](https://github.com/Ndeta100/vopicast/releases) page. If you already have Vopicast, close it and run the new installer.
 
 ## Made for long streams and ordinary laptops
 
@@ -33,6 +43,32 @@ So far it has mostly run on one PC with an AMD graphics card. Reports from NVIDI
 - **Separate audio tracks.** Recordings can keep your microphone, the game and the music apart for editing. Switch it on in Settings → Streaming.
 
 [How broadcasting works](docs/broadcasting/README.md) has the details, the limits and the test results.
+
+## How it is tested
+
+Version 0.4.0 passed all 138 unit tests, and every release is built and opened on a clean Windows PC by GitHub before it goes out. More than 40 tests drive the real window: they crash it during a stream, cut the connection, slow down the upload, unplug a headset, and compare colors, sound and timing in the finished video.
+
+| Tested                                          | Result                                                                 |
+| ----------------------------------------------- | ---------------------------------------------------------------------- |
+| The window crashes during a stream              | No picture missing. The takeover was on air after about 0.2 seconds    |
+| The window freezes                              | Noticed after 5 seconds, then the same scene goes on                   |
+| Separate audio tracks                           | Each track holds only its own sound                                    |
+| Colors in recordings                            | At most 3 of 255 off                                                   |
+| Sound and picture over six minutes              | Never more than 13 ms apart                                            |
+| A 1080p60 game on a Radeon RX 7800 XT           | About 58 of 60 pictures a second                                       |
+| Games that take the whole screen for themselves | Work when you share the screen. Not steady yet when shared as a window |
+| 8-hour and 24-hour streams                      | Running now, not finished                                              |
+| **Intel and NVIDIA graphics**                   | **Not tested yet. Your report would help most**                        |
+| **A real TikTok account**                       | **Not tested yet**                                                     |
+
+[Testing](docs/testing.md) lists every test, its last result and how to run it.
+
+## Documentation
+
+- [How Vopicast works](docs/guide.md): every feature, the code, and how to build and release it
+- [How broadcasting works](docs/broadcasting/README.md): the takeover, graphics cards, audio and long streams
+- [Testing](docs/testing.md): what is tested and what is not
+- [Code signing](docs/code-signing.md) and the [release checklist](docs/release-checklist.md)
 
 ## Privacy
 
@@ -46,6 +82,7 @@ You need Windows and Node.js 22 or newer. For the three C++ helpers, run these c
 npm ci
 npm start          # opens the app
 npm test           # unit tests
+npm run smoke      # one test in the real window
 npm run endurance -- 8 1080p30  # optional, 8 real hours and substantial temporary disk space
 npm run package    # installer and zip in dist
 ```

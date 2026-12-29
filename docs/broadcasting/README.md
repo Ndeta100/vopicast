@@ -27,12 +27,12 @@ With the option on, a recording has four tracks: Everything, Microphone, Game an
 
 ## Using the new paths
 
-| Settings control | When to use it | Boundaries |
-| --- | --- | --- |
-| Refresh Windows devices | Compare Windows input and GPU names with the app selectors. | Discovery reads names and never opens a mic. |
-| Native Windows mic · WASAPI | Try this if the normal capture path misbehaves. It opens the microphone chosen under Voice, or the Windows default. | The name must match exactly one active input. Two inputs with the same name are refused, because guessing could put the wrong one on air. The helper does not follow a replacement device while live. |
-| AI noise suppression | Enable Voice cleanup and test the mic in typical room noise. Listen to a short rehearsal. | RNNoise is local, needs no GPU and replaces browser suppression. It can affect music and cannot reliably separate two speakers. Use headphones with WASAPI because that path bypasses browser echo cancellation and automatic gain. |
-| Direct3D 11 | Start a landscape camera and screen mix with the screen filling the entire frame. | Uses WebGL 2 through ANGLE only on a reported D3D11 backend. Custom layouts, letterboxing, lower thirds, portrait mode and unsupported devices use the standard compositor. |
+| Settings control            | When to use it                                                                                                      | Boundaries                                                                                                                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Refresh Windows devices     | Compare Windows input and GPU names with the app selectors.                                                         | Discovery reads names and never opens a mic.                                                                                                                                                                                        |
+| Native Windows mic · WASAPI | Try this if the normal capture path misbehaves. It opens the microphone chosen under Voice, or the Windows default. | The name must match exactly one active input. Two inputs with the same name are refused, because guessing could put the wrong one on air. The helper does not follow a replacement device while live.                               |
+| AI noise suppression        | Enable Voice cleanup and test the mic in typical room noise. Listen to a short rehearsal.                           | RNNoise is local, needs no GPU and replaces browser suppression. It can affect music and cannot reliably separate two speakers. Use headphones with WASAPI because that path bypasses browser echo cancellation and automatic gain. |
+| Direct3D 11                 | Start a landscape camera and screen mix with the screen filling the entire frame.                                   | Uses WebGL 2 through ANGLE only on a reported D3D11 backend. Custom layouts, letterboxing, lower thirds, portrait mode and unsupported devices use the standard compositor.                                                         |
 
 ### How the media paths work
 
@@ -45,14 +45,14 @@ With the option on, a recording has four tracks: Everything, Microphone, Game an
 
 An 11th-generation Core i7 laptop with 48 GB RAM and a 4 GB NVIDIA T500 showed a delayed graphics result, a missing microphone and loud background video in a recording. The controls remained responsive. The exact CPU model, drivers, selected inputs, recording and logs were unavailable. These are possible causes and repeatable checks, not a confirmed diagnosis.
 
-| Observation | What to check | How to interpret it |
-| --- | --- | --- |
-| Graphics appears late | Open Settings and refresh Windows devices. Run the separate encoder test. | A listed adapter can render a scene even if it cannot encode H.264. |
-| Windows lists no active audio inputs | Check hardware mute, connections, Bluetooth profile and Windows Sound → Input. | Resolve the Windows device issue first. An unavailable inventory means the query itself failed. |
-| Windows sees a mic but the app cannot open it | Check Windows microphone and desktop app permissions. Turn the source off, select Default or the intended device, then test the mic alone. | A stored exact ID can become stale. Other apps or a driver can also prevent opening. |
-| Test shows a signal but recording is silent | Check the selected scene, source status, mute and mixer levels. Switch out of title or break cards. | Card scenes deliberately silence mic and PC audio. |
-| Another computer is audible | Record once with PC sound off, then repeat with the other computer muted or using headphones. | If the noise follows that speaker, the mic is picking up room audio. Echo cancellation lacks a reference for that separate playback. |
-| A video on the broadcasting PC is audible | Mute the mic and repeat with PC audio on, then off. Check per-app sound selection. | Game mode can capture desktop audio directly. Mic filtering cannot remove sound mixed through another channel. |
+| Observation                                   | What to check                                                                                                                              | How to interpret it                                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Graphics appears late                         | Open Settings and refresh Windows devices. Run the separate encoder test.                                                                  | A listed adapter can render a scene even if it cannot encode H.264.                                                                  |
+| Windows lists no active audio inputs          | Check hardware mute, connections, Bluetooth profile and Windows Sound → Input.                                                             | Resolve the Windows device issue first. An unavailable inventory means the query itself failed.                                      |
+| Windows sees a mic but the app cannot open it | Check Windows microphone and desktop app permissions. Turn the source off, select Default or the intended device, then test the mic alone. | A stored exact ID can become stale. Other apps or a driver can also prevent opening.                                                 |
+| Test shows a signal but recording is silent   | Check the selected scene, source status, mute and mixer levels. Switch out of title or break cards.                                        | Card scenes deliberately silence mic and PC audio.                                                                                   |
+| Another computer is audible                   | Record once with PC sound off, then repeat with the other computer muted or using headphones.                                              | If the noise follows that speaker, the mic is picking up room audio. Echo cancellation lacks a reference for that separate playback. |
+| A video on the broadcasting PC is audible     | Mute the mic and repeat with PC audio on, then off. Check per-app sound selection.                                                         | Game mode can capture desktop audio directly. Mic filtering cannot remove sound mixed through another channel.                       |
 
 If no mic was open, investigate every active audio source before blaming room pickup. For a first rehearsal use mains power, headphones, automatic encoding, 720p30, voice cleanup on, automatic mic gain off and PC sound off unless needed. Use a normal scene. Speak, pause and listen back. Automatic gain can raise the room noise during pauses. Check 1080p30 next and reserve 1080p60 for a measured workload. RAM capacity alone says little about sustained encoding speed.
 
@@ -68,13 +68,13 @@ See Microsoft's [microphone permissions](https://support.microsoft.com/en-us/win
 
 ## First implementation
 
-| Area | Behaviour in this source tree |
-| --- | --- |
-| Windows discovery | Settings requests an on-demand snapshot from `desktop/capture/inventory.cpp`. DXGI lists hardware adapters. Core Audio lists active capture endpoints, which can include virtual inputs. Each list distinguishes query failure from zero results. |
-| Process boundary | Electron launches a fixed executable through the trusted bridge. Concurrent requests share a bounded five-second query. Device names stay local. The helper does not record, select a source or change Windows defaults. |
-| App device list | Refresh also enumerates Chromium devices. The app reports refresh failure and keeps the previous list. A Windows friendly name is unsuitable as an automatic mapping to a browser device ID. |
-| Mic diagnostics | Test mic only bypasses the camera, measures three seconds of input and releases tracks. The combined test remains available. Permission, selection, device startup and interruption errors have separate guidance. A timed-out request releases any stream that arrives late. |
-| Encoder feedback | The benchmark reports synthetic speed or test failure. It no longer infers a missing graphics card or a guaranteed CPU fallback from a combined failure. |
+| Area              | Behaviour in this source tree                                                                                                                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows discovery | Settings requests an on-demand snapshot from `desktop/capture/inventory.cpp`. DXGI lists hardware adapters. Core Audio lists active capture endpoints, which can include virtual inputs. Each list distinguishes query failure from zero results.                             |
+| Process boundary  | Electron launches a fixed executable through the trusted bridge. Concurrent requests share a bounded five-second query. Device names stay local. The helper does not record, select a source or change Windows defaults.                                                      |
+| App device list   | Refresh also enumerates Chromium devices. The app reports refresh failure and keeps the previous list. A Windows friendly name is unsuitable as an automatic mapping to a browser device ID.                                                                                  |
+| Mic diagnostics   | Test mic only bypasses the camera, measures three seconds of input and releases tracks. The combined test remains available. Permission, selection, device startup and interruption errors have separate guidance. A timed-out request releases any stream that arrives late. |
+| Encoder feedback  | The benchmark reports synthetic speed or test failure. It no longer infers a missing graphics card or a guaranteed CPU fallback from a combined failure.                                                                                                                      |
 
 Build from the repository root using the x64 MSVC developer environment and Windows SDK, or set `VOPICAST_MINGW` to the x64 MinGW-w64 compiler executable. The latter also supports cross-compilation.
 
@@ -102,15 +102,15 @@ Offer independent input testing even during camera use, smooth switching and exp
 
 Keep React, Electron and JavaScript for the interface, scene controls, accounts and orchestration. Retain the existing C# helpers for screen conversion and per-app sound. Use C++ where a direct Windows API or measured timing bottleneck justifies the extra maintenance. Benchmark each replacement against the current path on the same scenes. Record CPU, memory, GPU usage, frame times, input latency, audio drift and recovery time.
 
-| Priority | Deliverable | Acceptance evidence |
-| --- | --- | --- |
-| 1 | Device discovery and precise errors | Hybrid adapter and microphone tests, unavailable devices, disconnects and privacy failures |
-| 2 | Encoder selection and preflight | Successful real-scene recording with the chosen path and a verified fallback |
-| 3 | Audio isolation and metering | Controlled noisy-room samples, listening comparisons and latency measurements |
-| 4 | Native audio prototype | WASAPI mic and loopback capture, resampling, bounded queues and stable 48 kHz timing across device changes |
-| 5 | Native video prototype | Compare Windows Graphics Capture and Direct3D 11 compositing against the existing canvas and helper paths. Measure frame copies, HDR conversion and GPU load. |
-| 6 | Broadcaster as the everyday engine | Same scenes, chat and alerts as the window, equal or better frame times, and a UI restart that viewers cannot see. |
-| 7 | Endurance and release validation | Complete the matrix below on AMD, Intel, NVIDIA and hybrid laptops, including lower-powered machines. |
+| Priority | Deliverable                         | Acceptance evidence                                                                                                                                           |
+| -------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | Device discovery and precise errors | Hybrid adapter and microphone tests, unavailable devices, disconnects and privacy failures                                                                    |
+| 2        | Encoder selection and preflight     | Successful real-scene recording with the chosen path and a verified fallback                                                                                  |
+| 3        | Audio isolation and metering        | Controlled noisy-room samples, listening comparisons and latency measurements                                                                                 |
+| 4        | Native audio prototype              | WASAPI mic and loopback capture, resampling, bounded queues and stable 48 kHz timing across device changes                                                    |
+| 5        | Native video prototype              | Compare Windows Graphics Capture and Direct3D 11 compositing against the existing canvas and helper paths. Measure frame copies, HDR conversion and GPU load. |
+| 6        | Broadcaster as the everyday engine  | Same scenes, chat and alerts as the window, equal or better frame times, and a UI restart that viewers cannot see.                                            |
+| 7        | Endurance and release validation    | Complete the matrix below on AMD, Intel, NVIDIA and hybrid laptops, including lower-powered machines.                                                         |
 
 The next step for the media process is to become the everyday engine: all scene drawing, including chat and alerts, and every output clock. Keep the window's path as a tested fallback during that move.
 
@@ -126,14 +126,14 @@ Current safeguards include reconnect attempts, software fallback for some live f
 
 Add an encoder watchdog, bounded buffers, disk-space forecasting, segmented crash-recoverable recordings, memory trend monitoring, sleep prevention during output, network recovery and graceful quality reduction. Check that normal power settings return after stopping. Track audio and video against a common clock and verify perceptual sync with a repeated visual and audible cue.
 
-| Duration | Exercise |
-| --- | --- |
-| 30 minutes | Record a normal session and play back the beginning, middle and end. |
-| 1 hour | Stream a moving scene with camera, mic, game capture and busy chat. |
-| 4 hours | Stream and record together. Save clips and change scenes. |
-| 8 hours | Add a second destination, interrupt one receiver and reconnect devices. |
-| 12 hours | Run a representative production workload on mains power and inspect heat, memory and sync. |
-| 24 hours | Exercise sustained output, disk limits, reconnection and recording recovery on a controlled fixture. |
+| Duration   | Exercise                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| 30 minutes | Record a normal session and play back the beginning, middle and end.                                 |
+| 1 hour     | Stream a moving scene with camera, mic, game capture and busy chat.                                  |
+| 4 hours    | Stream and record together. Save clips and change scenes.                                            |
+| 8 hours    | Add a second destination, interrupt one receiver and reconnect devices.                              |
+| 12 hours   | Run a representative production workload on mains power and inspect heat, memory and sync.           |
+| 24 hours   | Exercise sustained output, disk limits, reconnection and recording recovery on a controlled fixture. |
 
 Run `npm run soak` for the one-hour synthetic fixture. Set `SOAK_MINUTES` for duration and `SOAK_TWO=1` for two destinations. Budget disk space before extending a run. Synthetic tests need companion trials with physical devices, representative networks and authorized private platform streams. Deliberately test driver failure, disk exhaustion and process crashes only in isolated disposable sessions.
 
