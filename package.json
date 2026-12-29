@@ -68,5 +68,8 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Ndeta100/vopicast.git"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }
