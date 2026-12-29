@@ -1,4 +1,4 @@
-import { Activity } from 'lucide-react'
+import { Activity, ChartNoAxesColumn } from 'lucide-react'
 import { heightOf } from '../media/frame.mjs'
 
 const trouble = {
@@ -28,12 +28,18 @@ function describe({ live, phase, health, streams, troubled }, scene, sound, musi
   return 'Preview only · No broadcast'
 }
 
-export function StatusBar({ outputs, scene, width, fps, sound, music }) {
+export function StatusBar({ outputs, scene, width, fps, sound, music, openReport }) {
   const { live, phase, health, stats } = outputs
   return (
     <footer className={live === 'Sending' ? health : ''}>
       <Activity />
       <div role="status">{describe(outputs, scene, sound, music)}</div>
+      {openReport && !phase && (
+        <button className="link" onClick={openReport}>
+          <ChartNoAxesColumn />
+          Last stream
+        </button>
+      )}
       <small>
         {phase === 'Sending' && stats ? stats.fps + ' fps · ' + stats.rate + ' · ' : ''}
         {width} × {heightOf(width)} · {fps} fps target

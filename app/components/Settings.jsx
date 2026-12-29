@@ -144,7 +144,7 @@ export function Settings({
       <p>
         Turn a source off to change its device. Voice cleanup removes noise and everything this PC
         plays from your mic. If your mic still picks up your own stream while live, it is muted.
-        Turn it off to play music into the mic.
+        Turn voice cleanup off to play music into the mic.
       </p>
       <DeviceCheck
         settings={settings}

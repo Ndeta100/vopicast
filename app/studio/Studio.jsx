@@ -21,6 +21,7 @@ import { SourcePicker } from '../components/SourcePicker'
 import { Sources } from '../components/Sources'
 import { Stage } from '../components/Stage'
 import { StatusBar } from '../components/StatusBar'
+import { StreamReport } from '../components/StreamReport'
 import { StreamDialog } from '../components/StreamDialog'
 import { LiveCheck } from '../components/LiveCheck'
 import { StreamDetails } from '../components/StreamDetails'
@@ -37,6 +38,7 @@ import { useMusic } from './useMusic'
 import { useNews } from './useNews'
 import { useOptions } from './useOptions'
 import { useOutputs } from './useOutputs'
+import { useReport } from './useReport'
 import { usePictures } from './usePictures'
 import { closeSource, useSources } from './useSources'
 import { useShortcuts } from './useShortcuts'
@@ -55,6 +57,7 @@ export default function Studio() {
   const editor = useRef(null)
   const details = useRef(null)
   const clipList = useRef(null)
+  const reportCard = useRef(null)
   const [desktop, setDesktop] = useState(null)
   const [options, update] = useOptions()
   const [scene, setScene] = useState('intro')
@@ -90,7 +93,13 @@ export default function Studio() {
     return mixer.current
   }
 
-  const outputs = useOutputs({ canvas, audio, desktop, options, picture, say })
+  const sourcesOn = useRef({})
+  const report = useReport({
+    ...{ mixer, options, picture, muted, card, say, sourcesOn },
+    // Never on top of something the person is busy with.
+    show: () => document.querySelector('dialog[open]') || reportCard.current.showModal(),
+  })
+  const outputs = useOutputs({ canvas, audio, desktop, options, picture, say, report })
   const { live, recording, phase } = outputs
   const sources = useSources({
     options,
@@ -117,6 +126,7 @@ export default function Studio() {
     },
   })
   const { media, active, pending, toggle } = sources
+  sourcesOn.current = active
   // All sound of this PC is shared, so whatever Vopicast plays aloud reaches viewers that way.
   const fromSpeakers = active.sound === 'all' && volume('screen') > 0
   const extras = useExtras({ update, overlay, say })
@@ -468,7 +478,13 @@ export default function Studio() {
           }}
         </SidePanel>
       </section>
-      <StatusBar {...{ outputs, scene, width, fps }} sound={active.sound} music={music.playing} />
+      <StatusBar
+        {...{ outputs, scene, width, fps }}
+        sound={active.sound}
+        music={music.playing}
+        openReport={report.last && (() => reportCard.current.showModal())}
+      />
+      <StreamReport report={report} dialog={reportCard} />
       <LiveCheck {...{ outputs, desktop, youtube }} />
       <StreamDetails {...{ youtube, options }} seen={youtube.seen} dialog={details} />
       <ClipsDialog clips={clips} dialog={clipList} />

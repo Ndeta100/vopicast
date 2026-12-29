@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Moon, Radio, Scissors, Settings2, Sun } from 'lucide-react'
 import { pictureOf, profiles } from '../studio/options.mjs'
 
@@ -12,8 +13,24 @@ const Logo = () => (
   </svg>
 )
 
+const clockText = (seconds) =>
+  [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .slice(seconds < 3600 ? 1 : 0)
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+// Counts by itself, so a passing second does not redraw the rest of the studio.
+function Clock({ since }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [since])
+  return <time>{clockText(since ? Math.max(0, Math.floor((now - since) / 1000)) : 0)}</time>
+}
+
 export function Header({ options, update, outputs, canStart, openGoLive, openSettings, clips }) {
-  const { live, recording, phase, clock, seen, start, stop } = outputs
+  const { live, recording, phase, since, seen, start, stop } = outputs
   const night = options.appearance === 'night'
   const sending = live === 'Sending'
   const onAir = sending && seen
@@ -30,7 +47,7 @@ export function Header({ options, update, outputs, canStart, openGoLive, openSet
         data-state={live && recording ? live + ' + recording' : phase || 'Preview'}
       >
         {onAir ? 'LIVE' : sending ? 'SENDING' : phase || 'Ready'}
-        {live && recording ? ' · REC' : ''} {phase && <time>{clock}</time>}
+        {live && recording ? ' · REC' : ''} {phase && <Clock since={since} />}
       </span>
       <div className="actions">
         <select

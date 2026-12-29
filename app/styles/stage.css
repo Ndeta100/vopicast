@@ -239,6 +239,14 @@ footer svg {
   width: 15px;
   color: var(--positive);
 }
+footer .link {
+  margin-left: 6px;
+  gap: 6px;
+  font-size: 12px;
+}
+footer .link svg {
+  color: inherit;
+}
 footer small {
   margin-left: auto;
   white-space: nowrap;
