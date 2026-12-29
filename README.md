@@ -23,7 +23,7 @@ OBS remains the better choice for plugins, complex layouts and multi-track produ
 
 Download `Vopicast-Setup.exe` from [Releases](https://github.com/Ndeta100/vopicast/releases). It needs 64-bit Windows 11 and no administrator password. The app is new and not signed yet, so Windows may ask you to confirm.
 
-So far it has mostly run on one PC with an AMD graphics card. Reports from NVIDIA and Intel are very welcome.
+So far it has mostly run on one PC with an AMD graphics card. Reports from NVIDIA and Intel are very welcome. Streaming to TikTok has not been tried with a real TikTok account yet, so tell us how it goes.
 
 ## Privacy
 

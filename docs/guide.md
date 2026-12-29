@@ -240,7 +240,7 @@ The logo is `assets/logo.svg`. `icon.ico` holds the same drawing in the sizes Wi
 
 ## Switching on Continue with Twitch
 
-Until this is done, Vopicast offers the stream key.
+`twitch-app.json` holds Vopicast's own Client ID, so this works out of the box. If you publish a changed version under another name, register your own app. Without the file, Vopicast offers the stream key.
 
 1. Open dev.twitch.tv/console/apps, sign in and press Register Your Application. Twitch asks for two-factor sign-in first.
 2. Choose a name, put `http://localhost` as the redirect address, and pick the category Application Integration.
