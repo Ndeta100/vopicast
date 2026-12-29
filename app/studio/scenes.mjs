@@ -46,5 +46,11 @@ export const sceneOrder = (kind, tall) =>
 export const sceneHint = (kind, id, tall) =>
   tall && id === 'mix' ? 'You on top, the rest below' : kinds[kind].scenes[id][1]
 export const sceneName = (kind, id) => kinds[kind].scenes[id]?.[0] ?? spare[id]
+// The same moment in the other shape. A scene without a place there becomes the main one.
+export function sceneFor(options, scene, tall) {
+  const own = options.custom.find(({ id }) => id === scene)
+  const fits = own ? !!own.tall === tall : !tall || scene !== 'duo'
+  return fits ? scene : 'mix'
+}
 // The scene to show when someone wants viewers to see and hear them.
 export const mainScene = (kind) => sceneOrder(kind)[1]

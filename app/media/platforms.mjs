@@ -1,3 +1,4 @@
+import { pictureOf } from '../studio/options.mjs'
 import { sourcesOf } from './layouts.mjs'
 import { isCard } from './scene.mjs'
 
@@ -38,6 +39,22 @@ export function platformFor(server) {
   if (!server) return 'twitch'
   if (/^rtmps?:\/\/[^/]*tiktok/i.test(server)) return 'tiktok'
   return Object.keys(platforms).find((id) => platforms[id].server === server) || 'custom'
+}
+
+// Upload speed all chosen platforms need together, with the sound.
+export function upload(places, options) {
+  const rates = places.map(({ platform }) => {
+    const { maxKbps = Infinity, tall } = platforms[platform]
+    const shape = platform === 'custom' ? options.tall : !!tall
+    const { rate } = pictureOf({ ...options, tall: shape })
+    return { shape, rate: Math.min(rate, maxKbps / 1000) }
+  })
+  // Platforms with the same shape share one encode, so they get the lower of the two.
+  const total = rates.reduce((sum, { shape }) => {
+    const same = rates.filter((item) => item.shape === shape)
+    return sum + Math.min(...same.map(({ rate }) => rate)) + 0.2
+  }, 0)
+  return +total.toFixed(1)
 }
 
 // One click per situation. Sources open in this order, the screen picker always comes last.
@@ -101,7 +118,8 @@ export function preflight({
     (id) =>
       active[id] && (layout ? sourcesOf(layout).includes(id) : ['mix', 'duo', id].includes(scene)),
   )
-  const { kind, whole, gameOpen, small } = screen
+  const { kind, whole, gameOpen, small, soundState } = screen
+  const alone = active.sound === 'app' && soundState === 'failed'
   const playing = kind === 'game' && showing.includes('screen')
   return [
     ...shape,
@@ -121,10 +139,21 @@ export function preflight({
     ...(playing && whole && !gameOpen
       ? [{ ok: false, text: 'No game is open yet, so viewers see your desktop.', fix: 'intro' }]
       : []),
-    active.sound && soundLevel
-      ? { ok: true, text: 'Viewers will hear all sound from this PC, including notifications.' }
-      : playing && !active.sound
-        ? { ok: false, text: 'Viewers will not hear your game.', fix: 'sound' }
-        : { ok: true, text: 'Sound from this PC is not shared.' },
+    alone
+      ? { ok: false, text: 'Windows cannot pick out the sound of your game.', fix: 'allSound' }
+      : active.sound === 'app' && soundLevel
+        ? {
+            ok: true,
+            text: !whole
+              ? 'Viewers will hear only the app you share.'
+              : gameOpen
+                ? 'Viewers will hear only your game.'
+                : 'Viewers will hear only your game, once it fills your screen.',
+          }
+        : active.sound && soundLevel
+          ? { ok: true, text: 'Viewers will hear all sound from this PC, including notifications.' }
+          : playing && !active.sound
+            ? { ok: false, text: 'Viewers will not hear your game.', fix: 'sound' }
+            : { ok: true, text: 'Sound from this PC is not shared.' },
   ]
 }

@@ -86,9 +86,12 @@ export function createMixer() {
   function duck(enabled) {
     if (ducked === enabled) return
     ducked = enabled
-    music.gain.setTargetAtTime(enabled ? 0.35 : 1, ctx.currentTime, enabled ? 0.035 : 0.22)
+    for (const { gain } of [music, song?.duck].filter(Boolean))
+      gain.setTargetAtTime(enabled ? 0.35 : 1, ctx.currentTime, enabled ? 0.035 : 0.22)
   }
-  function configure(voice, autoDuck) {
+  let wish = [true, true]
+  function configure(voice = wish[0], autoDuck = wish[1]) {
+    wish = [voice, autoDuck]
     const mic = channels.mic
     if (mic && mic.voice !== voice) {
       mic.voice = voice
@@ -99,7 +102,7 @@ export function createMixer() {
       else mic.source.connect(mic.gain)
     }
     clearInterval(timer)
-    if (!autoDuck || !mic || !channels.screen) {
+    if (!autoDuck || !mic || !(channels.screen || song?.on)) {
       holdUntil = 0
       duck(false)
       return
@@ -112,16 +115,23 @@ export function createMixer() {
     }, 35)
   }
   // Music has its own path, so title cards can silence the microphone and keep the song.
+  // When all sound of this PC is shared, the speakers already carry it to viewers during a game.
   let song
-  function playMusic(element, on, level) {
+  function playMusic(element, on, level, toStream = true) {
     if (!song) {
       if (!on) return
-      song = { volume: ctx.createGain(), fade: ctx.createGain() }
+      song = {}
+      for (const part of ['volume', 'duck', 'fade', 'stream']) song[part] = ctx.createGain()
       song.fade.gain.value = 0
-      ctx.createMediaElementSource(element).connect(song.volume).connect(song.fade)
-      song.fade.connect(limiter)
+      ctx.createMediaElementSource(element).connect(song.volume).connect(song.duck)
+      song.duck.connect(song.fade).connect(song.stream).connect(limiter)
       song.fade.connect(ctx.destination)
     }
+    if (song.on !== on) {
+      song.on = on
+      configure()
+    }
+    song.stream.gain.setTargetAtTime(toStream ? 1 : 0, ctx.currentTime, 0.05)
     song.volume.gain.setTargetAtTime(level / 100, ctx.currentTime, 0.02)
     song.fade.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, on ? 0.2 : 0.35)
   }

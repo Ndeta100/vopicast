@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { supervise, healthOf } from '../app/media/output.mjs'
-import { createTwitch } from '../desktop/accounts/twitch.cjs'
 import { args } from '../desktop/output/encoder.cjs'
 
 test('AMD output excludes x264-only settings', () => {
@@ -107,22 +106,6 @@ test('Stopping during a retry never starts a new stream', async () => {
   stop()
   await delay(15)
   assert.equal(count, 1)
-})
-test('OAuth restricts browser destinations and keeps the key in the desktop process', async () => {
-  const samples = [
-    { verification_uri: 'https://example.org/' },
-    { verification_uri: 'https://www.twitch.tv/activate', device_code: 'unit', expires_in: 30 },
-    { access_token: 'test' },
-    { data: [{ id: '100', login: 'channel' }] },
-    { data: [{ stream_key: 'test' }] },
-  ]
-  const twitch = createTwitch(async () => ({ ok: true, json: async () => samples.shift() }))
-  await assert.rejects(twitch.begin('testclientid'))
-  await twitch.begin('testclientid')
-  assert.equal(await twitch.poll(), 'channel')
-  assert.equal(twitch.destination().key, 'test')
-  twitch.disconnect()
-  assert.throws(() => twitch.destination())
 })
 
 import { candidates } from '../desktop/output/hardware.cjs'

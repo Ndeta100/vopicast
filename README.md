@@ -13,6 +13,8 @@
 | Before you start      | You check everything                       | A checklist says what viewers will see and hear         |
 | When it struggles     | Dropped-frame statistics                   | A sentence saying what to do                            |
 | Chat, alerts and logo | Browser sources from other websites        | Type your channel name, pick a picture                  |
+| Two platforms at once | A plugin or a paid service                 | Press Stream to a second platform too                   |
+| Clips for TikTok      | Save, then cut in a video editor           | Press Clip: one wide video and one upright              |
 | When you are stuck    | Search for a tutorial                      | Ask the assistant, with your own ChatGPT or Claude plan |
 
 OBS remains the better choice for plugins, complex layouts and multi-track production. Vopicast will not chase those.

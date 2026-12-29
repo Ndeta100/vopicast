@@ -18,7 +18,10 @@ export function useYoutube({ desktop, options, update, canvas, scene, logo, outp
   const [late, setLate] = useState(false)
   const latest = useRef({})
   latest.current = { options, thumbnail, link }
-  const { live, seen, confirmSeen } = outputs
+  const stream = outputs.streams.find(({ platform }) => platform === 'youtube')
+  const live = stream?.phase || ''
+  const seen = !!stream?.seen
+  const confirmSeen = () => outputs.confirmSeen(stream.slot)
 
   useEffect(() => {
     service?.status().then((now) => {
@@ -68,6 +71,8 @@ export function useYoutube({ desktop, options, update, canvas, scene, logo, outp
     }
   }, [live])
 
+  // YouTube's own chat page for the running stream. People without the link cannot see it.
+  const [video] = link.match(/[\w-]{11}$/) ?? ['']
   function close() {
     setLink('')
     setLate(false)
@@ -103,6 +108,8 @@ export function useYoutube({ desktop, options, update, canvas, scene, logo, outp
     thumbnail,
     link,
     late,
+    seen: !!link && live === 'Sending' && seen,
+    chat: video && options.streamFor !== 'private' ? video : '',
     copyLink,
     // Saved here for the next stream, and sent to YouTube when one is running.
     async save(changes) {

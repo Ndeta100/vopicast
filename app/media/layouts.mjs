@@ -7,6 +7,7 @@ export const pieces = {
   screen: { name: 'Screen', w: 60, h: 60, tall: [100, 40] },
   camera: { name: 'Camera', w: 25, h: 44, tall: [80, 25] },
   chat: { name: 'Chat', w: 26, h: 50, tall: [70, 25] },
+  picture: { name: 'Picture', w: 30, h: 40, tall: [60, 20] },
   text: { name: 'Text', w: 50, h: 14, tall: [84, 9] },
   box: { name: 'Color box', w: 40, h: 16, tall: [84, 12] },
 }
@@ -32,6 +33,8 @@ export function tidyPiece(piece, tall = false) {
   }
   const text = piece.kind === 'text' ? String(piece.text ?? '').trim() : ''
   if (piece.kind === 'text' && !text) return null
+  const picture = /^[a-z0-9]{4,20}$/.test(piece.picture) ? piece.picture : ''
+  if (piece.kind === 'picture' && !picture) return null
   return {
     kind: piece.kind,
     x: round(between(piece.x, 0, 100 - w, 0)),
@@ -41,6 +44,7 @@ export function tidyPiece(piece, tall = false) {
     shape,
     text: text.slice(0, 120),
     color: COLOR.test(piece.color) ? piece.color : '#ffffff',
+    ...(piece.kind === 'picture' ? { picture } : {}),
   }
 }
 // Accepts a scene from storage, the editor or the assistant, and returns one that is safe to draw.
@@ -67,6 +71,9 @@ export function tidyScene(scene) {
 export const tidyScenes = (list) =>
   (Array.isArray(list) ? list : []).map(tidyScene).filter(Boolean).slice(0, MOST_SCENES)
 
+export const picturesIn = (scenes) => [
+  ...new Set(scenes.flatMap(({ pieces }) => pieces.map(({ picture }) => picture)).filter(Boolean)),
+]
 export const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
 export const fitting = (options) =>
   (options.custom || []).filter(({ tall }) => !!tall === !!options.tall)

@@ -2,6 +2,7 @@ const { screen, sharedTexture } = require('electron')
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
+const createSound = require('./sound.cjs')
 
 const program = path.join(__dirname, '..', '..', 'build', 'screen-helper.exe')
 
@@ -12,6 +13,7 @@ module.exports = function createHelper(win, bridge) {
   let source = null,
     current = null,
     runs = 0
+  const sound = createSound(program, bridge)
   const tell = (run, kind, detail) => bridge.send('capture:helper', { run, kind, detail })
 
   function place({ id, display_id }) {
@@ -79,7 +81,12 @@ module.exports = function createHelper(win, bridge) {
         last = +detail[0]
         if (open) bridge.send('capture:frame', last)
       } else if (kind === 'ready') openPictures(detail).catch(() => child.kill())
-      else if (kind) tell(run, kind, detail.join(' '))
+      else if (kind === 'app') sound.aim({ id: +detail[0], name: source?.name })
+      else if (kind === 'game') {
+        const [state, id, ...title] = detail
+        sound.aim(state === 'open' ? { id: +id, name: title.join(' ') } : null)
+        tell(run, kind, state)
+      } else if (kind) tell(run, kind, detail.join(' '))
     }
     child.stdin.on('error', () => {})
     child.stdout.on('data', (data) => {
@@ -103,19 +110,27 @@ module.exports = function createHelper(win, bridge) {
 
   bridge.handle('capture:follow', (fps) => {
     stop()
+    sound.stop()
     if (!source || process.platform !== 'win32' || !fs.existsSync(program)) return 0
     start(Number(fps) === 60 ? 60 : 30, ++runs)
     return runs
   })
   bridge.on('capture:leave', (run) => {
-    if (run === runs) runs++
+    if (run === runs) {
+      runs++
+      sound.stop()
+    }
     stop(run)
   })
   bridge.on('capture:fps', (fps) => current?.child.stdin.write(`fps ${Number(fps) || 30}\n`))
-  contents.on('render-process-gone', () => stop())
+  const silence = () => {
+    stop()
+    sound.stop()
+  }
+  contents.on('render-process-gone', silence)
   contents.on('did-start-navigation', (event) => {
-    if (event.isMainFrame && !event.isSameDocument) stop()
+    if (event.isMainFrame && !event.isSameDocument) silence()
   })
-  win.on('closed', () => stop())
+  win.on('closed', silence)
   return { shared: (video) => (source = video) }
 }

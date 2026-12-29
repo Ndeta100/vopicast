@@ -17,10 +17,15 @@ const panels = {
   scene_editor: 'Scene editor',
   logo_and_music: 'Logo and music',
   chat: 'Chat',
+  clips: 'My clips',
   stream_details: 'Stream details',
 }
 const settingNames = {
   stream_kind: 'What you stream',
+  sound_viewers_hear: 'What viewers hear',
+  clips_ready: 'Keep clips ready',
+  clip_seconds: 'Clip length',
+  music_in_every_scene: 'Soft music in every scene',
   camera_left_right: 'Your place in the camera',
   lower_game_audio_while_speaking: 'Quieter game while you talk',
   hide_desktop_when_game_closes: 'Hide desktop when a game closes',
@@ -32,7 +37,7 @@ function settingValue({ setting, value }, options) {
   const known = Object.hasOwn(settings, setting) && settings[setting]
   const patch = known && known.parse(String(value))
   const now = String(patch ? known.read({ ...options, ...patch }) : value)
-  return setting === 'stream_kind' ? (kinds[now]?.name ?? now) : capital(now)
+  return setting === 'stream_kind' ? (kinds[now]?.name ?? now) : capital(now.replaceAll('_', ' '))
 }
 
 // doing: while it runs. done: after it worked. subject: what stayed the same if it did not.
@@ -114,6 +119,13 @@ export function cardFor(name, input = {}, { options, desktop }) {
         subject: what,
       }
     }
+    case 'save_clip':
+      return {
+        icon: 'output',
+        doing: 'Saving a clip',
+        done: 'Clip saved',
+        subject: 'No clip saved',
+      }
     case 'control_output': {
       const [doing, done] = outputs[input.action] ?? ['Working', 'Done']
       return {

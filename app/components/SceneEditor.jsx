@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import {
   BringToFront,
+  ImagePlus,
   MessageSquare,
   Monitor,
   Sparkles,
@@ -11,12 +12,26 @@ import {
   X,
 } from 'lucide-react'
 import * as layouts from '../media/layouts.mjs'
+import { pictureFor } from '../media/pictures.mjs'
 import { palettes } from '../media/slates.mjs'
 import { ScenePreview } from './ScenePreview'
 import { Segments } from './Segments'
 
-const icons = { screen: Monitor, camera: Video, chat: MessageSquare, text: Type, box: Square }
+const icons = {
+  screen: Monitor,
+  camera: Video,
+  chat: MessageSquare,
+  text: Type,
+  box: Square,
+  picture: ImagePlus,
+}
 const shapes = layouts.shapes.map((id) => ({ id, name: id }))
+// A picture is shown whole unless it should fill its frame.
+const cuts = [
+  { id: 'Rounded', name: 'Whole' },
+  { id: 'Square', name: 'Fill' },
+  { id: 'Circle', name: 'Circle' },
+]
 const colors = ['#ffffff', '#8eeaff', '#c891ff', '#ff9e56', '#4fd6ae', '#14102a']
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n))
 
@@ -101,6 +116,58 @@ function Piece({ piece, index, chosen, choose, change, others, guide, stage }) {
   )
 }
 
+// Every picture added so far. The same one can be used in several scenes.
+function Library({ pictures, show, add, chosen }) {
+  const [removing, setRemoving] = useState('')
+  return (
+    <div className="library">
+      {pictures.list.map(({ id, name }) => (
+        <div key={id}>
+          <button
+            type="button"
+            title={name}
+            aria-label={'Use ' + name}
+            aria-pressed={id === chosen}
+            onClick={() => show(id)}
+          >
+            <Thumb id={id} version={pictures.version} />
+          </button>
+          <button
+            type="button"
+            className="drop"
+            aria-label={
+              removing === id ? 'Press again to remove from all scenes' : 'Remove ' + name
+            }
+            title={removing === id ? 'Press again to remove from all scenes' : 'Remove'}
+            data-sure={removing === id || undefined}
+            onBlur={() => setRemoving('')}
+            onClick={() => (removing === id ? pictures.remove(id) : setRemoving(id))}
+          >
+            <X />
+          </button>
+        </div>
+      ))}
+      <button type="button" aria-label="Add a new picture" onClick={add}>
+        <ImagePlus />
+      </button>
+    </div>
+  )
+}
+function Thumb({ id, version }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const picture = pictureFor(id)
+    if (!picture) return
+    const { width, height } = ref.current
+    const g = ref.current.getContext('2d')
+    const s = Math.min(width / picture.width, height / picture.height)
+    const [w, h] = [picture.width * s, picture.height * s]
+    g.clearRect(0, 0, width, height)
+    g.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h)
+  }, [id, version])
+  return <canvas ref={ref} width={112} height={72} aria-hidden="true" />
+}
+
 // Arrange a scene by dragging. The assistant makes the same kind of scene from a sentence.
 export function SceneEditor({
   editor,
@@ -109,17 +176,20 @@ export function SceneEditor({
   active,
   live,
   scene,
+  pictures,
   save,
   remove,
   describe,
 }) {
   const dialog = useRef(null)
+  const file = useRef(null)
   const stage = useRef(null)
   const [draft, setDraft] = useState(null)
   const [at, setAt] = useState(-1)
   const [lines, setLines] = useState({})
   const [sure, setSure] = useState(false)
   const [problem, setProblem] = useState('')
+  const [library, setLibrary] = useState(false)
   const saved = options.custom.some(({ id }) => id === draft?.id)
   const starts = options.tall ? layouts.tallTemplates : layouts.templates
   const full = options.custom.length >= layouts.MOST_SCENES
@@ -137,7 +207,20 @@ export function SceneEditor({
       dialog.current.showModal()
     },
   }))
-  useEffect(() => setSure(false), [at])
+  useEffect(() => {
+    setSure(false)
+    if (at >= 0) setLibrary(false)
+  }, [at])
+
+  // A picture removed from the library also leaves the scene being edited.
+  const there = pictures.list.map(({ id }) => id).join()
+  useEffect(() => {
+    if (!draft?.pieces.some(({ picture }) => picture && !there.includes(picture))) return
+    put(
+      draft.pieces.filter(({ picture }) => !picture || there.includes(picture)),
+      -1,
+    )
+  }, [there])
 
   const set = (patch) => setDraft((prev) => ({ ...prev, ...patch }))
   const put = (pieces, next = at) => {
@@ -161,18 +244,27 @@ export function SceneEditor({
       }),
     }))
   }
-  function add(kind) {
+  function add(kind, picture) {
     const usual = layouts.pieces[kind]
     const [w, h] = draft.tall ? usual.tall : [usual.w, usual.h]
     const piece = layouts.tidyPiece(
       {
-        ...{ kind, w, h, x: (100 - w) / 2, y: (100 - h) / 2 },
+        ...{ kind, picture, w, h, x: (100 - w) / 2, y: (100 - h) / 2 },
         text: 'Your text',
         color: kind === 'box' ? '#14102a' : '#ffffff',
       },
       draft.tall,
     )
     put([...draft.pieces, piece], draft.pieces.length)
+  }
+  // A chosen picture replaces the selected one, or becomes a new piece.
+  function show(id) {
+    if (draft.pieces[at]?.kind === 'picture') change(at, { picture: id })
+    else add('picture', id)
+  }
+  async function pick([chosen]) {
+    const added = chosen && (await pictures.add(chosen))
+    if (added) show(added.id)
   }
   function submit(e) {
     e.preventDefault()
@@ -185,6 +277,12 @@ export function SceneEditor({
     save(tidy)
   }
   const piece = draft?.pieces[at]
+  const choosing = library || piece?.kind === 'picture'
+  function addPicture() {
+    setAt(-1)
+    if (pictures.list.length) setLibrary(true)
+    else file.current.click()
+  }
   const onAir = live && scene === draft?.id
   return (
     <dialog ref={dialog} className="editor">
@@ -228,6 +326,7 @@ export function SceneEditor({
                 media={media}
                 active={active}
                 options={{ ...options, custom: [draft] }}
+                pictures={pictures.version}
                 sharp={3}
                 complete
               />
@@ -270,14 +369,15 @@ export function SceneEditor({
                   const Icon = icons[kind]
                   // One of each is enough for everything that comes from outside.
                   const there =
-                    !['text', 'box'].includes(kind) && draft.pieces.some((p) => p.kind === kind)
+                    !['text', 'box', 'picture'].includes(kind) &&
+                    draft.pieces.some((p) => p.kind === kind)
                   return (
                     <button
                       type="button"
                       key={kind}
                       aria-label={'Add ' + name}
                       disabled={there || draft.pieces.length >= layouts.MOST_PIECES}
-                      onClick={() => add(kind)}
+                      onClick={() => (kind === 'picture' ? addPicture() : add(kind))}
                     >
                       <Icon />
                       {name}
@@ -285,6 +385,25 @@ export function SceneEditor({
                   )
                 })}
               </div>
+              <input
+                ref={file}
+                hidden
+                type="file"
+                accept="image/*"
+                aria-label="Choose picture"
+                onChange={(e) => {
+                  const files = [...e.target.files]
+                  e.target.value = ''
+                  pick(files)
+                }}
+              />
+              {choosing && (
+                <Library
+                  {...{ pictures, show }}
+                  add={() => file.current.click()}
+                  chosen={piece?.picture}
+                />
+              )}
               {piece ? (
                 <div className="chosen" key={at}>
                   <h4>{layouts.pieces[piece.kind].name}</h4>
@@ -320,7 +439,7 @@ export function SceneEditor({
                   {!['text', 'chat'].includes(piece.kind) && (
                     <Segments
                       label="Shape"
-                      items={shapes}
+                      items={piece.kind === 'picture' ? cuts : shapes}
                       value={piece.shape}
                       choose={(shape) => change(at, { shape })}
                     />

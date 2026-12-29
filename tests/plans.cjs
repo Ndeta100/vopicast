@@ -136,7 +136,7 @@ start(async () => {
     })
     child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
     const { tools } = await send('tools/list', {})
-    assert.equal(tools.length, 12)
+    assert.equal(tools.length, 13)
     const studio = JSON.parse((await use('get_studio')).note)
     assert.equal(studio.settings.opening_title, 'Game night')
     await use('change_setting', { setting: 'opening_title', value: 'From Claude' })

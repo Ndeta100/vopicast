@@ -1,12 +1,15 @@
+import { useEffect, useRef, useState } from 'react'
+import { Check, ExternalLink, Plus, Radio, TriangleAlert, X } from 'lucide-react'
+import { hardwareReady } from '../media/engine.mjs'
 import { findLayout } from '../media/layouts.mjs'
+import { platforms, platformFor, preflight, upload } from '../media/platforms.mjs'
 import { fills, isWide } from '../media/scene.mjs'
-import { useState, useEffect } from 'react'
-import { Check, ExternalLink, KeyRound, Radio, TriangleAlert } from 'lucide-react'
-import { TwitchConnect } from './TwitchConnect'
-import { YoutubeAccount } from './YoutubeAccount'
-import { Segments } from './Segments'
 import { pictureOf } from '../studio/options.mjs'
-import { platforms, platformFor, preflight } from '../media/platforms.mjs'
+import { blank, Destination, serverOf, wayOf } from './Destination'
+import { Segments } from './Segments'
+
+const names = Object.entries(platforms).map(([id, { name }]) => ({ id, name }))
+
 export function StreamDialog({
   dialog,
   desktop,
@@ -15,7 +18,6 @@ export function StreamDialog({
   scene,
   options,
   update,
-  rate,
   active,
   volume,
   toggle,
@@ -23,36 +25,42 @@ export function StreamDialog({
   recording,
   music,
   youtube,
+  twitch,
   openDetails,
   sources,
   setScene,
   setTall,
 }) {
-  const [saved, setSaved] = useState('')
+  const [servers, setServers] = useState([])
   const [error, setError] = useState('')
-  const [fix, setFix] = useState(false)
-  const [connected, setConnected] = useState('')
-  const [account, setAccount] = useState(false)
-  const [platform, setPlatform] = useState('twitch')
-  const [address, setAddress] = useState('')
-  const [changing, setChanging] = useState(false)
-  const [byKey, setByKey] = useState(false)
-  const [preparing, setPreparing] = useState(false)
+  const [fix, setFix] = useState('')
+  const [first, setFirst] = useState({ ...blank, platform: 'twitch' })
+  const [second, setSecond] = useState(blank)
+  const [preparing, setPreparing] = useState('')
+  const submitting = useRef(false)
   useEffect(() => {
     desktop
-      ?.server()
-      .then((value) => {
-        setSaved(value)
-        setPlatform(options.tall ? 'tiktok' : platformFor(value))
-        if (platformFor(value) === 'custom') setAddress(value)
+      ?.servers()
+      .then((known) => {
+        setServers(known)
+        const [last = ''] = known
+        const platform = options.tall ? 'tiktok' : platformFor(last)
+        setFirst({ ...blank, platform, address: platform === 'custom' ? last : '' })
       })
-      .catch(() => setError('Saved destination unavailable'))
+      .catch(() => setError('Your saved keys could not be read.'))
   }, [desktop])
-  const { name, help, maxKbps, fresh, server: preset } = platforms[platform]
-  const server = preset || address.trim()
-  const twitch = platform === 'twitch' && account
-  const signedIn = platform === 'youtube' && youtube.ready && !byKey
-  const hasSaved = !fresh && !!saved && server === saved && !changing
+
+  const accounts = { youtube, twitch, servers }
+  const change = (set) => (patch) => {
+    setError('')
+    set((now) => ({ ...now, ...patch }))
+  }
+  const places = second.platform ? [first, second] : [first]
+  const wanted = names.filter(({ id }) => id !== first.platform)
+  // Anything else than a known platform takes the picture as it is.
+  const tallFor = ({ platform }) =>
+    platform === 'custom' ? options.tall : !!platforms[platform].tall
+  const split = !!second.platform && tallFor(second) !== options.tall
   const { screen } = sources.media.current
   const checks = preflight({
     active,
@@ -62,183 +70,182 @@ export function StreamDialog({
     soundLevel: volume('screen'),
     music,
     layout: findLayout(options, scene),
-    platform,
+    platform: first.platform,
     tall: options.tall,
     kind: options.kind,
     gameOpen: sources.gameOpen,
+    soundState: sources.soundState,
     whole: screen?.whole,
     small: isWide(screen) && !fills(options, screen),
   })
   function reshape(tall) {
     if (!setTall(tall)) setError('Stop your recording first. Then the picture can change shape.')
   }
+  const known = (id) =>
+    id === 'custom' ? (servers.find((server) => platformFor(server) === 'custom') ?? '') : ''
+  function choose(id) {
+    setError('')
+    setFirst({ ...blank, platform: id, address: known(id) })
+    if (second.platform === id) setSecond(blank)
+    if (id !== 'custom') reshape(!!platforms[id].tall)
+  }
   const fixes = {
     tall: ['Make it tall', () => reshape(true)],
     wide: ['Make it wide', () => reshape(false)],
     mic: ['Turn on', () => toggle('mic')],
     sound: ['Turn on', () => sources.setSound(true)],
+    allSound: ['Share all sound', () => sources.chooseSound(false)],
     fill: ['Fill', () => update({ fill: true })],
     intro: ['Start with “' + scenes.intro + '”', () => setScene('intro')],
   }
+  async function forget(server) {
+    try {
+      await desktop.forget(server)
+      setServers(servers.filter((item) => item !== server))
+    } catch {
+      setError('Could not remove the saved key.')
+    }
+  }
+
+  // Resolves to what the stream needs, or to a note that says what is missing.
+  async function prepare(place, slot, fields) {
+    const { platform } = place
+    const { name, maxKbps } = platforms[platform]
+    const server = serverOf(place)
+    const way = wayOf(place, accounts)
+    const common = { live: true, platform, server, maxKbps, tall: tallFor(place) }
+    if (way === 'youtube' || way === 'twitch') {
+      if (!accounts[way].channel) return { note: `Sign in with ${name} first.` }
+      setPreparing(name)
+      const result = await accounts[way].prepare()
+      if (!result.ok) return { note: result.note, fix: result.fix && way }
+      return { ...common, [way]: true }
+    }
+    if (way === 'saved') return { ...common, key: '', saved: true }
+    const key = fields['secret' + slot]?.value.trim() || ''
+    if (fields['remember' + slot]?.checked) {
+      try {
+        await desktop.save({ server, key })
+        setServers((now) => [server, ...now.filter((item) => item !== server)])
+      } catch {
+        return { note: `Could not save the ${name} key. Check it, or untick Remember.` }
+      }
+    }
+    return { ...common, key, saved: false }
+  }
+  async function submit(e) {
+    e.preventDefault()
+    // A double click must not set up two streams.
+    if (submitting.current) return
+    submitting.current = true
+    await begin(e.target.elements).finally(() => (submitting.current = false))
+  }
+  async function begin(fields) {
+    setError('')
+    setFix('')
+    if (places.length > 1) {
+      const { width, fps, rate } = pictureOf(options)
+      if (options.encoder === 'cpu' || !(await hardwareReady(width, fps, rate * 1000)))
+        return setError(
+          'Two platforms at once need a graphics card that encodes video. Choose one platform.',
+        )
+    }
+    const ready = []
+    // YouTube comes last, so no empty stream is left there when the other one is not ready.
+    const turns = places.map((place, i) => ({ place, i }))
+    turns.sort((a, b) => (a.place.platform === 'youtube') - (b.place.platform === 'youtube'))
+    for (const { place, i } of turns) {
+      const result = await prepare(place, i ? '2' : '', fields)
+      if (result.note) {
+        setPreparing('')
+        setFix(result.fix || '')
+        return setError(result.note)
+      }
+      ready[i] = result
+    }
+    setPreparing('')
+    // Closed while waiting, so the person changed their mind.
+    if (!dialog.current.open) {
+      if (ready.some((item) => item.youtube)) youtube.cancel()
+      return
+    }
+    dialog.current.close()
+    ready.forEach((item, i) => start({ ...item, second: i === 1 }))
+  }
+  const shared = {
+    ...{ accounts, desktop, forget, options, update, openDetails },
+  }
+  const signedOut = places.some((place) => {
+    const way = wayOf(place, accounts)
+    return accounts[way] && way !== 'saved' && !accounts[way].channel
+  })
   return (
     <dialog
       ref={dialog}
       className="stream"
-      data-platform={platform}
+      data-platform={first.platform}
       onClose={(e) => {
         e.target.querySelector('form')?.reset()
         setError('')
-        setChanging(false)
-        setByKey(false)
+        for (const set of [setFirst, setSecond])
+          set((now) => ({ ...now, changing: false, byKey: false }))
       }}
     >
       <h2>Go live</h2>
       {desktop ? (
-        <form
-          autoComplete="off"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            if (signedIn) {
-              setError('')
-              setFix(false)
-              setPreparing(true)
-              const result = await youtube.prepare()
-              setPreparing(false)
-              if (!result.ok) {
-                setFix(!!result.fix)
-                return setError(result.note)
-              }
-              // Closed while waiting, so the person changed their mind.
-              if (!dialog.current.open) return youtube.cancel()
-              dialog.current.close()
-              await start({ live: true, youtube: true, server, platform })
-              return
-            }
-            const key = e.target.elements.secret?.value.trim() || ''
-            const useSaved = !twitch && hasSaved && !key
-            if (e.target.elements.remember?.checked && key) {
-              try {
-                setSaved(await desktop.save({ server, key }))
-              } catch {
-                setError('Could not save the key. Check it, or untick Remember.')
-                return
-              }
-            }
-            if (!dialog.current.open) return
-            dialog.current.close()
-            start({ live: true, key, saved: useSaved, server, twitch, maxKbps, platform })
-          }}
-        >
+        <form autoComplete="off" onSubmit={submit}>
           <Segments
             className="platforms"
             label="Platform"
-            items={Object.entries(platforms).map(([id, { name }]) => ({ id, name }))}
-            value={platform}
-            choose={(id) => {
-              setPlatform(id)
-              setChanging(false)
-              setError('')
-              setAddress(id === 'custom' && platformFor(saved) === 'custom' ? saved : '')
-              if (id !== 'custom') reshape(!!platforms[id].tall)
-            }}
+            items={names}
+            value={first.platform}
+            choose={choose}
           />
-          <div className="body" key={platform + signedIn}>
-            {twitch ? (
-              <TwitchConnect desktop={desktop} connected={connected} setConnected={setConnected} />
-            ) : signedIn ? (
-              <YoutubeAccount
-                {...{ youtube, options, update, openDetails }}
-                openPage={desktop.platformPage}
-                useKey={() => setByKey(true)}
-              />
-            ) : (
-              <>
-                {fresh && (
-                  <button type="button" onClick={() => desktop.platformPage(platform)}>
-                    <ExternalLink />
-                    Open {name} LIVE Center
-                  </button>
-                )}
-                {!preset && (
-                  <label>
-                    Server URL
-                    <input
-                      type="url"
-                      required
-                      pattern="rtmps?://.+"
-                      placeholder="rtmps://server.example/live"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                    />
-                  </label>
-                )}
-                {hasSaved ? (
-                  <div className="line savedKey">
-                    <span>
-                      <KeyRound /> Your {preset ? name + ' ' : ''}key is saved
-                    </span>
-                    <button type="button" onClick={() => setChanging(true)}>
-                      Change
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <label>
-                      Stream key
-                      <input
-                        key={platform}
-                        name="secret"
-                        type="password"
-                        autoComplete="off"
-                        placeholder="Paste your key"
-                        required
-                      />
-                    </label>
-                    <p className="help">{help}</p>
-                    {preset && (
-                      <button type="button" onClick={() => desktop.platformPage(platform)}>
-                        <ExternalLink />
-                        Get my key from {name}
-                      </button>
-                    )}
-                    {!fresh && (
-                      <label>
-                        <input type="checkbox" name="remember" defaultChecked /> Remember on this
-                        Windows account
-                      </label>
-                    )}
-                  </>
-                )}
-                {hasSaved && (
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={async () => {
-                      try {
-                        await desktop.forget()
-                        setSaved('')
-                        setAddress('')
-                      } catch {
-                        setError('Could not remove the saved key.')
-                      }
-                    }}
-                  >
-                    Forget this key
-                  </button>
-                )}
-              </>
-            )}
-            {platform === 'youtube' && youtube.ready && byKey && (
-              <button type="button" className="link" onClick={() => setByKey(false)}>
-                Sign in with YouTube instead
-              </button>
-            )}
-            {platform === 'twitch' && (
-              <button type="button" className="link" onClick={() => setAccount(!account)}>
-                {account ? 'Use a stream key instead' : 'Advanced: use my own Twitch app'}
-              </button>
-            )}
+          <div className="body" key={first.platform + wayOf(first, accounts)}>
+            <Destination {...shared} place={first} set={change(setFirst)} slot="" />
           </div>
+          {second.platform ? (
+            <div className="also">
+              <div className="line">
+                <h3>Also on {platforms[second.platform].name}</h3>
+                <button
+                  type="button"
+                  aria-label="Remove second platform"
+                  onClick={() => setSecond(blank)}
+                >
+                  <X />
+                </button>
+              </div>
+              <Segments
+                className="platforms"
+                label="Second platform"
+                items={wanted}
+                value={second.platform}
+                choose={(id) => setSecond({ ...blank, platform: id, address: known(id) })}
+              />
+              <div className="body" key={second.platform + wayOf(second, accounts)}>
+                <Destination {...shared} place={second} set={change(setSecond)} slot="2" />
+              </div>
+              {split && (
+                <p className="help">
+                  {platforms[second.platform].name} gets its own {options.tall ? 'wide' : 'upright'}{' '}
+                  picture. You keep seeing the {options.tall ? 'upright' : 'wide'} one.
+                </p>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="quiet more"
+              onClick={() => {
+                const { id } = wanted.find(({ id }) => id === 'tiktok') ?? wanted[0]
+                setSecond({ ...blank, platform: id })
+              }}
+            >
+              <Plus />
+              Stream to a second platform too
+            </button>
+          )}
           <h3>Before you start</h3>
           <ul className="checks">
             {checks.map(({ ok, text, fix }) => (
@@ -265,9 +272,9 @@ export function StreamDialog({
           )}
           {error && <p role="alert">{error}</p>}
           {error && fix && (
-            <button type="button" onClick={() => desktop.platformPage('youtube')}>
+            <button type="button" onClick={() => desktop.platformPage(fix)}>
               <ExternalLink />
-              Open YouTube Studio
+              Open {platforms[fix].name}
             </button>
           )}
           <p className="help">
@@ -276,17 +283,17 @@ export function StreamDialog({
           </p>
           <div className="foot">
             <small>
-              {pictureOf(options).quality} · {Math.min(rate, (maxKbps || Infinity) / 1000)} Mbps
+              {pictureOf(options).quality} · needs {upload(places, options)} Mbps upload
             </small>
             <button type="button" onClick={() => dialog.current.close()}>
               Cancel
             </button>
             <button
-              disabled={preparing || (twitch && !connected) || (signedIn && !youtube.channel)}
+              disabled={!!preparing || signedOut}
               className={'primary' + (preparing ? ' busy' : '')}
             >
               <Radio />
-              {preparing ? 'Setting up YouTube…' : 'Start stream'}
+              {preparing ? `Setting up ${preparing}…` : 'Start stream'}
             </button>
           </div>
         </form>

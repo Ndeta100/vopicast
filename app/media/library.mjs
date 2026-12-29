@@ -1,4 +1,4 @@
-// Keeps the chosen logo and song on this PC, so moving the original file does not break them.
+// Keeps the chosen logo, songs and pictures on this PC, so moving the original file does not break them.
 function open() {
   return new Promise((resolve, reject) => {
     // The app's first name. A new one here would lose everyone's logo and song.
@@ -23,3 +23,4 @@ async function run(mode, action) {
 }
 export const saveFile = (id, file) => run('readwrite', (files) => files.put(file, id))
 export const loadFile = (id) => run('readonly', (files) => files.get(id))
+export const removeFile = (id) => run('readwrite', (files) => files.delete(id))

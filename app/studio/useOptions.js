@@ -15,6 +15,7 @@ export function useOptions() {
       localStorage.setItem(KEY, JSON.stringify(options))
     } catch {}
   }, [options])
-  const update = (patch) => setOptions((prev) => ({ ...prev, ...patch }))
+  const update = (patch) =>
+    setOptions((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }))
   return [options, update]
 }

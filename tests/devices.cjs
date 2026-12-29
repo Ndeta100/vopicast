@@ -1,4 +1,9 @@
-// Explicit, local-only check. No recording or network output.
+// Opens the REAL camera and microphone for a few seconds. No recording or network output.
+// It only runs when asked for by name: set REAL_DEVICES=yes.
+if (process.env.REAL_DEVICES !== 'yes') {
+  console.log('Skipped, because it opens the real camera and microphone. Set REAL_DEVICES=yes.')
+  process.exit(0)
+}
 const { app, BrowserWindow } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')

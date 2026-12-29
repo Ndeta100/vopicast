@@ -5,8 +5,9 @@ const fs = require('node:fs')
 const ffmpeg = require('ffmpeg-static')
 const { args, recordArgs, indexRecording } = require('./encoder.cjs')
 const hardware = require('./hardware.cjs')
+const bindClips = require('./clips.cjs')
 const createVault = require('../accounts/destination.cjs')
-const { createTwitch } = require('../accounts/twitch.cjs')
+const bindTwitch = require('../accounts/twitch-window.cjs')
 const bindYoutube = require('../accounts/youtube-window.cjs')
 
 // Where each platform shows the stream key and the incoming picture.
@@ -20,16 +21,19 @@ const PAGES = {
   source: 'https://github.com/Ndeta100/vopicast',
   report: 'https://github.com/Ndeta100/vopicast/issues/new/choose',
   download: 'https://github.com/Ndeta100/vopicast/releases/latest',
+  streambeats: 'https://www.streambeats.com/',
+  'audio-library': 'https://www.youtube.com/audiolibrary',
   'google-access': 'https://myaccount.google.com/permissions',
 }
 
 module.exports = function bindOutput(win, bridge, log) {
   const contents = win.webContents
-  // Live output and local recording are independent, so an outage cannot damage the recording.
-  const jobs = { live: null, record: null }
+  // Every output is independent, so an outage at one platform cannot damage the others.
+  const jobs = { live: null, live2: null, record: null }
+  const isLive = () => !!(jobs.live || jobs.live2)
   const starting = new Set()
   let closing = ''
-  const busy = () => !!(jobs.live || jobs.record)
+  const busy = () => isLive() || !!jobs.record
   const handle = (name, fn) => bridge.handle('output:' + name, fn)
   const status = (value) => bridge.send('output:status', value)
   function fail(job, reason = 'Encoder disconnected') {
@@ -42,21 +46,15 @@ module.exports = function bindOutput(win, bridge, log) {
     status({ type: 'failed', kind: job.kind, reason })
   }
   const youtube = bindYoutube(win, bridge)
-  const twitch = createTwitch()
-  handle('twitch-begin', async (id) => {
-    const { url, ...flow } = await twitch.begin(id)
-    await shell.openExternal(url)
-    return flow
-  })
-  handle('twitch-poll', () => twitch.poll())
-  handle('twitch-disconnect', () => twitch.disconnect())
+  const twitch = bindTwitch(win, bridge)
+  bindClips(win, bridge, log)
   const vault = createVault(app.getPath('userData'), safeStorage)
   handle('page', (id) => Object.hasOwn(PAGES, id) && shell.openExternal(PAGES[id]))
-  handle('server', () => vault.server())
+  handle('servers', () => vault.servers())
   handle('save', (data) => vault.save(data))
-  handle('forget', () => vault.clear())
+  handle('forget', (server) => vault.clear(server))
   handle('start', async (options) => {
-    const kind = options.live ? 'live' : 'record'
+    const kind = options.live ? (options.second ? 'live2' : 'live') : 'record'
     if (jobs[kind] || starting.has(kind) || closing)
       return { ok: false, note: 'Vopicast is still busy. Try again in a moment.' }
     starting.add(kind)
@@ -68,7 +66,7 @@ module.exports = function bindOutput(win, bridge, log) {
   })
   async function open(kind, options) {
     const job = { kind }
-    if (kind === 'live') {
+    if (options.live) {
       const codec = options.encoded
         ? 'copy'
         : await hardware.select(options.quality, options.encoder)
@@ -168,13 +166,13 @@ module.exports = function bindOutput(win, bridge, log) {
       }
       // Packaging alone never reports frames, but every mode reports how much has gone out.
       const flowing = /^(frame=\s*|out_time_us=)[1-9]/m.test(data.toString())
-      if (jobs.live === job && !job.ready && flowing) {
+      if (kind !== 'record' && jobs[kind] === job && !job.ready && flowing) {
         job.ready = true
         clearTimeout(job.timeout)
         status({ type: 'sending', kind })
       }
     })
-    if (kind === 'live') job.timeout = setTimeout(() => fail(job, 'Connection timed out'), 25000)
+    if (kind !== 'record') job.timeout = setTimeout(() => fail(job, 'Connection timed out'), 25000)
   }
   handle('write', ({ kind, chunk }) => {
     const job = jobs[kind]
@@ -219,9 +217,9 @@ module.exports = function bindOutput(win, bridge, log) {
     closing = 'asking'
     const { response } = await dialog.showMessageBox(win, {
       type: 'question',
-      message: jobs.live ? 'You are live. End the stream and close?' : 'Stop recording and close?',
+      message: isLive() ? 'You are live. End the stream and close?' : 'Stop recording and close?',
       detail: jobs.record ? 'Your recording will be saved.' : undefined,
-      buttons: [jobs.live ? 'End stream and close' : 'Stop and close', 'Keep going'],
+      buttons: [isLive() ? 'End stream and close' : 'Stop and close', 'Keep going'],
       defaultId: 1,
       cancelId: 1,
     })
@@ -236,7 +234,7 @@ module.exports = function bindOutput(win, bridge, log) {
     }, 12000)
   }
   return {
-    active: () => ({ live: !!jobs.live, record: !!jobs.record }),
+    active: () => ({ live: isLive(), record: !!jobs.record }),
     finishAll: () => Promise.all(Object.keys(jobs).map(finish)),
   }
 }

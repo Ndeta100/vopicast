@@ -1,29 +1,49 @@
 import { useEffect, useRef, useState } from 'react'
-import { createEngine } from '../media/engine.mjs'
-import { begin } from '../media/output.mjs'
+import { createClipBuffer } from '../media/clip.mjs'
+import { createEngine, hardwareReady } from '../media/engine.mjs'
+import { heightOf } from '../media/frame.mjs'
+import { begin, recordingKbps } from '../media/output.mjs'
 import { platformFor, platforms } from '../media/platforms.mjs'
+import { pictureOf } from './options.mjs'
 
 const clockText = (seconds) =>
   [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .slice(seconds < 3600 ? 1 : 0)
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
+// Sending is not the same as being seen. Some platforms wait for a button on their own page.
+const quiet = { phase: '', health: 'good', platform: '', seen: false }
+const worst = ['good', 'eased', 'slow', 'bad']
+const slots = ['live', 'live2']
 
-// The stream and the recording. They run separately and share one encode.
+// The stream, a second platform if there is one, and the recording. They run separately. Everything
+// with the same shape shares one encode.
 export function useOutputs({ canvas, audio, desktop, options, picture, say }) {
-  const { fps, rate, quality } = picture
   const running = useRef({})
   const began = useRef({})
   const engine = useRef(null)
-  const [live, setLive] = useState('')
+  const other = useRef(null)
+  const copying = useRef(false)
+  const [streams, setStreams] = useState({ live: quiet, live2: quiet })
   const [recording, setRecording] = useState('')
-  const [health, setHealth] = useState('good')
   const [stats, setStats] = useState(null)
   const [elapsed, setElapsed] = useState(0)
   const [download, setDownload] = useState('')
-  // Sending is not the same as being seen. Some platforms wait for a button on their own page.
-  const [platform, setPlatform] = useState('')
-  const [seen, setSeen] = useState(false)
+  // The second picture, when one platform is wide and the other is tall.
+  const [second, setSecond] = useState(null)
+
+  const change = (slot, patch) =>
+    setStreams((prev) => ({ ...prev, [slot]: { ...prev[slot], ...patch } }))
+  const list = slots
+    .filter((slot) => streams[slot].phase)
+    .map((slot) => ({ slot, ...streams[slot], name: platforms[streams[slot].platform]?.name }))
+  const sending = list.filter(({ phase }) => phase === 'Sending')
+  // Still live as long as one platform gets the picture. The status bar names the one that does not.
+  const live = (sending[0] || list[0])?.phase || ''
+  const health = sending.reduce(
+    (now, item) => (worst.indexOf(item.health) > worst.indexOf(now) ? item.health : now),
+    'good',
+  )
 
   useEffect(
     () =>
@@ -36,7 +56,9 @@ export function useOutputs({ canvas, audio, desktop, options, picture, say }) {
     if (!live) return
     const timer = setInterval(() => {
       const now = engine.current?.stats()
-      if (now) setStats({ fps: now.fps, rate: now.mbps + ' Mbps' })
+      const more = other.current?.engine.stats()
+      if (now)
+        setStats({ fps: now.fps, rate: (+now.mbps + +(more?.mbps || 0)).toFixed(1) + ' Mbps' })
     }, 1000)
     return () => clearInterval(timer)
   }, [!!live])
@@ -60,25 +82,42 @@ export function useOutputs({ canvas, audio, desktop, options, picture, say }) {
     [download],
   )
 
-  async function start(destination = {}) {
-    const kind = destination.live ? 'live' : 'recording'
-    const setPhase = destination.live ? setLive : setRecording
+  // One picture for each shape, with its own encode.
+  function sourceFor({ second, tall }) {
+    if (!second || tall === options.tall) {
+      engine.current ??= createEngine()
+      return { engine: engine.current, canvas: canvas.current, ...picture }
+    }
+    const shape = pictureOf({ ...options, tall })
+    const drawn = document.createElement('canvas')
+    Object.assign(drawn, { width: shape.width, height: heightOf(shape.width) })
+    other.current = { engine: createEngine(), canvas: drawn, tall, ...shape }
+    setSecond(other.current)
+    return other.current
+  }
+  function start(destination = {}) {
+    const kind = destination.live ? (destination.second ? 'live2' : 'live') : 'recording'
+    const setPhase = destination.live ? (phase) => change(kind, { phase }) : setRecording
     if (running.current[kind]) return
-    if (!destination.auto) say('')
+    if (!destination.auto && !destination.second) say('')
+    const id = destination.live && (destination.platform ?? platformFor(destination.server))
     if (destination.live) {
       setStats(null)
-      setHealth('good')
-      const id = destination.platform ?? platformFor(destination.server)
-      setPlatform(id)
-      setSeen(!platforms[id].confirm)
+      change(kind, { platform: id, health: 'good', seen: !platforms[id].confirm })
     }
-    const copy = !!(destination.live && options.keepCopy && !running.current.recording)
+    const copy = !!(
+      destination.live &&
+      !destination.second &&
+      options.keepCopy &&
+      !running.current.recording
+    )
+    if (copy) copying.current = true
     setPhase('Starting')
     try {
-      engine.current ??= createEngine()
+      const { engine, canvas, fps, rate, quality } = sourceFor(destination)
       running.current[kind] = begin({
-        engine: engine.current,
-        canvas: canvas.current,
+        engine,
+        canvas,
         track: audio().track,
         fps,
         desktop,
@@ -92,41 +131,70 @@ export function useOutputs({ canvas, audio, desktop, options, picture, say }) {
         },
         status: (name) => {
           setPhase(name)
-          if (destination.live && name !== 'Sending') setHealth('good')
+          if (destination.live && name !== 'Sending') change(kind, { health: 'good' })
         },
-        health: setHealth,
+        health: (level) => change(kind, { health: level }),
         done: (note, url) => {
           running.current[kind] = null
           setPhase('')
+          if (kind === 'live2') {
+            other.current = null
+            setSecond(null)
+          }
+          const left = slots.some((slot) => running.current[slot])
+          // Say which one it was while the other carries on.
+          const text = destination.live && left ? `${platforms[id].name}: ${note}` : note
           // Keep the reason a stream ended when its automatic recording finishes after it.
-          say((prev) => (destination.auto && prev ? prev + ' ' + note : note))
+          say((prev) => (destination.auto && prev ? prev + ' ' + text : text))
           if (url) setDownload(url)
-          if (destination.live && copy) stop('recording')
+          if (destination.live && !left && copying.current) {
+            copying.current = false
+            stop('recording')
+          }
         },
       })
       if (copy) start({ auto: true })
     } catch {
+      running.current[kind] = null
       setPhase('')
       say('Unable to start capture.')
     }
   }
-  const stop = (kind) => running.current[kind]?.()
+  const stop = (kind) =>
+    (kind === 'live' ? slots : [kind]).forEach((name) => running.current[name]?.())
+
+  // Keeps the last seconds ready for a clip. Returns null on a PC that cannot do it for free.
+  async function remember(seconds, fail) {
+    const { width, fps } = picture
+    const kbps = recordingKbps(width, fps)
+    if (options.encoder === 'cpu' || !(await hardwareReady(width, fps, kbps))) return null
+    engine.current ??= createEngine()
+    const buffer = createClipBuffer({ seconds, kbps, fail })
+    const source = { canvas: canvas.current, track: audio().track, fps }
+    const { detach } = engine.current.attach(source, buffer)
+    return { buffer, detach }
+  }
 
   return {
     live,
+    streams: list,
     recording,
     phase: live || recording,
     health,
+    // The one to name when something is wrong.
+    troubled: list.length > 1 ? sending.find((item) => item.health === health)?.name : '',
     stats,
     clock: clockText(elapsed),
     download,
-    platform,
-    seen,
-    confirmSeen: () => setSeen(true),
+    second,
+    seen: sending.some((item) => item.seen),
+    confirmSeen: (slot = 'live') => change(slot, { seen: true }),
     start,
     stop,
-    stopAll: () => ['live', 'recording'].forEach(stop),
+    remember,
+    stopAll: () => [...slots, 'recording'].forEach(stop),
     busy: () => Object.values(running.current).some(Boolean),
     frame: () => engine.current?.frame(),
+    secondFrame: () => other.current?.engine.frame(),
   }
 }

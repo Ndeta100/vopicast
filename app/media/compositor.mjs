@@ -4,18 +4,19 @@ import { isCard, paint } from './scene.mjs'
 
 // Scenes melt into each other. The last picture is kept once, on the graphics card.
 const FADE = 260
-let shown = '',
-  before = null,
-  fadeFrom = -FADE
+const melting = new WeakMap()
 function remember(canvas, scene) {
-  if (shown && shown !== scene && typeof OffscreenCanvas !== 'undefined') {
-    before ??= new OffscreenCanvas(canvas.width, canvas.height)
-    if (before.width !== canvas.width)
-      Object.assign(before, { width: canvas.width, height: canvas.height })
-    before.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0)
-    fadeFrom = performance.now()
+  if (!melting.has(canvas)) melting.set(canvas, { shown: '', before: null, from: -FADE })
+  const melt = melting.get(canvas)
+  if (melt.shown && melt.shown !== scene && typeof OffscreenCanvas !== 'undefined') {
+    melt.before ??= new OffscreenCanvas(canvas.width, canvas.height)
+    if (melt.before.width !== canvas.width)
+      Object.assign(melt.before, { width: canvas.width, height: canvas.height })
+    melt.before.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0)
+    melt.from = performance.now()
   }
-  shown = scene
+  melt.shown = scene
+  return melt
 }
 
 // Follow the video source instead of sampling it with an independent timer.
@@ -23,7 +24,7 @@ function remember(canvas, scene) {
 export function renderProgram(canvas, media, options, width, fps, output, drawn, overlay) {
   // Always on the graphics card. Elsewhere the encoder would add contrast to the picture.
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false })
-  remember(canvas, options.scene)
+  const fade = remember(canvas, options.scene)
   const frame = frameOf(options)
   ctx.setTransform(width / frame.w, 0, 0, width / frame.w, 0, 0)
   const layout = findLayout(options, options.scene)
@@ -42,10 +43,10 @@ export function renderProgram(canvas, media, options, width, fps, output, drawn,
     watchdog
   function draw() {
     paint(ctx, media, options, overlay)
-    const age = performance.now() - fadeFrom
+    const age = performance.now() - fade.from
     if (age < FADE) {
       ctx.globalAlpha = 1 - age / FADE
-      ctx.drawImage(before, 0, 0, frame.w, frame.h)
+      ctx.drawImage(fade.before, 0, 0, frame.w, frame.h)
       ctx.globalAlpha = 1
     }
     drawn?.()
@@ -54,9 +55,9 @@ export function renderProgram(canvas, media, options, width, fps, output, drawn,
   draw()
   if (!output && !source && !overlay?.moving) {
     // A still card only needs drawing until the change has finished.
-    if (performance.now() - fadeFrom >= FADE) return
+    if (performance.now() - fade.from >= FADE) return
     const melt = setInterval(() => {
-      if (performance.now() - fadeFrom >= FADE) clearInterval(melt)
+      if (performance.now() - fade.from >= FADE) clearInterval(melt)
       draw()
     }, period)
     return () => clearInterval(melt)

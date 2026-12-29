@@ -15,8 +15,10 @@ function ending({ live, auto }, failed) {
   return auto ? 'Recording saved in Videos › Vopicast.' : 'Recording saved.'
 }
 
+// Two platforms at once are two separate outputs, so trouble with one never touches the other.
+const kindOf = ({ live, second }) => (live ? (second ? 'live2' : 'live') : 'record')
 const small = (width) => width === 1280 || width === 720
-const recordingKbps = (width, fps) => (small(width) ? 6000 : fps === 60 ? 16000 : 10000)
+export const recordingKbps = (width, fps) => (small(width) ? 6000 : fps === 60 ? 16000 : 10000)
 
 // Prefer one encode on the graphics card. Fall back to the browser recorder and FFmpeg.
 async function attempt(session) {
@@ -29,7 +31,7 @@ async function attempt(session) {
 
 async function encoded(session, kbps) {
   const { canvas, track, fps, options, desktop, engine, status, health, done } = session
-  const kind = options.live ? 'live' : 'record'
+  const kind = kindOf(options)
   const pacer = createPacer(kbps)
   let opened = false,
     failed = false,
@@ -96,7 +98,7 @@ async function encoded(session, kbps) {
 }
 
 async function recorded({ canvas, track, fps, options, desktop, status, health, done }) {
-  const kind = options.live ? 'live' : 'record'
+  const kind = kindOf(options)
   const stream = canvas.captureStream()
   stream.addTrack(track)
   const chunks = []

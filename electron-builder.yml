@@ -15,6 +15,7 @@ files:
   - build/Vopicast.mcpb
   - build/screen-helper.exe
   - youtube-app.json
+  - twitch-app.json
 extraFiles:
   - QUICKSTART.txt
   - LICENSE

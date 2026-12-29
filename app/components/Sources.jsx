@@ -1,3 +1,4 @@
+import { Segments } from './Segments'
 import { Slider } from './Slider'
 import { ArrowLeftRight, ChevronRight, Mic, Monitor, SlidersHorizontal, Video } from 'lucide-react'
 import { labels } from '../studio/options.mjs'
@@ -11,9 +12,14 @@ const side = {
   reset: 0.5,
   show: (n) => (Math.abs(n - 0.5) < 0.005 ? 'Middle' : Math.round(n * 100) + '%'),
 }
+const hearing = {
+  waiting: 'Viewers hear your game as soon as it fills your screen.',
+  failed: 'Windows cannot pick out the sound of this one. Choose Everything.',
+}
 const icons = { screen: Monitor, camera: Video, mic: Mic }
 export function Sources({ sources, options, update, openSettings }) {
-  const { active, pending, toggle, sourceName, sound, setSound } = sources
+  const { active, pending, toggle, sourceName, sound, setSound, soundState } = sources
+  const game = options.kind === 'game'
   return (
     <div className="panel">
       <div className="line">
@@ -98,8 +104,30 @@ export function Sources({ sources, options, update, openSettings }) {
           checked={sound}
           onChange={(e) => setSound(e.target.checked)}
         />{' '}
-        {options.kind === 'game' ? 'Game sound' : 'Sound from this PC'}
+        {game ? 'Game sound' : 'Sound from this PC'}
       </label>
+      {sound && sources.canHearApp && (
+        <div className="hearing">
+          <Segments
+            label="What viewers hear"
+            items={[
+              { id: true, name: game ? 'Only the game' : 'Only the app' },
+              { id: false, name: 'Everything', hint: 'Also calls, music and notifications' },
+            ]}
+            value={options.onlyApp}
+            disabled={!!pending}
+            choose={sources.chooseSound}
+          />
+          <small>
+            {!options.onlyApp
+              ? 'Also calls, music and notifications.'
+              : (hearing[soundState] ??
+                (game
+                  ? 'Notifications and calls stay private.'
+                  : 'When you share one app. A whole screen shares everything.'))}
+          </small>
+        </div>
+      )}
     </div>
   )
 }

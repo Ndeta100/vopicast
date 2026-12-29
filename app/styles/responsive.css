@@ -52,6 +52,30 @@
     font-size: 12px;
   }
 }
+@media (max-width: 880px) {
+  .sceneShelf .kinds {
+    width: auto;
+  }
+  .sceneShelf .kinds button {
+    padding-inline: 8px;
+  }
+  .sceneShelf .kinds svg,
+  .sceneShelf .theme svg {
+    display: none;
+  }
+  .actions {
+    gap: 2px;
+  }
+  .actions select {
+    max-width: 104px;
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .actions button {
+    padding-inline: 8px;
+  }
+}
 @media (max-width: 790px) {
   body {
     overflow: auto;

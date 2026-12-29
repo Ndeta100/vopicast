@@ -3,19 +3,20 @@ import { Check, ExternalLink, Link2 } from 'lucide-react'
 import { platforms } from '../media/platforms.mjs'
 
 // From the first picture to being seen. Signed in, Vopicast asks YouTube itself. Otherwise it asks
-// the person, because it cannot know whether the platform is showing the stream.
+// the person, because it cannot know whether the platform is showing the stream. One at a time.
 export function LiveCheck({ outputs, desktop, youtube }) {
-  const { live, seen, platform, confirmSeen } = outputs
   const [cheer, setCheer] = useState(false)
-  const arrived = live === 'Sending' && seen && !!youtube.link
   useEffect(() => {
-    setCheer(arrived)
-    if (!arrived) return
+    setCheer(youtube.seen)
+    if (!youtube.seen) return
     const timer = setTimeout(() => setCheer(false), 12000)
     return () => clearTimeout(timer)
-  }, [arrived])
+  }, [youtube.seen])
 
-  if (cheer || (youtube.link && !youtube.late && live === 'Sending' && !seen))
+  const waiting = outputs.streams.filter(({ phase, seen }) => phase === 'Sending' && !seen)
+  const starting =
+    youtube.link && !youtube.late && waiting.some(({ platform }) => platform === 'youtube')
+  if (cheer || starting)
     return (
       <div className={'liveCheck' + (cheer ? ' cheer' : '')} role="status">
         <b>{cheer ? 'You’re live on YouTube' : 'YouTube is starting your stream'}</b>
@@ -48,10 +49,11 @@ export function LiveCheck({ outputs, desktop, youtube }) {
         )}
       </div>
     )
-  if (live !== 'Sending' || seen) return null
+  if (!waiting.length) return null
+  const [{ slot, platform }] = waiting
   const { name, confirm } = platforms[platform]
   return (
-    <div className="liveCheck" role="status">
+    <div className="liveCheck" role="status" key={platform}>
       <b>Your picture is on its way to {name}</b>
       <p>{confirm} It can take up to a minute to appear.</p>
       <div className="row">
@@ -59,7 +61,7 @@ export function LiveCheck({ outputs, desktop, youtube }) {
           <ExternalLink />
           Open {name}
         </button>
-        <button onClick={confirmSeen}>Yes, I'm live</button>
+        <button onClick={() => outputs.confirmSeen(slot)}>Yes, I'm live</button>
       </div>
     </div>
   )

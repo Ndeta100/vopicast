@@ -1,4 +1,4 @@
-import { Moon, Radio, Settings2, Sun } from 'lucide-react'
+import { Moon, Radio, Scissors, Settings2, Sun } from 'lucide-react'
 import { pictureOf, profiles } from '../studio/options.mjs'
 
 const changing = ['Starting', 'Finishing']
@@ -12,7 +12,7 @@ const Logo = () => (
   </svg>
 )
 
-export function Header({ options, update, outputs, canStart, openGoLive, openSettings }) {
+export function Header({ options, update, outputs, canStart, openGoLive, openSettings, clips }) {
   const { live, recording, phase, clock, seen, start, stop } = outputs
   const night = options.appearance === 'night'
   const sending = live === 'Sending'
@@ -56,6 +56,18 @@ export function Header({ options, update, outputs, canStart, openGoLive, openSet
         <button className="icon" aria-label="Settings" onClick={openSettings}>
           <Settings2 />
         </button>
+        {clips.available && options.clips && (
+          <button
+            className={'clip' + (clips.saving ? ' busy' : '')}
+            aria-label="Save clip"
+            title={`Save the last ${options.clipSeconds} seconds · Ctrl + Shift + F11`}
+            disabled={clips.state !== 'on' || clips.saving}
+            onClick={clips.save}
+          >
+            <Scissors />
+            <span>Clip</span>
+          </button>
+        )}
         {recording ? (
           <button
             className={live ? '' : 'stop'}

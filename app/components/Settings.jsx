@@ -239,7 +239,7 @@ export function Settings({
           </label>
           <p>
             Hold Ctrl + Shift and press F with the number on the scene, such as F5 for scene 5. Ctrl
-            + Shift + F10 mutes or unmutes your microphone.
+            + Shift + F10 mutes or unmutes your microphone, and F11 saves a clip.
             {!!blocked.length &&
               ' Used by another app: ' + blocked.map((k) => k.split('+').pop()).join(', ') + '.'}
           </p>

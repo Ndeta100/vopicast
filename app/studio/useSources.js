@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cameraSettings, micSettings, pcSound, realDevice } from '../media/devices.mjs'
 import { watchForBlack } from '../media/black.mjs'
 import { followScreen } from '../media/converted.mjs'
+import { programSound } from '../media/program-sound.mjs'
 import { findLayout, sourcesOf } from '../media/layouts.mjs'
 import { fills, isWide, sceneAfterLoss } from '../media/scene.mjs'
 import { labels } from './options.mjs'
@@ -12,10 +13,17 @@ const RETURN_MS = 60000
 const stopTracks = (stream) => stream?.getTracks().forEach((track) => track.stop())
 export function closeSource(item) {
   if (!item) return
+  item.gone = true
   item.unwatch?.()
   item.helper?.stop()
   stopTracks(item.srcObject)
+  silence(item)
+}
+function silence(item) {
+  item.program?.stop()
+  item.program = null
   stopTracks(item.sound)
+  item.sound = null
 }
 
 // Camera, microphone and screen: turning them on and off, replacing them and noticing when they fail.
@@ -39,12 +47,16 @@ export function useSources({
   wantSound.current = options.pcSound ?? options.kind === 'game'
   const lostMic = useRef(null)
   const latest = useRef(null)
+  // Whether the chosen source is a whole screen, known before it opens.
+  const sharing = useRef(true)
   const [active, setActive] = useState({})
   const [pending, setPending] = useState('')
   const [devices, setDevices] = useState([])
   const [gameOpen, setGameOpen] = useState(false)
   const [items, setItems] = useState(null)
   const [sourceName, setSourceName] = useState('')
+  // For sound of only the game: waiting until one opens, on, or failed.
+  const [soundState, setSoundState] = useState('')
 
   const refresh = () =>
     navigator.mediaDevices
@@ -72,9 +84,8 @@ export function useSources({
     update({ pcSound: value })
     const item = media.current.screen
     if (!item) return
-    stopTracks(item.sound)
-    item.sound = null
-    if (value) {
+    silence(item)
+    if (value && !(await hearProgram(item))) {
       try {
         if (!(await desktop?.again())) return say('Share the screen again to add its sound.')
         const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: pcSound })
@@ -87,10 +98,34 @@ export function useSources({
     }
     hearScreen(item, audio())
   }
+  // Only the shared app, or on a whole screen only the game that is running.
+  const wantsProgram = (whole) =>
+    latest.current.options.onlyApp &&
+    !!desktop?.soundStart &&
+    (!whole || latest.current.options.kind === 'game')
+  async function hearProgram(item) {
+    setSoundState('')
+    if (!item.helper || !wantsProgram(item.whole)) return false
+    const program = await programSound(desktop, audio().ctx, setSoundState).catch(() => null)
+    if (!program) return false
+    // Stopped or replaced while this was starting.
+    if (item.gone || !wantSound.current) {
+      program.stop()
+      return true
+    }
+    item.program = program
+    item.sound = program.stream
+    return true
+  }
+  function chooseSound(onlyApp) {
+    update({ onlyApp })
+    latest.current.options = { ...latest.current.options, onlyApp }
+    if (media.current.screen && wantSound.current) return setSound(true)
+  }
   function hearScreen(item, mix) {
     const [track] = item.sound?.getAudioTracks() ?? []
     mix.attach('screen', item.sound, 0)
-    setActive((prev) => ({ ...prev, sound: !!track }))
+    setActive((prev) => ({ ...prev, sound: !!track && (item.program ? 'app' : 'all') }))
     if (!track) return
     track.onended = () => {
       if (media.current.screen !== item || item.sound?.getAudioTracks()[0] !== track) return
@@ -133,12 +168,12 @@ export function useSources({
       id === 'screen'
         ? await navigator.mediaDevices.getDisplayMedia({
             video,
-            audio: wantSound.current && pcSound,
+            audio: wantSound.current && !wantsProgram(sharing.current) && pcSound,
           })
         : await navigator.mediaDevices.getUserMedia(request)
+    const item = document.createElement('video')
     try {
       if (id === 'screen') stream.getVideoTracks()[0].contentHint = 'motion'
-      const item = document.createElement('video')
       item.muted = true
       item.playsInline = true
       item.srcObject = stream
@@ -148,6 +183,7 @@ export function useSources({
       return item
     } catch (error) {
       stopTracks(stream)
+      item.helper?.stop()
       throw error
     }
   }
@@ -175,6 +211,16 @@ export function useSources({
         latest.current.onGame(open)
       },
     })
+    if (!wantSound.current || item.sound.getAudioTracks().length) return
+    if (await hearProgram(item)) return
+    // This PC cannot tell programs apart, so take everything as before.
+    if (desktop && (await desktop.again())) {
+      const all = await navigator.mediaDevices
+        .getDisplayMedia({ video: true, audio: pcSound })
+        .catch(() => null)
+      all?.getVideoTracks().forEach((track) => track.stop())
+      if (all) item.sound = new MediaStream(all.getAudioTracks())
+    }
   }
 
   function watch(id, item, mix) {
@@ -230,6 +276,7 @@ export function useSources({
     const found = await desktop.list().catch(() => [])
     const displays = found.filter((source) => source.display)
     if (displays.length !== 1) return openPicker()
+    sharing.current = true
     desktop.choose(displays[0].index)
     return toggle('screen', { replace: true, chosen: true })
   }
@@ -313,6 +360,7 @@ export function useSources({
 
   function pick(index) {
     const nextScene = items?.nextScene
+    sharing.current = !!items?.sources.find((item) => item.index === index)?.display
     setItems(null)
     if (index >= 0) toggle('screen', { replace: true, chosen: true, nextScene })
   }
@@ -326,6 +374,9 @@ export function useSources({
     devices,
     sound: active.screen ? !!active.sound : wantSound.current,
     setSound,
+    chooseSound,
+    soundState: active.sound === 'app' ? soundState : '',
+    canHearApp: !!desktop?.soundStart,
     gameOpen,
     sourceName,
     choices: items?.sources,

@@ -1,7 +1,8 @@
 // Runs while a window or screen is shared. On an HDR screen it captures the full picture and
 // converts it on the graphics card, because ordinary capture cuts every highlight off to white.
 // It also notices when a full-screen game closes. It talks to helper.cjs in short lines:
-//   out: sdr | ready <width> <height> <key>... | frame <n> | game open | game closed | closed | failed <why>
+//   out: sdr | ready <width> <height> <key>... | frame <n> | game open <process> <title> | game closed |
+//        app <process> | closed | failed <why>
 //   in:  fps <n> | opened <key>... and it stops when the input closes, so it never outlives Vopicast.
 using System;
 using System.Diagnostics;
@@ -33,7 +34,9 @@ static class ScreenHelper {
   static readonly ManualResetEvent done = new ManualResetEvent(false);
 
   static int Main(string[] args) {
+    if (args[0] == "sound") return SoundHelper.Run(int.Parse(args[1]));
     try {
+      Console.OutputEncoding = new System.Text.UTF8Encoding(false);
       SetProcessDpiAwarenessContext(new IntPtr(-4));
       if (args[0] == "window") window = new IntPtr(long.Parse(args[1]));
       else monitor = MonitorFromPoint(new Point { X = int.Parse(args[1]), Y = int.Parse(args[2]) }, 2);
@@ -42,6 +45,7 @@ static class ScreenHelper {
       vopicast = OpenProcess(0x0040, false, owner);
       if (vopicast == IntPtr.Zero) throw new Exception("Vopicast not found");
       new Thread(Listen) { IsBackground = true }.Start();
+      if (window != IntPtr.Zero) Say("app " + Program(window));
       bool capturing = false, told = false;
       do {
         // The brightness of normal white is a slider in Windows, HDR can be switched while
@@ -88,10 +92,23 @@ static class ScreenHelper {
     filled = full && front == filling ? filled + 1 : 0;
     filling = full ? front : IntPtr.Zero;
     if (game == IntPtr.Zero) {
-      if (filled >= 8) { game = front; Say("game open"); }
+      if (filled >= 8) { game = front; SayGame(); }
     } else if (IsWindow(game)) missing = 0;
-    else if (full) { game = front; missing = 0; } // Many games replace their window while starting.
+    else if (full) { game = front; missing = 0; SayGame(); } // Many games replace their window while starting.
     else if (++missing >= 2) { game = IntPtr.Zero; missing = 0; Say("game closed"); }
+  }
+  static void SayGame() {
+    var title = new System.Text.StringBuilder(200);
+    GetWindowText(game, title, 200);
+    Say("game open " + Program(game) + " " + title.ToString().Replace('\r', ' ').Replace('\n', ' '));
+  }
+  // Store apps show their window through a program of Windows. The app itself is the window inside.
+  static int Program(IntPtr shown) {
+    int id;
+    GetWindowThreadProcessId(shown, out id);
+    var inside = FindWindowEx(shown, IntPtr.Zero, "Windows.UI.Core.CoreWindow", null);
+    if (inside != IntPtr.Zero) GetWindowThreadProcessId(inside, out id);
+    return id;
   }
   static bool Fills(IntPtr front) {
     int id;
@@ -336,6 +353,8 @@ static class ScreenHelper {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Box box);
   [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window, out int id);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, System.Text.StringBuilder title, int size);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, int flags);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point, int flags);
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);

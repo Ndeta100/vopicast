@@ -1,5 +1,7 @@
 import { tidyScenes } from '../media/layouts.mjs'
+import { MOST_PICTURES } from '../media/pictures.mjs'
 import { kinds } from './scenes.mjs'
+import { tidyFiles, tidySongs } from './songs.mjs'
 
 // Everything the studio remembers, with names shared by the window and the assistant.
 export const defaults = {
@@ -28,6 +30,8 @@ export const defaults = {
   autoLight: true,
   // null follows what is being streamed: on for games, off for the rest.
   pcSound: null,
+  // Leaves out notifications and calls. Works where Windows can tell programs apart.
+  onlyApp: true,
   gameGuard: true,
   updates: true,
   lower: false,
@@ -57,7 +61,15 @@ export const defaults = {
   logoSize: 130,
   musicOn: false,
   musicName: '',
+  songs: [],
+  musicShuffle: false,
   music: 45,
+  musicInGame: false,
+  musicQuiet: 12,
+  clips: true,
+  clipSeconds: 30,
+  clipUpright: true,
+  pictures: [],
   channel: '',
   chatOnStream: false,
   alertsOnStream: true,
@@ -66,6 +78,7 @@ export const defaults = {
   streamFor: 'unlisted',
   streamKids: false,
 }
+export const clipLengths = [15, 30, 60]
 export const labels = { screen: 'Screen', camera: 'Camera', mic: 'Mic' }
 export const audiences = {
   public: { name: 'Everyone', hint: 'Anyone can find and watch it.' },
@@ -109,6 +122,9 @@ export function restore(saved) {
     ...saved,
     ...updated(saved),
     custom: tidyScenes(saved.custom),
+    songs: tidySongs(saved.songs),
+    pictures: tidyFiles(saved.pictures, MOST_PICTURES),
+    clipSeconds: clipLengths.includes(saved.clipSeconds) ? saved.clipSeconds : 30,
     tall: saved.tall === true,
     kind: Object.hasOwn(kinds, saved.kind) ? saved.kind : defaults.kind,
     appearance: saved.appearance === 'day' ? 'day' : 'night',

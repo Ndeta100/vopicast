@@ -211,6 +211,7 @@ start(async () => {
   await delay(2500)
   assert(await run(`!!document.querySelector('[aria-label="Logo · On"]')`), 'Logo was forgotten')
   assert(await run(`!!document.querySelector('[aria-label="Music · On"]')`), 'Music was forgotten')
+  assert.match(await text('.songs'), /My song/)
   assert(await run(`!!document.querySelector('[aria-label="Ask the assistant"]')`))
   service.close()
   console.log('Extras passed')

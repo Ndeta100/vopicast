@@ -15,7 +15,11 @@ async function stage(name) {
   await run('window.beats=[];0')
   await delay(PART)
   const row = { stage: name }
+  // Without a screen the game is a page in this program. It is not part of Vopicast.
+  const game = BrowserWindow.getAllWindows().find((win) => win.getTitle() === 'Stand-in picture')
+  const skip = game?.webContents.getOSProcessId()
   for (const m of app.getAppMetrics()) {
+    if (m.pid === skip) continue
     const type = { Browser: 'main', Tab: 'window', GPU: 'graphics' }[m.type] || 'other'
     row[type + ' MB'] = (row[type + ' MB'] || 0) + Math.round(m.memory.privateBytes / 1024)
     // Electron reports a share of all logical processors. 100 here is one of them.
@@ -47,6 +51,10 @@ start(async () => {
     VideoEncoder.prototype.encode=function(...args){window.beats.push(performance.now());return encode.apply(this,args)};0
   }`)
   await run(busyChat)
+  if (process.env.USAGE_NO_CLIPS)
+    await run(
+      `[...document.querySelectorAll('label')].find(l=>/Keep the last moments/.test(l.innerText)).querySelector('input').click();0`,
+    )
   // The game needs a moment to appear.
   await delay(3000)
   const idle = await stage('open, doing nothing')
@@ -77,7 +85,8 @@ start(async () => {
   console.table(rows)
   if (process.env.USAGE_ONLY_PRINT) return
   assert(idle.total < 450, 'Too much memory while idle')
-  assert(hidden.total < 1050, 'Too much memory while recording')
+  // The last 30 seconds for a clip take about 100 MB of this, and never more.
+  assert(hidden.total < 1150, 'Too much memory while recording')
   // Windows hands over pictures in step with the monitor, about 57 a second at 175 Hz. Repainting
   // a chat this busy makes a few of them late while the window is in view.
   assert(chat.fps > 52, 'Frames were lost: ' + chat.stage)

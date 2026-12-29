@@ -12,6 +12,7 @@ const { bindUpdates } = require('./window/updates.cjs')
 const features = [
   require('./window/picker.cjs'),
   require('./window/shortcuts.cjs'),
+  require('./window/chat.cjs'),
   require('./assistant/assistant.cjs'),
 ]
 
@@ -45,6 +46,8 @@ app.whenReady().then(async () => {
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
+      // Only for YouTube's chat page. See window/chat.cjs.
+      webviewTag: true,
     },
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

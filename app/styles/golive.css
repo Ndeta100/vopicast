@@ -570,3 +570,50 @@ dialog .tones button[aria-pressed='true'] {
     grid-template-columns: 1fr;
   }
 }
+
+/* A second platform */
+button.quiet.more {
+  margin-top: 12px;
+}
+.also {
+  margin-top: 16px;
+  padding: 12px 14px 14px;
+  background: color-mix(in srgb, var(--raised) 55%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  animation: rise 0.34s var(--ease);
+}
+.also h3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.also > .segments {
+  margin-top: 10px;
+}
+dialog.stream[data-platform='tiktok'] {
+  --glow: #25d7d0;
+}
+.who.large {
+  padding: 12px 14px;
+  margin: 0;
+  background: color-mix(in srgb, var(--raised) 60%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.who.large i {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
+.who small {
+  display: block;
+}
+.code {
+  min-height: 54px;
+  padding: 0 20px;
+  gap: 14px;
+  user-select: text;
+  font: 700 26px/1 var(--display);
+  letter-spacing: 4px;
+}

@@ -3,7 +3,6 @@ const { app, BrowserWindow, screen } = require('electron')
 const { spawn } = require('node:child_process')
 const path = require('node:path')
 const GAME = 'Vopicast stand-in game'
-if (process.env.STAND_IN_GAME) return play()
 
 // Runs as its own program and closes with the test, even if the test crashed.
 function openGame({ small = false } = {}) {
@@ -18,6 +17,37 @@ const busyChat = `
   window.WebSocket=class{constructor(){setTimeout(()=>{this.onopen?.();this.onmessage?.({data:':tmi.twitch.tv ROOMSTATE #test\\r\\n'})},50)
     let n=0;this.timer=setInterval(()=>{let data='';for(let i=0;i<5;i++)data+='@display-name=Viewer'+(++n%90)+';id=m'+n+' :viewer'+(n%90)+'!v@v PRIVMSG #test :This is message number '+n+' in a very busy chat\\r\\n';this.onmessage?.({data})},50)}
     send(){}close(){clearInterval(this.timer);this.onclose?.()}};0`
+// Windows cannot copy a window where no screen is attached. There the picture comes from a moving page
+// in this program. Which window is shared, and its sound, stay real.
+function shareWithoutScreen() {
+  let page
+  app.once('browser-window-created', (_, studio) => {
+    const { session } = studio.webContents
+    const set = session.setDisplayMediaRequestHandler.bind(session)
+    session.setDisplayMediaRequestHandler = (handler) =>
+      set((request, done) =>
+        handler(request, async (answer) => {
+          if (!answer.video) return done(answer)
+          if (!page) {
+            page = new BrowserWindow({
+              ...{ width: 1920, height: 1080, frame: false, focusable: false },
+              webPreferences: { backgroundThrottling: false, partition: 'stand-in' },
+            })
+            await page.loadURL(movingPage('Stand-in picture'))
+          }
+          done({ ...answer, video: page.webContents.mainFrame })
+        }),
+      )
+  })
+}
+const movingPage = (title) =>
+  'data:text/html,' +
+  encodeURIComponent(`<title>${title}</title><body style="margin:0;overflow:hidden"><canvas width=1920 height=1080></canvas>
+      <script>const x=document.querySelector('canvas').getContext('2d');const draw=()=>{const t=performance.now()
+      x.fillStyle='#234';x.fillRect(0,0,1920,1080);for(let i=0;i<60;i++){x.fillStyle='hsl('+i*6+' 70% 55%)';x.fillRect((t*(.2+i/90)+i*97)%1920,i*18,90,16)}
+      requestAnimationFrame(draw)};draw()</script>`)
+if (process.env.NO_SCREEN && !process.env.STAND_IN_GAME) shareWithoutScreen()
+
 async function showChat({ run, click }) {
   await click('Chat')
   await run(
@@ -48,11 +78,7 @@ function play() {
       ...{ ...size, frame: false, useContentSize: true, focusable: !small },
       webPreferences: { backgroundThrottling: false },
     })
-    const page = `<title>${GAME}</title><body style="margin:0;overflow:hidden"><canvas width=1920 height=1080></canvas>
-      <script>const x=document.querySelector('canvas').getContext('2d');const draw=()=>{const t=performance.now()
-      x.fillStyle='#234';x.fillRect(0,0,1920,1080);for(let i=0;i<60;i++){x.fillStyle='hsl('+i*6+' 70% 55%)';x.fillRect((t*(.2+i/90)+i*97)%1920,i*18,90,16)}
-      requestAnimationFrame(draw)};draw()</script>`
-    win.loadURL('data:text/html,' + encodeURIComponent(page))
+    win.loadURL(movingPage(GAME))
     // Close with the test, even if it crashed.
     setInterval(() => {
       try {
@@ -64,4 +90,5 @@ function play() {
   })
 }
 
-module.exports = { GAME, openGame, busyChat, showChat, share }
+module.exports = { GAME, openGame, busyChat, showChat, share, shareWithoutScreen }
+if (process.env.STAND_IN_GAME) play()

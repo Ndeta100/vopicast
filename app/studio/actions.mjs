@@ -1,4 +1,4 @@
-import { audiences, corners, labels, profiles } from './options.mjs'
+import { audiences, clipLengths, corners, labels, profiles } from './options.mjs'
 import { kinds, sceneName, sceneOrder } from './scenes.mjs'
 import { MOST_SCENES, newId, overlaps, sameName, tidyScene } from '../media/layouts.mjs'
 import { palettes } from '../media/slates.mjs'
@@ -18,6 +18,7 @@ const channelIds = { microphone: 'mic', system_audio: 'screen', music: 'music' }
 
 const watchers = { everyone: 'public', with_the_link: 'unlisted', only_me: 'private' }
 
+const nameOf = (options, picture) => options.pictures.find(({ id }) => id === picture)?.name ?? ''
 const yes = (note) => ({ ok: true, note })
 const no = (note) => ({ ok: false, note })
 
@@ -32,9 +33,9 @@ const toggle = (key) => ({
   accepts: 'on or off',
 })
 const choice = (key, values) => ({
-  read: (o) => o[key],
+  read: (o) => String(o[key]),
   parse(value) {
-    const found = values.find((item) => item.toLowerCase() === value.trim().toLowerCase())
+    const found = values.find((item) => String(item).toLowerCase() === value.trim().toLowerCase())
     return found ? { [key]: found } : null
   },
   accepts: values.join(', '),
@@ -100,11 +101,24 @@ export const settings = {
   show_logo: { ...toggle('logoOn'), needs: 'logo' },
   logo_position: choice('logoCorner', corners),
   logo_size: number('logoSize', 60, 300),
-  play_music: { ...toggle('musicOn'), needs: 'musicName' },
+  play_music: { ...toggle('musicOn'), needs: 'music' },
+  music_in_every_scene: toggle('musicInGame'),
+  shuffle_music: toggle('musicShuffle'),
   chat_on_stream: toggle('chatOnStream'),
   alerts_on_stream: toggle('alertsOnStream'),
   tall_picture: { ...toggle('tall'), idle: true },
   quality: { ...choice('quality', Object.keys(profiles)), idle: true },
+  sound_viewers_hear: {
+    read: (o) => (o.onlyApp ? 'only_game' : 'everything'),
+    parse: (value) =>
+      ({ only_game: { onlyApp: true }, everything: { onlyApp: false } })[
+        value.trim().toLowerCase().replace(/ /g, '_')
+      ] || null,
+    accepts: 'only_game or everything',
+  },
+  clips_ready: toggle('clips'),
+  clip_seconds: choice('clipSeconds', clipLengths),
+  upright_clips: toggle('clipUpright'),
   lower_game_audio_while_speaking: toggle('duck'),
   hide_desktop_when_game_closes: toggle('gameGuard'),
   save_copy_of_stream: toggle('keepCopy'),
@@ -129,6 +143,9 @@ export function describe({
   logo,
   youtube,
   seen,
+  streams = [],
+  clips,
+  pictures,
 }) {
   const named = Object.entries(sceneIds).find(([, id]) => id === scene)?.[0]
   const own = options.custom.find(({ id }) => id === scene)
@@ -136,7 +153,13 @@ export function describe({
   return {
     scene: named ?? 'my_scene',
     ...(own ? { my_scene_showing: own.name } : {}),
-    my_scenes: options.custom.map(({ id, ...rest }) => rest),
+    my_scenes: options.custom.map(({ id, ...rest }) => ({
+      ...rest,
+      pieces: rest.pieces.map(({ picture, ...piece }) =>
+        picture ? { ...piece, text: nameOf(options, picture) } : piece,
+      ),
+    })),
+    my_pictures: options.pictures.map(({ name }) => name),
     // The same scene has another name for games than for tutorials, so say what the buttons say.
     scene_buttons: Object.fromEntries(
       Object.entries(sceneIds)
@@ -144,6 +167,10 @@ export function describe({
         .map(([key, id]) => [key, sceneName(options.kind, id)]),
     ),
     stream: live || 'off',
+    streaming_to: streams.map(({ name, phase }) => `${name}: ${phase}`),
+    clips: clips?.available
+      ? { on: 'ready', off: 'waiting', unable: 'not_possible' }[clips.state]
+      : 'not_available',
     viewers_can_see_stream: live === 'Sending' ? (seen ? 'yes' : 'not confirmed yet') : 'no',
     recording: recording || 'off',
     camera: onOff(active.camera),
@@ -152,7 +179,7 @@ export function describe({
     system_audio: active.sound ? (muted.screen ? 'muted' : 'on') : 'off',
     volumes: { microphone: options.mic, system_audio: options.screen, music: options.music },
     logo_chosen: !!logo,
-    music_chosen: !!options.musicName,
+    songs: options.songs.length,
     chat: chat === 'on' ? 'connected' : 'not connected',
     youtube: !youtube?.ready
       ? 'not_available'
@@ -195,8 +222,18 @@ export async function perform(name, input, studio) {
       const old = options.custom.find(({ name }) => sameName(name, input.replaces ?? ''))
       if (input.replaces?.trim() && !old)
         return no('There is no own scene with that name. my_scenes lists them.')
+      const wants = (input.pieces ?? []).map((piece) => {
+        if (piece?.kind !== 'picture') return piece
+        const found = options.pictures.find(({ name }) => sameName(name, piece.text ?? ''))
+        return { ...piece, picture: found?.id }
+      })
+      if (wants.some((piece) => piece?.kind === 'picture' && !piece.picture))
+        return no(
+          'There is no picture with that name. my_pictures lists them. The person adds new ones with Add Picture in the scene editor.',
+        )
       const scene = tidyScene({
         ...input,
+        pieces: wants,
         id: old?.id ?? newId(),
         tall: old ? old.tall : options.tall,
       })
@@ -281,11 +318,25 @@ export async function perform(name, input, studio) {
         return no('This cannot change during a stream or recording.')
       const patch = setting.parse(String(input.value))
       if (!patch) return no('Not accepted. Use ' + setting.accepts + '.')
-      const missing = setting.needs === 'logo' ? !studio.logo : setting.needs && !options.musicName
+      const missing =
+        setting.needs === 'logo' ? !studio.logo : setting.needs && !options.songs.length
       if (missing && String(input.value).toLowerCase() === 'on')
         return no('No file chosen yet. Open the logo_and_music panel so the person can pick one.')
+      if ('onlyApp' in patch) studio.chooseSound?.(patch.onlyApp)
       update(patch)
       return yes('Changed to ' + setting.read({ ...options, ...patch }) + '.')
+    }
+    case 'save_clip': {
+      if (!studio.clips?.available) return no('Clips are not available here.')
+      if (studio.clips.state !== 'on')
+        return no(
+          options.clips
+            ? 'No clip is ready. The screen has to be shared, or a stream or recording running.'
+            : 'Clips are switched off. Change the clips_ready setting first.',
+        )
+      return (await studio.clips.save())
+        ? yes('The clip is saved. The clips panel shows it.')
+        : no('The clip could not be saved.')
     }
     case 'control_output':
       if (input.action === 'open_go_live') {

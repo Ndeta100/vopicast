@@ -6,6 +6,7 @@ import { setups } from '../media/platforms.mjs'
 import { isCard } from '../media/scene.mjs'
 import { AssistantPanel } from '../components/AssistantPanel'
 import { ChatPanel } from '../components/ChatPanel'
+import { ClipsDialog, ClipsPanel } from '../components/Clips'
 import { Extras } from '../components/Extras'
 import { HeardNote } from '../components/HeardNote'
 import { Header } from '../components/Header'
@@ -26,16 +27,20 @@ import { StreamDetails } from '../components/StreamDetails'
 import { YoutubePanel } from '../components/YoutubePanel'
 import { Toast } from '../components/Toast'
 import { labels, pictureOf } from './options.mjs'
-import { kinds, mainScene, sceneName, sceneOrder } from './scenes.mjs'
+import { kinds, mainScene, sceneFor, sceneName, sceneOrder } from './scenes.mjs'
 import { useAssistant } from './useAssistant'
 import { useChat } from './useChat'
+import { useClips } from './useClips'
 import { useEchoGuard } from './useEchoGuard'
 import { useExtras } from './useExtras'
+import { useMusic } from './useMusic'
 import { useNews } from './useNews'
 import { useOptions } from './useOptions'
 import { useOutputs } from './useOutputs'
+import { usePictures } from './usePictures'
 import { closeSource, useSources } from './useSources'
 import { useShortcuts } from './useShortcuts'
+import { useTwitch } from './useTwitch'
 import { useYoutube } from './useYoutube'
 import { useWindowVisible, Visible } from './useVisible'
 
@@ -49,6 +54,7 @@ export default function Studio() {
   const design = useRef(null)
   const editor = useRef(null)
   const details = useRef(null)
+  const clipList = useRef(null)
   const [desktop, setDesktop] = useState(null)
   const [options, update] = useOptions()
   const [scene, setScene] = useState('intro')
@@ -66,7 +72,7 @@ export default function Studio() {
 
   const visible = useWindowVisible(desktop)
   const picture = pictureOf(options)
-  const { width, fps, rate } = picture
+  const { width, fps } = picture
   const { tall } = options
   const card = isCard(scene)
   const own = findLayout(options, scene)
@@ -111,7 +117,16 @@ export default function Studio() {
     },
   })
   const { media, active, pending, toggle } = sources
-  const extras = useExtras({ options, update, overlay, audio, mixer, scene, phase, say })
+  // All sound of this PC is shared, so whatever Vopicast plays aloud reaches viewers that way.
+  const fromSpeakers = active.sound === 'all' && volume('screen') > 0
+  const extras = useExtras({ update, overlay, say })
+  const music = useMusic({ ...{ options, update, audio, mixer, scene, phase, say }, fromSpeakers })
+  const pictures = usePictures({ options, update, say })
+  const twitch = useTwitch({ desktop, options, update })
+  const clips = useClips({
+    ...{ desktop, options, picture, active, scene, outputs, audio, say },
+    show: () => clipList.current.showModal(),
+  })
   const youtube = useYoutube({
     desktop,
     options,
@@ -127,8 +142,7 @@ export default function Studio() {
     options,
     overlay,
     reading: tab === 'chat',
-    // Shared PC sound already carries the chime to viewers. Sending it twice would echo.
-    chime: () => audio().chime(!(active.sound && volume('screen'))),
+    chime: () => audio().chime(!fromSpeakers),
   })
 
   useEffect(() => {
@@ -143,12 +157,43 @@ export default function Studio() {
       outputs.frame,
       overlay.current,
     )
-  }, [options, active, scene, !!phase, chat.moving, extras.logo])
+  }, [options, active, scene, !!phase, chat.moving, extras.logo, pictures.version])
+  // A second platform with another shape gets a picture of its own from the same sources.
+  const { second } = outputs
+  useEffect(() => {
+    if (!second) return
+    const program = { ...options, tall: second.tall, scene: sceneFor(options, scene, second.tall) }
+    return renderProgram(
+      second.canvas,
+      media.current,
+      program,
+      second.width,
+      second.fps,
+      true,
+      outputs.secondFrame,
+      overlay.current,
+    )
+  }, [second, options, active, scene, chat.moving, extras.logo, pictures.version])
   useEffect(() => {
     mixer.current?.configure(options.voice, options.duck)
   }, [active, options.voice, options.duck])
   // People who turn voice cleanup off often play music, and loops of music look like an echo.
   useEchoGuard({ on: !!live && options.voice, audio, mixer, muted: !!muted.mic, setMuted, say })
+  // Nobody notices missing game sound from inside the game, so say it early.
+  const silentGame =
+    live === 'Sending' && !card && ['waiting', 'failed'].includes(sources.soundState)
+  useEffect(() => {
+    if (!silentGame) return
+    const timer = setTimeout(
+      () =>
+        say('Vopicast has not found your game, so viewers do not hear it.', {
+          label: 'Share all sound',
+          run: () => sources.chooseSound(false),
+        }),
+      20000,
+    )
+    return () => clearTimeout(timer)
+  }, [silentGame])
   useEffect(() => {
     for (const id of ['screen', 'mic']) mixer.current?.volume(id, volume(id))
   }, [muted, options, scene, active])
@@ -239,6 +284,7 @@ export default function Studio() {
     selectScene,
     enabled: options.hotkeys,
     leaveFocus: () => setFocus(false),
+    saveClip: clips.save,
     toggleMute() {
       if (!active.mic) return say('Microphone is off. Turn it on in Sources first.')
       setMuted((prev) => ({ ...prev, mic: !prev.mic }))
@@ -299,11 +345,15 @@ export default function Studio() {
       recording,
       canStart,
       openGoLive,
+      chooseSound: sources.chooseSound,
       start: outputs.start,
       stop: outputs.stop,
       chat: chat.state,
       logo: extras.logo,
+      clips,
+      pictures,
       youtube,
+      streams: outputs.streams,
       seen: outputs.seen,
       openPanel(name) {
         const open = {
@@ -312,6 +362,7 @@ export default function Studio() {
           scene_editor: () => editor.current.open(scene),
           logo_and_music: () => setTab('controls'),
           chat: () => setTab('chat'),
+          clips: () => clipList.current.showModal(),
           stream_details: youtube.channel ? openDetails : openGoLive,
         }[name]
         open?.()
@@ -323,7 +374,7 @@ export default function Studio() {
   return (
     <main className={focus ? 'focus' : ''}>
       <Header
-        {...{ options, update, outputs, canStart, openGoLive }}
+        {...{ options, update, outputs, canStart, openGoLive, clips }}
         openSettings={() => settings.current.showModal()}
       />
       <section>
@@ -368,6 +419,7 @@ export default function Studio() {
               create={() => editor.current.open()}
               edit={editCards}
               {...{ setKind, pending, scene, selectScene, active, media, options, live }}
+              pictures={pictures.version}
             />
           </Visible>
         </article>
@@ -382,11 +434,23 @@ export default function Studio() {
                 <Visible value={visible}>
                   <Mixer {...{ active, card, muted, setMuted, options, update, mixer }} />
                 </Visible>
-                <YoutubePanel {...{ youtube, options, openDetails }} seen={outputs.seen} />
-                <Extras {...{ extras, options, update, phase }} />
+                <YoutubePanel {...{ youtube, options, openDetails }} seen={youtube.seen} />
+                <ClipsPanel
+                  {...{ clips, options, update }}
+                  open={() => clipList.current.showModal()}
+                />
+                <Extras
+                  {...{ extras, music, options, update, phase }}
+                  openPage={desktop?.platformPage}
+                />
               </>
             ),
-            chat: <ChatPanel {...{ chat, options, update }} />,
+            chat: (
+              <ChatPanel
+                {...{ chat, options, update, youtube, desktop }}
+                reading={tab === 'chat'}
+              />
+            ),
             assistant: (
               <AssistantPanel
                 {...{ assistant, card, scene, live }}
@@ -404,14 +468,15 @@ export default function Studio() {
           }}
         </SidePanel>
       </section>
-      <StatusBar {...{ outputs, scene, width, fps }} sound={sources.sound} music={extras.playing} />
+      <StatusBar {...{ outputs, scene, width, fps }} sound={active.sound} music={music.playing} />
       <LiveCheck {...{ outputs, desktop, youtube }} />
-      <StreamDetails {...{ youtube, options }} seen={outputs.seen} dialog={details} />
+      <StreamDetails {...{ youtube, options }} seen={youtube.seen} dialog={details} />
+      <ClipsDialog clips={clips} dialog={clipList} />
       <Toast {...{ message, offer }} download={outputs.download} dismiss={() => say('')} />
       <SourcePicker desktop={desktop} items={sources.choices} select={sources.pick} />
       <SceneDesigner {...{ design, update, scenes, media, active }} />
       <SceneEditor
-        {...{ editor, options, media, active, live, scene }}
+        {...{ editor, options, media, active, live, scene, pictures }}
         save={saveScene}
         remove={deleteScene}
         describe={(name) =>
@@ -424,12 +489,12 @@ export default function Studio() {
         devices={sources.devices}
       />
       <StreamDialog
-        {...{ desktop, scenes, scene, options, update, rate, active, volume, toggle, pending }}
-        {...{ youtube, openDetails, sources, setScene, setTall }}
+        {...{ desktop, scenes, scene, options, update, active, volume, toggle, pending }}
+        {...{ youtube, twitch, openDetails, sources, setScene, setTall }}
         dialog={goLive}
         start={outputs.start}
         recording={recording}
-        music={extras.hasMusic && options.musicOn}
+        music={!!music.songs.length && options.musicOn}
       />
     </main>
   )

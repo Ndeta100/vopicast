@@ -42,6 +42,14 @@ export function slot(elapsed, fps, last) {
   return next - ideal > 1 ? -1 : next
 }
 
+// The slowest stream decides the bitrate for everyone who shares the encode, because a recording can
+// always keep up. A clip takes whatever there is.
+export function shared(sinks) {
+  const live = sinks.filter((sink) => sink.live)
+  if (live.length) return Math.min(...live.map((sink) => sink.kbps))
+  return (sinks.find((sink) => !sink.clip) || sinks[0])?.kbps
+}
+
 // One encode on the graphics card feeds every output. An output joins at the next key frame.
 export function createEngine() {
   const sinks = new Set()
@@ -63,11 +71,7 @@ export function createEngine() {
     for (const encoder of [session.video, session.audio])
       if (encoder.state !== 'closed') encoder.close()
   }
-  function wanted() {
-    const list = [...sinks]
-    // The stream decides the bitrate, because the recording can always keep up.
-    return (list.find((sink) => sink.live) || list[0])?.kbps
-  }
+  const wanted = () => shared([...sinks])
   function retune() {
     const kbps = wanted()
     if (!run || !kbps || kbps === run.kbps) return

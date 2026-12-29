@@ -50,13 +50,20 @@ const tools = [
       pieces: {
         type: 'array',
         items: object({
-          kind: one(['screen', 'camera', 'chat', 'text', 'box'], 'box is a plain color shape'),
+          kind: one(
+            ['screen', 'camera', 'chat', 'picture', 'text', 'box'],
+            'box is a plain color shape. picture is one from my_pictures',
+          ),
           x: { type: 'number' },
           y: { type: 'number' },
           w: { type: 'number' },
           h: { type: 'number' },
           shape: one(['Rounded', 'Square', 'Circle'], 'Use Square for something edge to edge'),
-          text: { type: 'string', description: 'The words of a text piece, otherwise empty' },
+          text: {
+            type: 'string',
+            description:
+              'The words of a text piece, or the name from my_pictures of a picture piece, otherwise empty',
+          },
           color: { type: 'string', description: 'Color of text or box such as #ffffff' },
         }),
       },
@@ -122,10 +129,16 @@ const tools = [
           'logo_position',
           'logo_size',
           'play_music',
+          'music_in_every_scene',
+          'shuffle_music',
           'chat_on_stream',
           'alerts_on_stream',
           'tall_picture',
           'quality',
+          'sound_viewers_hear',
+          'clips_ready',
+          'clip_seconds',
+          'upright_clips',
           'lower_game_audio_while_speaking',
           'hide_desktop_when_game_closes',
           'save_copy_of_stream',
@@ -139,6 +152,12 @@ const tools = [
           'on or off for switches, a number for sizes, Tide, Iris or Ember for colors, a corner such as top right for positions, or the new text',
       },
     }),
+  },
+  {
+    name: 'save_clip',
+    description:
+      'Save what just happened as a video clip on this PC, such as the last 30 seconds. Use when the person says to clip or save that moment.',
+    schema: object({}),
   },
   {
     name: 'control_output',
@@ -187,7 +206,15 @@ const tools = [
       'Show the person where to do something themselves, such as picking a logo or music file, connecting chat, or choosing a camera or microphone.',
     schema: object({
       panel: one(
-        ['settings', 'scene_design', 'scene_editor', 'logo_and_music', 'chat', 'stream_details'],
+        [
+          'settings',
+          'scene_design',
+          'scene_editor',
+          'logo_and_music',
+          'chat',
+          'clips',
+          'stream_details',
+        ],
         'scene_design changes the words and colors of the title cards. scene_editor is where the person arranges a scene of their own by hand. stream_details has the YouTube title, description and thumbnail',
       ),
     }),
@@ -196,20 +223,22 @@ const tools = [
 
 const facts = `How Vopicast works:
 - The Controls tab has Sources (screen, camera, microphone), the audio mixer, and Logo and Music under Extras. Scenes are along the bottom; keys 1 to 6 switch them. Above them, Games, Chatting and Tutorials choose which scenes are offered; the setting is stream_kind with game, talk or show.
-- Starting soon, Be right back and Stream ending are title cards. While live on one, a note on the picture says nobody hears the person and offers the main scene. The microphone and PC sound are silent on them. Chosen music plays on them while streaming or recording, and fades out on other scenes.
+- Starting soon, Be right back and Stream ending are title cards. While live on one, a note on the picture says nobody hears the person and offers the main scene. The microphone and PC sound are silent on them. Chosen songs play on them while streaming or recording. With music_in_every_scene on, they also play softly on other scenes and go quieter while the person talks. Otherwise they fade out there. Songs are the person's own files; Where to get music under Extras names places that offer some. You cannot say which song is safe on a platform.
 - To stream: press Go live, pick Twitch, YouTube, Facebook, TikTok or Other, paste the stream key, and press Start stream. The window explains where to find the key.
+- They can stream to a second platform at the same time with Stream to a second platform too, in the same window. If one is TikTok and the other is not, each gets a picture in its own shape. It needs a graphics card that encodes video and enough upload speed, which the window shows. Trouble on one does not stop the other. Twitch does not want chat from other platforms shown on the Twitch picture, so only Twitch chat can be shown on stream.
 - With YouTube, the person can press Continue with YouTube in the Go live window instead of using a key. Then the title, description, thumbnail and who can watch are set in Vopicast, and the stream goes live on YouTube by itself. If the studio state says youtube is not_available, this is not set up in their copy, so they use a stream key and YouTube Studio.
 - TikTok needs an upright picture. Choosing TikTok in the Go live window turns tall_picture on, and it can be switched with Tall picture above the preview. The camera then sits above the game. TikTok gives a new server URL and stream key for each stream on its LIVE Center page, which the Go live window opens. TikTok decides which accounts get a key; Vopicast cannot change that, and you do not know the exact rules. A tall picture is always 30 fps and cannot be switched on or off during a stream or recording. Own scenes belong to the wide or the tall picture they were made in.
-- People can make their own scenes with New scene, by dragging pieces, or by asking you. Own scenes come after the others; keys 7 to 9 reach the first three. The microphone stays on in them. You can place the screen, camera, chat, text and color boxes, but not pictures, videos or websites. The logo is a separate setting and appears on every scene.
+- People can make their own scenes with New scene, by dragging pieces, or by asking you. Own scenes come after the others; keys 7 to 9 reach the first three. The microphone stays on in them. You can place the screen, camera, chat, text, color boxes and pictures the person added, but not videos or websites. A picture piece needs its name from my_pictures in the text field; you cannot see what is on it. New pictures are added by the person with Add Picture in the scene editor. A Rounded picture is shown whole, Square and Circle fill their frame. The logo is a separate setting and appears on every scene.
 - Quality cannot change during a stream or recording. 1080p30 suits most people. 1080p60 is for fast games. 720p30 is for slow internet.
 - If the internet struggles, quality drops and recovers by itself. After a lost connection it reconnects up to three times.
-- Inside a game, Ctrl+Shift+F and the number on the scene switches to it, such as Ctrl+Shift+F5 for scene 5. Ctrl+Shift+F10 mutes the microphone.
-- Game sound is a tick box under Sources. It is on for games, can be changed while live, and has its own volume in the audio mixer. You cannot tick it for the person. It carries all sound from the PC.
+- Inside a game, Ctrl+Shift+F and the number on the scene switches to it, such as Ctrl+Shift+F5 for scene 5. Ctrl+Shift+F10 mutes the microphone. Ctrl+Shift+F11 saves a clip.
+- Clips: while a screen is shared, or during a stream or recording, Vopicast keeps the last 15, 30 or 60 seconds ready in memory. Pressing Clip saves them as a video on this PC, in Videos, Vopicast, Clips. With upright_clips on, it also makes an upright copy for TikTok and Shorts, with the camera above the game. Nothing is uploaded; the person posts it themselves.
+- Game sound is a tick box under Sources. It is on for games, can be changed while live, and has its own volume in the audio mixer. You cannot tick it for the person. sound_viewers_hear is only_game by default, so notifications and voice calls stay private: with a whole screen shared, viewers hear the game once it fills the screen. everything carries all sound from the PC, which is what someone needs for friends in a voice call to be heard.
 - On HDR screens Vopicast converts the picture so bright games are not washed out. Windows HDR can stay on.
 - fill_screen on cuts the edges of a screen that is wider than the 16:9 picture, off shows all of it with bars. automatic fills only for games on very wide screens.
 - camera_left_right shifts the person inside the camera frame when they do not sit in the middle: 50 is no shift, higher moves them right in the picture, lower moves them left. You cannot see them, so ask which side they are on.
 - camera_light is auto by default and brightens a dark camera. If a full-screen game closes while live, viewers see the break scene instead of the desktop.
-- The Chat tab shows Twitch chat after typing a channel name; no sign-in is needed. New subs, gifts, cheers and raids appear as alerts. Follower alerts and chat from YouTube, Facebook or TikTok are not available.
+- The Chat tab shows Twitch chat after typing a channel name; no sign-in is needed. New subs, gifts, cheers and raids appear as alerts. YouTube chat opens there by itself when streaming signed in with YouTube, or after pasting the stream link. It can be read there and answered in the browser, but not shown on the stream. Follower alerts, YouTube alerts and chat from Facebook or TikTok are not available.
 - Recordings can run during a stream. Automatic copies are saved in Videos, in the Vopicast folder.
 - You cannot see the picture, hear the sound, read chat or see the stream key.`
 

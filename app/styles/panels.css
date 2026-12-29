@@ -253,7 +253,7 @@ aside {
 .welcome button.link {
   justify-content: center;
 }
-.panel button[aria-pressed='true']:not(.source) {
+.panel button[aria-pressed='true']:not(.source, .segments button) {
   color: var(--accent);
   background: var(--active);
   border-color: var(--accent);
@@ -306,4 +306,197 @@ aside {
 }
 .talk label {
   font-size: 13px;
+}
+
+/* One tick box with its explanation */
+.choice {
+  align-items: flex-start;
+}
+.choice input {
+  margin-top: 3px;
+}
+.choice small {
+  display: block;
+  margin-top: 2px;
+}
+.hearing {
+  display: grid;
+  gap: 8px;
+  padding: 0 3px 2px;
+}
+.hearing .segments button {
+  min-height: 28px;
+  font-size: 12.5px;
+}
+
+/* Songs */
+.songs {
+  display: grid;
+  gap: 2px;
+  max-height: 190px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  scrollbar-width: thin;
+  list-style: none;
+  background: color-mix(in srgb, var(--ground) 70%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.songs li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.songs li[aria-current] {
+  color: var(--accent);
+  background: var(--active);
+}
+.songs button {
+  width: 30px;
+  min-height: 30px;
+  background: none;
+  border-color: transparent;
+}
+.songs svg {
+  width: 14px;
+  height: 14px;
+}
+.songs button:last-child {
+  opacity: 0;
+}
+.songs li:is(:hover, :focus-within) button:last-child {
+  opacity: 0.8;
+}
+.extra .row > .icon {
+  width: 36px;
+}
+.extra .row > button:not(.icon) {
+  flex: 1;
+}
+.places {
+  padding: 0 3px;
+  font-size: 13px;
+}
+.places summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.places p {
+  margin: 8px 0;
+}
+.places button {
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+  padding: 9px 12px;
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+}
+.places small {
+  display: block;
+  font-weight: 400;
+}
+
+/* Clips */
+.clips kbd {
+  position: static;
+  display: inline-block;
+}
+.clips .segments button {
+  min-height: 28px;
+  font-size: 12.5px;
+}
+header .clip span {
+  margin-left: -3px;
+}
+.clipList {
+  width: min(860px, 94vw);
+}
+.clipList ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.clipList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 6px;
+  align-items: center;
+  font-size: 13px;
+  animation: rise 0.34s var(--ease) backwards;
+}
+.clipList li small {
+  display: block;
+}
+.clipList .watch {
+  position: relative;
+  grid-column: 1 / -1;
+  aspect-ratio: 16/9;
+  padding: 0;
+  overflow: hidden;
+  background: #05070c;
+  border-radius: 12px;
+}
+.watch img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 0.5s var(--ease);
+}
+.watch:hover img {
+  transform: scale(1.04);
+}
+.watch svg {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  padding: 12px;
+  color: white;
+  fill: white;
+  background: #0b0e15b8;
+  border-radius: 50%;
+}
+.watch em {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 1px 7px;
+  color: white;
+  background: #0b0e15d0;
+  border-radius: 6px;
+}
+.clipList li .row {
+  gap: 4px;
+  margin: 0;
+}
+.clipList li .row button {
+  flex: none;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+.clipList .sure {
+  color: white;
+  background: var(--live);
+}
+
+/* YouTube's chat page */
+.talk .frame {
+  flex: 1;
+  min-height: 220px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.frame webview {
+  display: flex;
+  width: 100%;
+  height: 100%;
 }

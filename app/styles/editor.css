@@ -164,3 +164,43 @@ dialog.editor .foot button {
     grid-template-columns: 1fr;
   }
 }
+
+/* Pictures added so far */
+.library {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.library > div {
+  position: relative;
+}
+.library button:not(.drop) {
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 14/9;
+  padding: 3px;
+  overflow: hidden;
+}
+.library .drop {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  min-height: 20px;
+  padding: 0;
+  opacity: 0;
+  background: var(--over);
+  border-radius: 50%;
+}
+.library .drop svg {
+  width: 11px;
+  height: 11px;
+}
+.library > div:is(:hover, :focus-within) .drop {
+  opacity: 1;
+}
+.library .drop[data-sure] {
+  color: white;
+  background: var(--live);
+}

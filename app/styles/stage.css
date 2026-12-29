@@ -85,6 +85,8 @@ section {
   min-height: 0;
 }
 article {
+  /* Many scenes scroll inside their shelf instead of pushing under the panel. */
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 10px;

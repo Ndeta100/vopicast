@@ -1,6 +1,7 @@
 import { findLayout, fitWords } from './layouts.mjs'
 import { frameOf } from './frame.mjs'
 import { cameraLight } from './light.mjs'
+import { pictureFor } from './pictures.mjs'
 import { paintOverlay } from './overlay.mjs'
 import { cards, paintBackdrop, paintSlate, palettes } from './slates.mjs'
 
@@ -166,6 +167,40 @@ function paintDuo(ctx, screen, camera, options) {
   if (options.lower) paintLabel(ctx, options, false)
 }
 
+// Whole when it stands freely, and filling its frame when it was given a shape to fill.
+function paintPicture(ctx, picture, { x, y, w, h }, shape) {
+  const fit = shape === 'Rounded' ? Math.min : Math.max
+  const s = fit(w / picture.width, h / picture.height)
+  const [pw, ph] = [picture.width * s, picture.height * s]
+  ctx.save()
+  if (shape !== 'Rounded') {
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, shape === 'Circle' ? w / 2 : 0)
+    ctx.clip()
+  }
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(picture, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph)
+  ctx.restore()
+}
+
+// Where the camera is in the picture, for clips that lift it out. Null when it fills everything.
+export function cameraBox(options, scene, active) {
+  if (!active.camera || options.tall) return null
+  const layout = findLayout(options, scene)
+  if (layout) {
+    const piece = layout.pieces.find(({ kind }) => kind === 'camera')
+    if (!piece || piece.w > 70) return null
+    const { x, y, w, h, shape } = piece
+    return { x: x * 12.8, y: y * 7.2, w: w * 12.8, h: h * 7.2, shape }
+  }
+  if (!active.screen) return null
+  if (scene === 'duo')
+    return { ...COLUMN, h: options.chatOnStream ? CAMERA_WITH_CHAT : COLUMN.h, shape: 'Square' }
+  if (scene !== 'mix') return null
+  const { left: x, top: y, w, h } = bounds(options)
+  return { x, y, w, h, shape: options.shape }
+}
+
 // Stands in for real messages while a scene is being designed.
 function paintSampleChat(ctx, { x, y, w, h }) {
   const scale = w / 380
@@ -204,7 +239,10 @@ function paintLayout(ctx, media, options, layout, designing) {
     else if (piece.kind === 'camera' && source?.videoWidth)
       paintCamera(ctx, source, options, box, radius)
     else if (piece.kind === 'chat' && designing) paintSampleChat(ctx, box)
-    else if (piece.kind === 'box') {
+    else if (piece.kind === 'picture') {
+      const picture = pictureFor(piece.picture)
+      if (picture) paintPicture(ctx, picture, box, piece.shape)
+    } else if (piece.kind === 'box') {
       ctx.fillStyle = piece.color
       ctx.beginPath()
       ctx.roundRect(box.x, box.y, box.w, box.h, radius)

@@ -18,6 +18,7 @@ export function SceneShelf({
   selectScene,
   active,
   media,
+  pictures,
   ...rest
 }) {
   const { options, live } = rest
@@ -73,7 +74,7 @@ export function SceneShelf({
             onClick={() => selectScene(id)}
           >
             <div className="thumbnail">
-              <ScenePreview id={id} active={active} media={media} options={options} />
+              <ScenePreview {...{ id, active, media, options, pictures }} />
               {live === 'Sending' && scene === id ? <b className="onairTag">On air</b> : null}
               {i < 9 && <kbd>{i + 1}</kbd>}
             </div>

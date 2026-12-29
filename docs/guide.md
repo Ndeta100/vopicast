@@ -31,7 +31,8 @@ Every item should make streaming simpler or safer. If it needs explaining, it ne
 - [x] HDR games in their real colors, game sound by default, and a hidden desktop when the game closes
 - [x] A note on the picture whenever nobody can hear you
 - [x] Fill, zoom and drag for very wide screens, and no studio inside the studio
-- [ ] Sign in to Twitch without registering a developer app
+- [x] Continue with Twitch: confirm a code once, then no stream key (needs the Twitch app below)
+- [x] Two platforms at once, with a wide and an upright picture when they need it
 - [x] Lower quality automatically when the connection struggles, then recover
 
 ### 3. Lighter on the PC
@@ -44,10 +45,13 @@ Every item should make streaming simpler or safer. If it needs explaining, it ne
 ### 4. Worth staying for
 
 - [x] Alerts, chat and a logo, without building layouts
-- [x] Music on the opening and break cards
+- [x] Several songs, shuffle, and quiet music in every scene that drops while you talk
+- [x] Clips of the last 15, 30 or 60 seconds, with an upright copy for TikTok and Shorts
+- [x] Your own pictures in scenes
+- [x] YouTube chat inside Vopicast
+- [x] Sound from only the game, so notifications stay private
 - [x] An assistant, powered by Claude or OpenAI, that sets things up when asked
-- [ ] Follower alerts, and chat from YouTube, Facebook and TikTok (these need a sign-in)
-- [ ] Sound from one app instead of the whole PC
+- [ ] Follower alerts, and chat from Facebook and TikTok (these need a sign-in)
 - [ ] Audio sync adjustment
 
 ### 5. Release
@@ -65,8 +69,8 @@ Windows x64 desktop studio with local MP4 recording and live H.264/AAC output. U
 
 1. Use the sun or moon button to switch between light and dark. Vopicast remembers this choice.
 2. Open Settings, choose devices and use Test camera and mic. This local check reports frame dimensions, frame count and audio signal. It releases both devices after the check.
-3. Choose 1080p30 to start. Add a screen and camera, then enable the microphone. Check the meters. Game sound is on for games and can be changed while live. It includes notifications and all applications.
-4. Pick Games, Chatting or Tutorials above the scenes to get scenes with names that fit. Customize the opening, break and goodbye cards independently. All title cards silence the microphone and PC sound, and a note on the picture says so while you are live. Press 1 through 9 to select an available scene while Vopicast has focus. Inside a game, hold Ctrl + Shift and press F with the number on the scene, such as F5 for scene 5. Ctrl + Shift + F10 mutes the microphone. Settings can turn these off. On an ultrawide display, use Show whole screen to keep the entire picture over a soft background, or Fill the picture to crop the sides. Drag the picture to choose the part viewers see, or use Screen zoom for more detail. Vopicast leaves its own window out of screen sharing; Settings can turn this off.
+3. Choose 1080p30 to start. Add a screen and camera, then enable the microphone. Check the meters. Game sound is on for games. Viewers hear only the game or app you share, unless you choose Everything under Sources.
+4. Pick Games, Chatting or Tutorials above the scenes to get scenes with names that fit. Customize the opening, break and goodbye cards independently. All title cards silence the microphone and PC sound, and a note on the picture says so while you are live. Press 1 through 9 to select an available scene while Vopicast has focus. Inside a game, hold Ctrl + Shift and press F with the number on the scene, such as F5 for scene 5. Ctrl + Shift + F10 mutes the microphone and Ctrl + Shift + F11 saves a clip. Settings can turn these off. On an ultrawide display, use Show whole screen to keep the entire picture over a soft background, or Fill the picture to crop the sides. Drag the picture to choose the part viewers see, or use Screen zoom for more detail. Vopicast leaves its own window out of screen sharing; Settings can turn this off.
 5. Record a sample, stop and play the MP4. Desktop recording writes directly to disk in fragments, so it stays playable after a crash. The browser version saves WebM, so download it before closing.
 6. Set visibility at the destination before pressing Start stream. The stream can publish immediately. Check platform reception separately. Switch screen keeps your current feed until the next window opens. Keep target windows visible and sensitive content off the captured screen.
 
@@ -84,20 +88,37 @@ Ordinary screen capture cuts everything brighter than normal white off to plain 
 
 The helper also notices when a full-screen game closes, so viewers see your break scene instead of your desktop. Its source is in `desktop/capture`. `npm run preview` builds it with the C# compiler that is part of Windows, so nothing has to be installed.
 
+## Sound from only the game
+
+With **Only the game**, viewers hear the program you share and nothing else: no notifications, calls or music from other apps. When you share your whole screen, Vopicast follows the game that fills it, and is silent until there is one. If that takes longer than 20 seconds while you are live, it offers to share all sound. `screen-helper.exe sound` records the program through Windows (process loopback), without touching the game.
+
+## Clips
+
+While you share, stream or record, Vopicast keeps the last 30 seconds in memory as finished video. Press **Clip**, or Ctrl + Shift + F11 inside a game, to save them. You can keep 15 or 60 seconds instead. The upright copy puts your camera above the middle of the game, for TikTok and Shorts. Clips go to Videos › Vopicast › Clips and are never uploaded.
+
+Clips need a graphics card that encodes H.264. The buffer has a fixed size: 30 seconds at 1080p60 add about 100 MB while you share. Turning off "Keep the last moments ready" gives that back.
+
+## Two platforms at once
+
+In Go live, press **Stream to a second platform too**. If one is wide and the other upright, as with YouTube and TikTok, each gets its own picture: scenes that only exist in one shape show the main scene in the other. Platforms with the same shape share one encode, at the lowest bitrate either accepts. Each connection stands alone, so when one drops, the other never notices.
+
+Your upload has to carry both; the Go live window shows how much that is. Read each platform's own rules on streaming to several at once before you do it.
+
 ## Your own scenes
 
-Press New scene above the scenes. Start from a ready layout, then drag pieces and pull their corners. Edges and middles snap into line; hold Alt to place freely. Arrow keys move the chosen piece and Delete removes it. A scene can hold your screen, camera, chat, text and color boxes over one of the backgrounds or any color. Up to 12 scenes are kept, and they appear for every kind of stream.
+Press New scene above the scenes. Start from a ready layout, then drag pieces and pull their corners. Edges and middles snap into line; hold Alt to place freely. Arrow keys move the chosen piece and Delete removes it. A scene can hold your screen, camera, chat, pictures, text and color boxes over one of the backgrounds or any color. Up to 12 scenes are kept, and they appear for every kind of stream.
 
 The assistant makes and changes the same scenes. Ask for example for "me big on the left and chat on the right", or "make the text in Interview larger". It asks before changing a scene viewers can see, and before deleting one.
 
 ## Logo, music, chat and alerts
 
 - **Logo**: press Logo under Extras and pick a picture. It appears on every scene. Choose a corner and drag the slider for its size.
-- **Music**: press Music and pick a song. It loops on Starting soon, Be right back and Stream ending while you stream or record, and fades out on other scenes. Press play to listen first. Use music you have the right to stream.
+- **Music**: press Music and pick up to 40 songs. They play one after another, or shuffled, on Starting soon, Be right back and Stream ending while you stream or record. "Also play softly in every scene" keeps them on under your game, and lowers them while you talk. Press play to listen first. Use music you have the right to stream; the panel links to two places to start. Vopicast includes no songs, because no licence we found allows passing them on inside an app.
 - **Chat**: open the Chat tab and type a Twitch channel name. Vopicast reads public chat without signing in and can never post. Show chat on stream draws the latest messages over the picture. Messages removed by a moderator disappear from the stream too.
+- **YouTube chat**: paste the link of your stream, or stream with Continue with YouTube and it opens by itself. This is YouTube's own chat page in a closed-off frame. Asking YouTube for the messages instead would use up the daily limit all users share within hours, so YouTube chat cannot be drawn on the stream. Reply in your browser opens it where you are signed in. Private streams have no chat to show.
 - **Alerts**: new subs, gifts, cheers and raids appear at the top of the stream with a soft chime. Press Test to see one. Twitch does not publish followers this way, so there are no follower alerts.
 
-The chosen logo and song are copied into the app's own storage, so moving the originals does not break them. Twitch allows this kind of anonymous reading but does not document it, so it could change.
+The chosen logo, pictures and songs are copied into the app's own storage, so moving the originals does not break them. Twitch allows this kind of anonymous reading but does not document it, so it could change.
 
 ## Assistant
 
@@ -126,9 +147,9 @@ Live video targets 3.5, 5.5 or 8 Mbps at 720p30, 1080p30 or 1080p60. The Twitch 
 
 On a detected output failure, Vopicast can retry after 2, 4 and 8 seconds with fresh capture headers. Thirty stable seconds restore all three retries. It changes to software encoding after an encoder fault or on the last retry. A retry creates a new connection. Platforms can end events during gaps. Stop output cancels a pending retry. Recording can run at the same time as a stream and continues through an outage. Automatic recordings go to Videos › Vopicast.
 
-Choose Other for a custom RTMP or RTMPS destination. Remember stores one encrypted destination for the Windows account. Other programs under the account may access it. Avoid sharing process listings as FFmpeg includes the key in its command line.
+Choose Other for a custom RTMP or RTMPS destination. Remember stores the key of each platform, encrypted for the Windows account. Other programs under the account may access it. Avoid sharing process listings as FFmpeg includes the key in its command line.
 
-Twitch uses the [device authorization flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/). Register a public application in the [Twitch developer console](https://dev.twitch.tv/console/apps). In Go live, select Twitch, then Advanced, and enter the public client ID only. Approve access in the browser. Vopicast requests channel:read:stream_key. The key stays in main-process memory for the session and only goes to the fixed [Twitch ingest endpoint](https://ingest.twitch.tv/ingests) through the encoder. Disconnect clears the session. There is no bundled OAuth registration.
+Continue with Twitch uses the [device authorization flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/) and asks only for channel:read:stream_key. The sign-in is stored encrypted, and each renewal replaces the last one. The key is fetched for every stream, stays out of the window's code and only goes to Twitch's fixed [ingest endpoint](https://ingest.twitch.tv/ingests). Sign out deletes the sign-in and asks Twitch to end it.
 
 ## Development
 
@@ -139,12 +160,13 @@ Use Node.js 22 LTS on Windows. Run npm ci and npm start or use Start Vopicast.cm
 | app/studio        | How the studio behaves. `Studio.jsx` connects one hook per job: options, sources, outputs, extras, chat, assistant and shortcuts |
 | app/components    | What you see. Components show state and pass on clicks                                                                           |
 | app/media         | Picture and sound: scenes, sample drawings, overlay, slates, mixer, encoder, outputs and stored files                            |
-| app/chat          | Twitch chat reader                                                                                                               |
+| app/chat          | Twitch chat reader and the address of YouTube's chat page                                                                        |
 | app/styles        | One stylesheet per part of the window                                                                                            |
 | desktop           | App start and `bridge.cjs`, the only door between the window and the PC                                                          |
 | desktop/window    | Window frame, screen picker, shortcuts and status file                                                                           |
-| desktop/output    | FFmpeg, encoder choice, recording and streaming                                                                                  |
-| desktop/accounts  | Encrypted storage, saved destination and Twitch sign-in                                                                          |
+| desktop/capture   | HDR pictures, sound from one program, and noticing when a game opens or closes                                                   |
+| desktop/output    | FFmpeg, encoder choice, recording, streaming and clips                                                                           |
+| desktop/accounts  | Encrypted storage, saved stream keys, and signing in to YouTube and Twitch                                                       |
 | desktop/assistant | ChatGPT sign-in, Claude and OpenAI connections, the link to the Claude app, and the list of allowed actions                      |
 | integrations      | The extension for the Claude app                                                                                                 |
 | scripts           | Standalone preview and Windows package builder                                                                                   |
@@ -161,9 +183,14 @@ Run npm run preview for Vopicast.html, build/assistant.cjs and build/Vopicast.mc
 - npm run headset drops a Bluetooth microphone mid-recording and checks it returns in sync, and that no other microphone is ever opened.
 - npm run hdr shows a picture up to five times brighter than normal white and checks that every step stays visible to viewers. It needs a screen with Windows HDR on.
 - npm run colour compares known colours with the recording. Run it with Windows HDR on and off. COLOUR_SOURCE=screen tests whole-screen capture.
-- npm run soak streams and records for an hour at 1080p60, with a game window shared and 100 chat messages a second, and checks interruptions, memory and sound sync. SOAK_MINUTES shortens it.
+- npm run soak streams and records for an hour at 1080p60, with a game window shared and 100 chat messages a second, and checks interruptions, memory and sound sync. SOAK_MINUTES shortens it, and SOAK_TWO=1 adds a second platform. NO_SCREEN=1 lets it and npm run usage work where no screen is attached.
 - npm run first-stream follows a newcomer on YouTube: get a key, go live, check the page, and come back later with the key still saved. The stream goes to this PC.
 - npm run youtube follows the whole Continue with YouTube trip against a stand-in for Google: sign in, details, thumbnail, going live, changing the title, ending, and coming back.
+- npm run together streams wide to one place and upright to another at once, with a picture in the scene and a clip saved on the way, and checks every file. It needs a graphics card.
+- npm run one-drops breaks one of two streams and checks that the other never pauses.
+- npm run twitch follows Continue with Twitch against a stand-in: the code, the key, going live and signing out.
+- npm run music checks quiet music under a scene, that it drops while someone talks, and that the next song starts.
+- npm run game-sound runs two programs that both make a very soft sound, and checks that viewers hear only the shared one.
 - npm run echo goes live with a mic that hears its own stream, and checks that the mic is muted.
 - npm run usage prints memory, processor use and frame timing at each stage of a session, and fails if a limit is broken.
 - npm run fullscreen records a game that takes the whole screen for itself, and checks the offer to share the whole screen when a window looks black. It takes over the main screen for a few seconds. EXCLUSIVE_SOURCE=screen and EXCLUSIVE_FIRST=1 try the other ways round.
@@ -189,7 +216,7 @@ Use Settings → Live output → Can this PC handle… on each computer. It enco
 
 For the windowed game fixture run `npm run game` from Windows. This opens a 1920 × 1080 WebGL lane game, sends the window plus an animated camera overlay and test tones to a local RTMP receiver on port 19477 and prints its temporary folder. No camera, microphone or system sound is used in this fixture. Set GAME_TEST_MS=60000 for a minute of steady motion. Once it finishes, run `python scripts/analyze-game.py PATH_TO_GAME.flv` with FFmpeg and ffprobe on PATH. The analyzer reads the frame identifier strip from decoded video and measures attenuation of the 330 Hz game tone while the 660 Hz voice tone is present. It requires a 1080p60 capture and checks for at least 45 distinct frame changes per second, 900 frames total and 3 dB of game attenuation.
 
-`npm run devices` briefly opens the physical camera and mic. It returns dimensions, frame count, sample rate and peak signal level without saving or transmitting media. The live mic meter shows the channel peak before master compression. Voice cleanup requests device processing, adds an 80 Hz high-pass filter and compresses louder speech. Turn off automatic gain when using an external preamp that already controls gain.
+`npm run devices` briefly opens the physical camera and mic, and only with REAL_DEVICES=yes. It returns dimensions, frame count, sample rate and peak signal level without saving or transmitting media. The live mic meter shows the channel peak before master compression. Voice cleanup requests device processing, adds an 80 Hz high-pass filter and compresses louder speech. Turn off automatic gain when using an external preamp that already controls gain.
 
 Vopicast asks Windows for the picture (Windows Graphics Capture). It never loads code into a game, which is what anti-cheat systems look for, so there is nothing for them to block and no add-on to install. A Direct3D 11 test game in exclusive fullscreen records correctly, shared as a window or as a screen, started before or after sharing. Individual games have not all been tried.
 
@@ -210,6 +237,15 @@ A monitor's refresh rate limits how many different pictures Windows hands over. 
 To prepare a release, run `npm version minor`, then `git push --follow-tags`. GitHub makes a draft release with the installer, the zip and their checksums. Nobody sees it until you press Publish.
 
 The logo is `assets/logo.svg`. `icon.ico` holds the same drawing in the sizes Windows uses, a little larger in its tile at the small sizes.
+
+## Switching on Continue with Twitch
+
+Until this is done, Vopicast offers the stream key.
+
+1. Open dev.twitch.tv/console/apps, sign in and press Register Your Application. Twitch asks for two-factor sign-in first.
+2. Choose a name, put `http://localhost` as the redirect address, and pick the category Application Integration.
+3. Under Client Type choose **Public**, then create it.
+4. Copy the Client ID into `twitch-app.json` in this folder: `{ "client_id": "…" }`. It is not a secret, so it may be committed. A public app has no client secret.
 
 ## Switching on Continue with YouTube
 

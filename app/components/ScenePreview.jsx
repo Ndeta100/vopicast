@@ -5,7 +5,7 @@ import { samples } from '../media/samples.mjs'
 import { isCard, paint } from '../media/scene.mjs'
 import { useVisible } from '../studio/useVisible'
 
-export function ScenePreview({ id, options, media, active, sharp = 1, complete }) {
+export function ScenePreview({ id, options, media, active, sharp = 1, complete, pictures }) {
   const ref = useRef(null)
   const visible = useVisible()
   const { w, h } = frameOf(options)
@@ -35,6 +35,6 @@ export function ScenePreview({ id, options, media, active, sharp = 1, complete }
       const handle = setInterval(draw, 600)
       return () => clearInterval(handle)
     }
-  }, [active, real, id, media, options, visible])
+  }, [active, real, id, media, options, visible, pictures])
   return <canvas aria-hidden="true" ref={ref} width={(w / 4) * sharp} height={(h / 4) * sharp} />
 }
