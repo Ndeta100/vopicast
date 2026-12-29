@@ -40,7 +40,11 @@ export const kinds = {
 }
 const spare = { mix: 'Screen and camera', duo: 'Side by side', screen: 'Screen only' }
 
-export const sceneOrder = (kind) => Object.keys(kinds[kind].scenes)
+// In a tall picture there is no room side by side: the main scene puts the camera above the game.
+export const sceneOrder = (kind, tall) =>
+  Object.keys(kinds[kind].scenes).filter((id) => !tall || id !== 'duo')
+export const sceneHint = (kind, id, tall) =>
+  tall && id === 'mix' ? 'You on top, the rest below' : kinds[kind].scenes[id][1]
 export const sceneName = (kind, id) => kinds[kind].scenes[id]?.[0] ?? spare[id]
 // The scene to show when someone wants viewers to see and hear them.
 export const mainScene = (kind) => sceneOrder(kind)[1]

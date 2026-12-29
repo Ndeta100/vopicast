@@ -1,4 +1,6 @@
+import { frameOf, wrap } from './frame.mjs'
 import { findLayout } from './layouts.mjs'
+import { cards } from './slates.mjs'
 
 // Drawn on top of every scene: the logo, recent chat and the current alert.
 const MARGIN = 32
@@ -11,40 +13,18 @@ const symbols = { cheer: '◆', raid: '➤', gift: '✚', sub: '★' }
 const clamp = (n) => Math.min(1, Math.max(0, n))
 const soft = (n) => 1 - (1 - clamp(n)) ** 3
 
-export function logoBox({ logoCorner, logoSize }, { width, height }) {
+export function logoBox(options, { width, height }) {
+  const { logoCorner, logoSize } = options
+  const frame = frameOf(options)
   const scale = logoSize / Math.max(width, height)
   const w = width * scale,
     h = height * scale
   return {
-    x: /left/i.test(logoCorner) ? MARGIN : 1280 - MARGIN - w,
-    y: /top/i.test(logoCorner) ? MARGIN : 720 - MARGIN - h,
+    x: /left/i.test(logoCorner) ? MARGIN : frame.w - MARGIN - w,
+    y: /top/i.test(logoCorner) ? frame.top : frame.h - frame.bottom - h,
     w,
     h,
   }
-}
-
-export function wrap(measure, text, width, limit) {
-  const lines = []
-  let line = ''
-  for (const word of text.split(/\s+/)) {
-    const joined = line ? line + ' ' + word : word
-    if (measure(joined) <= width) {
-      line = joined
-      continue
-    }
-    if (line) lines.push(line)
-    line = word
-    // Break up a word that is wider than the whole box.
-    while (measure(line) > width) {
-      let fit = line.length - 1
-      while (fit > 1 && measure(line.slice(0, fit)) > width) fit--
-      lines.push(line.slice(0, fit))
-      line = line.slice(fit)
-    }
-  }
-  if (line) lines.push(line)
-  if (lines.length <= limit) return lines
-  return [...lines.slice(0, limit - 1), lines[limit - 1].replace(/.?$/, '…')]
 }
 
 // Text is slow to draw, so each message is drawn once onto a sheet and copied from there.
@@ -88,22 +68,26 @@ function place(message, messages) {
 }
 
 function paintChat(ctx, options, messages, logo, now, spot) {
+  const { tall } = options
+  const frame = frameOf(options)
   const duo = options.scene === 'duo'
   const camera = options.scene === 'mix' && options.x < 0.5
-  const right = options.scene !== 'mix' || camera
-  let x = right ? 1280 - MARGIN - CHAT_WIDTH : MARGIN
-  let y = 720 - MARGIN
-  let top = duo ? 356 : 220
+  const right = !tall && (options.scene !== 'mix' || camera)
+  let x = right ? frame.w - MARGIN - CHAT_WIDTH : MARGIN
+  let y = frame.h - frame.bottom
+  let top = tall ? (Object.hasOwn(cards, options.scene) ? 800 : 640) : duo ? 356 : 220
   if (spot) {
     // A scene of your own says where chat goes and how wide it is.
-    const scale = (spot.w * 12.8) / CHAT_WIDTH
+    const [px, py] = [frame.w / 100, frame.h / 100]
+    const scale = (spot.w * px) / CHAT_WIDTH
     ctx.scale(scale, scale)
-    x = (spot.x * 12.8) / scale
-    y = ((spot.y + spot.h) * 7.2) / scale
-    top = (spot.y * 7.2) / scale
+    x = (spot.x * px) / scale
+    y = ((spot.y + spot.h) * py) / scale
+    top = (spot.y * py) / scale
   } else {
     // Leave room for anything already in this corner.
-    if (options.lower && options.scene === 'mix') y = 600
+    if (options.lower && tall) y = 900
+    else if (options.lower && options.scene === 'mix') y = 600
     if (logo && /bottom/i.test(options.logoCorner) && /right/i.test(options.logoCorner) === right)
       y = Math.min(y, logo.y - 12)
   }
@@ -122,14 +106,18 @@ function paintChat(ctx, options, messages, logo, now, spot) {
   }
 }
 
-function paintAlert(ctx, alert, now) {
+function paintAlert(ctx, alert, now, options) {
+  const frame = frameOf(options)
+  // In a tall picture the face is at the top, so alerts appear where the game begins.
+  const y = options.tall && options.scene === 'mix' ? 412 : frame.top + 2
   const age = now - alert.at
   if (age > ALERT_LIFE) return
   const shown = Math.min(soft(age / 450), soft((ALERT_LIFE - age) / 350))
   ctx.globalAlpha = shown
-  ctx.translate(640, 34 - 40 * (1 - shown))
+  ctx.translate(frame.w / 2, y - 40 * (1 - shown))
   ctx.font = `700 30px ${font}`
   const width = Math.min(
+    frame.w - 2 * MARGIN,
     720,
     Math.max(ctx.measureText(alert.title).width, ctx.measureText(alert.text).width * 0.72) + 112,
   )
@@ -162,7 +150,7 @@ export function paintOverlay(ctx, options, overlay, now = performance.now()) {
   }
   if (options.alertsOnStream && overlay.alert) {
     ctx.save()
-    paintAlert(ctx, overlay.alert, now)
+    paintAlert(ctx, overlay.alert, now, options)
     ctx.restore()
   }
 }

@@ -139,6 +139,10 @@ button.theme {
     var(--shade);
   transition: box-shadow 0.3s;
 }
+.stage.tall {
+  width: min(100cqw, 56.25cqh);
+  aspect-ratio: 9/16;
+}
 .stage.onair {
   box-shadow: 0 0 0 2px var(--live);
 }

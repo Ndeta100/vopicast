@@ -4,11 +4,11 @@ import { palettes } from './slates.mjs'
 export const MOST_SCENES = 12
 export const MOST_PIECES = 12
 export const pieces = {
-  screen: { name: 'Screen', w: 60, h: 60 },
-  camera: { name: 'Camera', w: 25, h: 44 },
-  chat: { name: 'Chat', w: 26, h: 50 },
-  text: { name: 'Text', w: 50, h: 14 },
-  box: { name: 'Color box', w: 40, h: 16 },
+  screen: { name: 'Screen', w: 60, h: 60, tall: [100, 40] },
+  camera: { name: 'Camera', w: 25, h: 44, tall: [80, 25] },
+  chat: { name: 'Chat', w: 26, h: 50, tall: [70, 25] },
+  text: { name: 'Text', w: 50, h: 14, tall: [84, 9] },
+  box: { name: 'Color box', w: 40, h: 16, tall: [84, 12] },
 }
 export const shapes = ['Rounded', 'Square', 'Circle']
 export const backgrounds = [...Object.keys(palettes), 'Blur']
@@ -18,16 +18,17 @@ const between = (n, low, high, fallback) =>
   Number.isFinite(Number(n)) ? Math.min(high, Math.max(low, Number(n))) : fallback
 const round = (n) => Math.round(n * 10) / 10
 
-export function tidyPiece(piece) {
+export function tidyPiece(piece, tall = false) {
   if (!piece || !Object.hasOwn(pieces, piece.kind)) return null
-  const usual = pieces[piece.kind]
+  const kind = pieces[piece.kind]
+  const usual = tall ? { w: kind.tall[0], h: kind.tall[1] } : kind
   let w = between(piece.w, 4, 100, usual.w)
   let h = between(piece.h, 4, 100, usual.h)
   const shape = shapes.includes(piece.shape) ? piece.shape : 'Rounded'
-  // The picture is 16 by 9, so a true circle is taller than wide in percent.
+  // The picture is not square, so a true circle has different sides in percent.
   if (shape === 'Circle' && piece.kind !== 'text') {
-    w = Math.min(w, 56.25)
-    h = (w * 16) / 9
+    if (!tall) w = Math.min(w, 56.25)
+    h = tall ? (w * 9) / 16 : (w * 16) / 9
   }
   const text = piece.kind === 'text' ? String(piece.text ?? '').trim() : ''
   if (piece.kind === 'text' && !text) return null
@@ -50,12 +51,15 @@ export function tidyScene(scene) {
     .slice(0, 24)
   if (!name || !/^my-[a-z0-9]+$/.test(scene.id)) return null
   const background = scene.background
+  // A scene belongs to the picture it was made for. In the other one, everything would be stretched.
+  const tall = scene.tall === true
   return {
     id: scene.id,
     name,
+    tall,
     background: backgrounds.includes(background) || COLOR.test(background) ? background : 'Tide',
     pieces: (Array.isArray(scene.pieces) ? scene.pieces : [])
-      .map(tidyPiece)
+      .map((piece) => tidyPiece(piece, tall))
       .filter(Boolean)
       .slice(0, MOST_PIECES),
   }
@@ -64,6 +68,8 @@ export const tidyScenes = (list) =>
   (Array.isArray(list) ? list : []).map(tidyScene).filter(Boolean).slice(0, MOST_SCENES)
 
 export const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
+export const fitting = (options) =>
+  (options.custom || []).filter(({ tall }) => !!tall === !!options.tall)
 export const findLayout = (options, id) => options.custom?.find((scene) => scene.id === id)
 export const sourcesOf = (layout) =>
   ['screen', 'camera'].filter((id) => layout.pieces.some(({ kind }) => kind === id))
@@ -117,7 +123,37 @@ export const templates = [
     ],
   },
   { name: 'Empty', background: 'Tide', pieces: [] },
-].map((item) => ({ ...item, pieces: item.pieces.map(tidyPiece) }))
+].map((item) => ({ ...item, pieces: item.pieces.map((piece) => tidyPiece(piece)) }))
+export const tallTemplates = [
+  {
+    name: 'You, screen and words',
+    background: 'Blur',
+    pieces: [
+      at('camera', 0, 0, 100, 32, { shape: 'Square' }),
+      at('screen', 0, 32, 100, 40, { shape: 'Square' }),
+      at('text', 6, 73, 88, 5, { text: 'My stream' }),
+    ],
+  },
+  {
+    name: 'Big you',
+    background: 'Iris',
+    pieces: [
+      at('camera', 0, 0, 100, 100, { shape: 'Square' }),
+      at('screen', 52, 12, 44, 14),
+      at('box', 6, 65, 70, 9, { color: '#14102a' }),
+      at('text', 10, 66, 62, 7, { text: 'Your name' }),
+    ],
+  },
+  {
+    name: 'Title',
+    background: 'Ember',
+    pieces: [
+      at('text', 7, 30, 86, 20, { text: 'Big news today' }),
+      at('text', 7, 53, 86, 8, { text: 'Tell viewers more here', color: '#ff9e56' }),
+    ],
+  },
+  { name: 'Empty', background: 'Tide', pieces: [] },
+].map((item) => ({ ...item, pieces: item.pieces.map((piece) => tidyPiece(piece, true)) }))
 
 // Pulls a dragged edge or middle onto a nearby line, and reports the line so it can be shown.
 export function snap(start, size, lines, reach = 1.2) {

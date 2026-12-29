@@ -5,6 +5,7 @@ import { Check, ExternalLink, KeyRound, Radio, TriangleAlert } from 'lucide-reac
 import { TwitchConnect } from './TwitchConnect'
 import { YoutubeAccount } from './YoutubeAccount'
 import { Segments } from './Segments'
+import { pictureOf } from '../studio/options.mjs'
 import { platforms, platformFor, preflight } from '../media/platforms.mjs'
 export function StreamDialog({
   dialog,
@@ -25,6 +26,7 @@ export function StreamDialog({
   openDetails,
   sources,
   setScene,
+  setTall,
 }) {
   const [saved, setSaved] = useState('')
   const [error, setError] = useState('')
@@ -41,16 +43,16 @@ export function StreamDialog({
       ?.server()
       .then((value) => {
         setSaved(value)
-        setPlatform(platformFor(value))
+        setPlatform(options.tall ? 'tiktok' : platformFor(value))
         if (platformFor(value) === 'custom') setAddress(value)
       })
       .catch(() => setError('Saved destination unavailable'))
   }, [desktop])
-  const { name, help, maxKbps, server: preset } = platforms[platform]
+  const { name, help, maxKbps, fresh, server: preset } = platforms[platform]
   const server = preset || address.trim()
   const twitch = platform === 'twitch' && account
   const signedIn = platform === 'youtube' && youtube.ready && !byKey
-  const hasSaved = !!saved && server === saved && !changing
+  const hasSaved = !fresh && !!saved && server === saved && !changing
   const { screen } = sources.media.current
   const checks = preflight({
     active,
@@ -60,12 +62,19 @@ export function StreamDialog({
     soundLevel: volume('screen'),
     music,
     layout: findLayout(options, scene),
+    platform,
+    tall: options.tall,
     kind: options.kind,
     gameOpen: sources.gameOpen,
     whole: screen?.whole,
     small: isWide(screen) && !fills(options, screen),
   })
+  function reshape(tall) {
+    if (!setTall(tall)) setError('Stop your recording first. Then the picture can change shape.')
+  }
   const fixes = {
+    tall: ['Make it tall', () => reshape(true)],
+    wide: ['Make it wide', () => reshape(false)],
     mic: ['Turn on', () => toggle('mic')],
     sound: ['Turn on', () => sources.setSound(true)],
     fill: ['Fill', () => update({ fill: true })],
@@ -102,7 +111,7 @@ export function StreamDialog({
               // Closed while waiting, so the person changed their mind.
               if (!dialog.current.open) return youtube.cancel()
               dialog.current.close()
-              await start({ live: true, youtube: true, server })
+              await start({ live: true, youtube: true, server, platform })
               return
             }
             const key = e.target.elements.secret?.value.trim() || ''
@@ -117,7 +126,7 @@ export function StreamDialog({
             }
             if (!dialog.current.open) return
             dialog.current.close()
-            start({ live: true, key, saved: useSaved, server, twitch, maxKbps })
+            start({ live: true, key, saved: useSaved, server, twitch, maxKbps, platform })
           }}
         >
           <Segments
@@ -129,6 +138,8 @@ export function StreamDialog({
               setPlatform(id)
               setChanging(false)
               setError('')
+              setAddress(id === 'custom' && platformFor(saved) === 'custom' ? saved : '')
+              if (id !== 'custom') reshape(!!platforms[id].tall)
             }}
           />
           <div className="body" key={platform + signedIn}>
@@ -142,7 +153,13 @@ export function StreamDialog({
               />
             ) : (
               <>
-                {platform === 'custom' && (
+                {fresh && (
+                  <button type="button" onClick={() => desktop.platformPage(platform)}>
+                    <ExternalLink />
+                    Open {name} LIVE Center
+                  </button>
+                )}
+                {!preset && (
                   <label>
                     Server URL
                     <input
@@ -184,10 +201,12 @@ export function StreamDialog({
                         Get my key from {name}
                       </button>
                     )}
-                    <label>
-                      <input type="checkbox" name="remember" defaultChecked /> Remember on this
-                      Windows account
-                    </label>
+                    {!fresh && (
+                      <label>
+                        <input type="checkbox" name="remember" defaultChecked /> Remember on this
+                        Windows account
+                      </label>
+                    )}
                   </>
                 )}
                 {hasSaved && (
@@ -257,7 +276,7 @@ export function StreamDialog({
           </p>
           <div className="foot">
             <small>
-              {options.quality} · {Math.min(rate, (maxKbps || Infinity) / 1000)} Mbps
+              {pictureOf(options).quality} · {Math.min(rate, (maxKbps || Infinity) / 1000)} Mbps
             </small>
             <button type="button" onClick={() => dialog.current.close()}>
               Cancel

@@ -2,7 +2,7 @@
 
 # Vopicast
 
-**The streaming studio you do not have to learn.** A free, open-source app for Windows. Pick what you are making, check what viewers will see, and go live on YouTube, Twitch or Facebook.
+**The streaming studio you do not have to learn.** A free, open-source app for Windows. Pick what you are making, check what viewers will see, and go live on YouTube, Twitch, Facebook or TikTok.
 
 ![The Vopicast window](website/vopicast/pictures/studio.jpg)
 

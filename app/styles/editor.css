@@ -29,6 +29,11 @@ dialog.editor .line .ask {
     0 0 0 1px var(--line),
     0 14px 40px #0006;
 }
+.canvas.tall {
+  aspect-ratio: 9/16;
+  height: min(68vh, 640px);
+  margin: 0 auto;
+}
 .canvas canvas {
   height: 100%;
   border-radius: inherit;

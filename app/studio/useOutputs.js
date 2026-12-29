@@ -10,7 +10,8 @@ const clockText = (seconds) =>
     .join(':')
 
 // The stream and the recording. They run separately and share one encode.
-export function useOutputs({ canvas, audio, desktop, options, fps, rate, say }) {
+export function useOutputs({ canvas, audio, desktop, options, picture, say }) {
+  const { fps, rate, quality } = picture
   const running = useRef({})
   const began = useRef({})
   const engine = useRef(null)
@@ -67,11 +68,7 @@ export function useOutputs({ canvas, audio, desktop, options, fps, rate, say }) 
     if (destination.live) {
       setStats(null)
       setHealth('good')
-      const id = destination.twitch
-        ? 'twitch'
-        : destination.youtube
-          ? 'youtube'
-          : platformFor(destination.server)
+      const id = destination.platform ?? platformFor(destination.server)
       setPlatform(id)
       setSeen(!platforms[id].confirm)
     }
@@ -89,7 +86,7 @@ export function useOutputs({ canvas, audio, desktop, options, fps, rate, say }) 
           live: false,
           encoder: options.encoder,
           reconnect: options.reconnect,
-          quality: options.quality,
+          quality,
           kbps: Math.min(rate * 1000, destination.maxKbps || Infinity),
           ...destination,
         },

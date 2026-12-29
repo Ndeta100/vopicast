@@ -1,3 +1,5 @@
+import { frameOf, wrap } from './frame.mjs'
+
 // Render once at full HD. Reuse the same artwork for program output and scene previews.
 export const palettes = {
   Tide: ['#061338', '#09266a', '#1474bd', '#8eeaff', '#ecaeea', '#5746c8'],
@@ -119,34 +121,52 @@ export const cards = {
     line: 'See you next time.',
   },
 }
+// The artwork is wide. A tall picture shows the brightest third of it, with a shade under the words.
+export function paintBackdrop(ctx, theme, options) {
+  const { w, h } = frameOf(options)
+  if (!options.tall) return ctx.drawImage(backdrop(theme), 0, 0, w, h)
+  ctx.drawImage(backdrop(theme), 980, 0, 607.5, 1080, 0, 0, w, h)
+  ctx.fillStyle = palettes[theme][0] + '8c'
+  ctx.fillRect(0, 0, w, h)
+}
+const places = {
+  wide: { x: 78, brand: 126, first: 353, only: 408, second: 478, size: 126, line: 610, room: 940 },
+  tall: { x: 48, brand: 290, first: 520, only: 580, second: 624, size: 104, line: 720, room: 630 },
+}
 export function paintSlate(ctx, options) {
   const card = cards[options.scene]
   const theme = options[card.theme] || card.colors
-  ctx.drawImage(backdrop(theme), 0, 0, 1280, 720)
+  const at = places[options.tall ? 'tall' : 'wide']
+  paintBackdrop(ctx, theme, options)
   const accent = palettes[theme][3]
   ctx.save()
   ctx.textAlign = 'left'
   ctx.fillStyle = accent
   for (const [i, h] of [12, 25, 38, 19, 30, 12].entries()) {
     ctx.beginPath()
-    ctx.roundRect(86 + i * 8, 118 - h / 2, 5, h, 3)
+    ctx.roundRect(at.x + 8 + i * 8, at.brand - 8 - h / 2, 5, h, 3)
     ctx.fill()
   }
   ctx.letterSpacing = '4px'
   ctx.font = '600 20px "Segoe UI", Arial'
   ctx.fillStyle = '#edfffa'
-  ctx.fillText((options.brand || 'Live session').toUpperCase(), 153, 126, 740)
-  ctx.font = 'bold 126px "Segoe UI", Arial'
+  const brand = (options.brand || 'Live session').toUpperCase()
+  ctx.fillText(brand, at.x + 75, at.brand, Math.min(740, at.room - 75))
+  ctx.font = `bold ${at.size}px "Segoe UI", Arial`
   ctx.letterSpacing = '-4px'
   const title = options[card.title] || card.words
   const words = title.trim().split(/\s+/)
   const split = Math.ceil(words.length / 2)
-  ctx.fillText(words.slice(0, split).join(' '), 78, words.length === 1 ? 408 : 353, 940)
+  const first = words.length === 1 ? at.only : at.first
+  ctx.fillText(words.slice(0, split).join(' '), at.x, first, at.room)
   ctx.fillStyle = accent
-  ctx.fillText(words.slice(split).join(' '), 78, 478, 940)
+  ctx.fillText(words.slice(split).join(' '), at.x, at.second, at.room)
   ctx.letterSpacing = '0px'
   ctx.font = '400 28px "Segoe UI", Arial'
   ctx.fillStyle = '#e2f1f8'
-  ctx.fillText((options.scene === 'intro' && options.tagline) || card.line, 87, 610, 1030)
+  const text = (options.scene === 'intro' && options.tagline) || card.line
+  const measure = (part) => ctx.measureText(part).width
+  const lines = options.tall ? wrap(measure, text, at.room, 3) : [text]
+  lines.forEach((part, i) => ctx.fillText(part, at.x + 9, at.line + i * 38, 1030))
   ctx.restore()
 }

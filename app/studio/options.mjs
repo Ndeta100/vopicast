@@ -6,6 +6,8 @@ export const defaults = {
   appearance: 'night',
   kind: 'game',
   custom: [],
+  // Upright, for TikTok and other phone apps.
+  tall: false,
   hideSelf: true,
   encoder: 'auto',
   reconnect: true,
@@ -80,6 +82,13 @@ export const profiles = {
   '1080p30': [1920, 30, 5.5],
   '1080p60': [1920, 60, 8],
 }
+// Phone apps ask for 30 frames per second and less data.
+const upright = { '720p30': [720, 30, 3], '1080p30': [1080, 30, 4.5] }
+export function pictureOf({ quality, tall }) {
+  const name = tall && !upright[quality] ? '1080p30' : quality
+  const [width, fps, rate] = (tall ? upright : profiles)[name]
+  return { quality: name, width, fps, rate }
+}
 // Settings saved before version 2 kept the camera in the corner where most games show the score.
 function updated(saved) {
   // Version 3 lowers the game while someone speaks. Without it, voices got lost in a match.
@@ -100,6 +109,7 @@ export function restore(saved) {
     ...saved,
     ...updated(saved),
     custom: tidyScenes(saved.custom),
+    tall: saved.tall === true,
     kind: Object.hasOwn(kinds, saved.kind) ? saved.kind : defaults.kind,
     appearance: saved.appearance === 'day' ? 'day' : 'night',
     streamFor: Object.hasOwn(audiences, saved.streamFor) ? saved.streamFor : defaults.streamFor,

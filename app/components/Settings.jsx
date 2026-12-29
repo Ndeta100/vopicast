@@ -50,7 +50,7 @@ export function Settings({
             </select>
           </label>
           <EncoderCheck
-            key={options.quality + options.encoder}
+            key={options.quality + options.encoder + options.tall}
             options={options}
             disabled={!!phase}
           />
@@ -173,43 +173,51 @@ export function Settings({
       </label>
       <p>While you are live with your whole screen shared, viewers see your break scene instead.</p>
       <h3>Camera layout</h3>
-      <p>With your screen and camera both on, drag the camera or pick a corner.</p>
-      <div className="corners">
-        {corners.map((name, i) => {
-          const x = i % 2,
-            y = Math.floor(i / 2)
-          return (
-            <button
-              key={name}
-              aria-label={name}
-              aria-pressed={x === options.x && y === options.y}
-              onClick={() => update({ x, y })}
-            >
-              <b style={{ [x ? 'right' : 'left']: 8, [y ? 'bottom' : 'top']: 7 }} />
-            </button>
-          )
-        })}
-      </div>
-      <div className="row">
-        {['Circle', 'Square', 'Wide'].map((shape) => (
-          <button
-            key={shape}
-            aria-pressed={options.shape === shape}
-            onClick={() => update({ shape })}
-          >
-            {shape}
-          </button>
-        ))}
-      </div>
-      <input
-        aria-label="Camera size"
-        type="range"
-        min="100"
-        max="480"
-        value={options.size}
-        style={{ '--level': (options.size - 100) / 3.8 + '%' }}
-        onChange={(e) => update({ size: +e.target.value })}
-      />
+      <p>
+        {options.tall
+          ? 'In a tall picture, your camera sits above your screen.'
+          : 'With your screen and camera both on, drag the camera or pick a corner.'}
+      </p>
+      {!options.tall && (
+        <>
+          <div className="corners">
+            {corners.map((name, i) => {
+              const x = i % 2,
+                y = Math.floor(i / 2)
+              return (
+                <button
+                  key={name}
+                  aria-label={name}
+                  aria-pressed={x === options.x && y === options.y}
+                  onClick={() => update({ x, y })}
+                >
+                  <b style={{ [x ? 'right' : 'left']: 8, [y ? 'bottom' : 'top']: 7 }} />
+                </button>
+              )
+            })}
+          </div>
+          <div className="row">
+            {['Circle', 'Square', 'Wide'].map((shape) => (
+              <button
+                key={shape}
+                aria-pressed={options.shape === shape}
+                onClick={() => update({ shape })}
+              >
+                {shape}
+              </button>
+            ))}
+          </div>
+          <input
+            aria-label="Camera size"
+            type="range"
+            min="100"
+            max="480"
+            value={options.size}
+            style={{ '--level': (options.size - 100) / 3.8 + '%' }}
+            onChange={(e) => update({ size: +e.target.value })}
+          />
+        </>
+      )}
       <label>
         <input
           type="checkbox"

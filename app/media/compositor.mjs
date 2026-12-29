@@ -1,3 +1,4 @@
+import { frameOf } from './frame.mjs'
 import { findLayout, sourcesOf } from './layouts.mjs'
 import { isCard, paint } from './scene.mjs'
 
@@ -23,7 +24,8 @@ export function renderProgram(canvas, media, options, width, fps, output, drawn,
   // Always on the graphics card. Elsewhere the encoder would add contrast to the picture.
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false })
   remember(canvas, options.scene)
-  ctx.setTransform(width / 1280, 0, 0, width / 1280, 0, 0)
+  const frame = frameOf(options)
+  ctx.setTransform(width / frame.w, 0, 0, width / frame.w, 0, 0)
   const layout = findLayout(options, options.scene)
   const source = isCard(options.scene)
     ? null
@@ -43,7 +45,7 @@ export function renderProgram(canvas, media, options, width, fps, output, drawn,
     const age = performance.now() - fadeFrom
     if (age < FADE) {
       ctx.globalAlpha = 1 - age / FADE
-      ctx.drawImage(before, 0, 0, 1280, 720)
+      ctx.drawImage(before, 0, 0, frame.w, frame.h)
       ctx.globalAlpha = 1
     }
     drawn?.()

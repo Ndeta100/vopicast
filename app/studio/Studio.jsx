@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { renderProgram } from '../media/compositor.mjs'
 import { createMixer } from '../media/mixer.mjs'
-import { findLayout, sourcesOf } from '../media/layouts.mjs'
+import { findLayout, fitting, sourcesOf } from '../media/layouts.mjs'
 import { setups } from '../media/platforms.mjs'
 import { isCard } from '../media/scene.mjs'
 import { AssistantPanel } from '../components/AssistantPanel'
@@ -25,7 +25,7 @@ import { LiveCheck } from '../components/LiveCheck'
 import { StreamDetails } from '../components/StreamDetails'
 import { YoutubePanel } from '../components/YoutubePanel'
 import { Toast } from '../components/Toast'
-import { labels, profiles } from './options.mjs'
+import { labels, pictureOf } from './options.mjs'
 import { kinds, mainScene, sceneName, sceneOrder } from './scenes.mjs'
 import { useAssistant } from './useAssistant'
 import { useChat } from './useChat'
@@ -65,10 +65,12 @@ export default function Studio() {
   useEffect(() => setDesktop(window.studio), [])
 
   const visible = useWindowVisible(desktop)
-  const [width, fps, rate] = profiles[options.quality]
+  const picture = pictureOf(options)
+  const { width, fps, rate } = picture
+  const { tall } = options
   const card = isCard(scene)
   const own = findLayout(options, scene)
-  const order = [...sceneOrder(options.kind), ...options.custom.map(({ id }) => id)]
+  const order = [...sceneOrder(options.kind, tall), ...fitting(options).map(({ id }) => id)]
   const scenes = Object.fromEntries(
     [...new Set([...order, scene])].map((id) => [
       id,
@@ -82,7 +84,7 @@ export default function Studio() {
     return mixer.current
   }
 
-  const outputs = useOutputs({ canvas, audio, desktop, options, fps, rate, say })
+  const outputs = useOutputs({ canvas, audio, desktop, options, picture, say })
   const { live, recording, phase } = outputs
   const sources = useSources({
     options,
@@ -183,7 +185,8 @@ export default function Studio() {
   }
   const available = (id) =>
     !pending &&
-    (options.custom.some((layout) => layout.id === id && ready(layout)) ||
+    !(tall && id === 'duo') &&
+    (fitting(options).some((layout) => layout.id === id && ready(layout)) ||
       isCard(id) ||
       active[id] ||
       (['mix', 'duo'].includes(id) && (active.camera || active.screen)))
@@ -213,6 +216,17 @@ export default function Studio() {
     update({ custom: options.custom.filter((item) => item.id !== id) })
     if (scene === id) setScene(active.screen || active.camera ? 'mix' : 'intro')
   }
+  // The picture cannot change shape while it is being sent or saved.
+  function setTall(next) {
+    if (next === tall) return true
+    if (phase) return false
+    update({ tall: next })
+    return true
+  }
+  useEffect(() => {
+    if (scene === 'duo' ? tall : own && own.tall !== tall)
+      setScene(active.screen || active.camera ? 'mix' : 'intro')
+  }, [tall, scene])
   function setKind(kind) {
     update({ kind, pcSound: null })
     // Stay on the same picture. Only a scene the new list lacks is swapped for its closest match.
@@ -329,6 +343,8 @@ export default function Studio() {
               focus,
               setFocus,
               edit,
+              setTall,
+              phase,
             }}
             note={
               (live === 'Sending' || recording === 'Recording') && (
@@ -409,7 +425,7 @@ export default function Studio() {
       />
       <StreamDialog
         {...{ desktop, scenes, scene, options, update, rate, active, volume, toggle, pending }}
-        {...{ youtube, openDetails, sources, setScene }}
+        {...{ youtube, openDetails, sources, setScene, setTall }}
         dialog={goLive}
         start={outputs.start}
         recording={recording}

@@ -1,10 +1,11 @@
+import { heightOf } from './frame.mjs'
 import { audioConfig, audioTag, flvHeader, videoConfig, videoTag } from './flv.mjs'
 
 const RATE = 48000
 const settings = (width, fps, kbps) => ({
   codec: 'avc1.64002a',
   width,
-  height: (width * 9) / 16,
+  height: heightOf(width),
   framerate: fps,
   bitrate: kbps * 1000,
   bitrateMode: 'constant',
@@ -347,7 +348,7 @@ export function createPacer(target) {
 // A quick local speed check on generated pictures. Nothing is recorded or sent.
 export async function measure(width, fps, kbps, frames = 180) {
   if (!(await hardwareReady(width, fps, kbps))) return null
-  const canvas = new OffscreenCanvas(width, (width * 9) / 16)
+  const canvas = new OffscreenCanvas(width, heightOf(width))
   const ctx = canvas.getContext('2d', { alpha: false })
   let done = 0,
     failed = false

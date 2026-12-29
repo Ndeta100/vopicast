@@ -1,5 +1,5 @@
 import { Moon, Radio, Settings2, Sun } from 'lucide-react'
-import { profiles } from '../studio/options.mjs'
+import { pictureOf, profiles } from '../studio/options.mjs'
 
 const changing = ['Starting', 'Finishing']
 
@@ -35,12 +35,12 @@ export function Header({ options, update, outputs, canStart, openGoLive, openSet
       <div className="actions">
         <select
           aria-label="Quality"
-          value={options.quality}
+          value={pictureOf(options).quality}
           disabled={!!phase}
           onChange={(e) => update({ quality: e.target.value })}
         >
           {Object.keys(profiles).map((name) => (
-            <option key={name} value={name}>
+            <option key={name} value={name} disabled={options.tall && name.endsWith('60')}>
               {name.replace('p', 'p · ')} fps
             </option>
           ))}

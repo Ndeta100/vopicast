@@ -22,10 +22,21 @@ export const platforms = {
     help: 'Facebook Live Producer: Streaming software → Stream key.',
     confirm: 'If your picture is there but not live yet, press Go live in Live Producer.',
   },
+  // TikTok gives a new address and key for each stream, and shows people an upright picture.
+  tiktok: {
+    name: 'TikTok',
+    server: '',
+    tall: true,
+    fresh: true,
+    maxKbps: 4500,
+    help: 'On that page press Go LIVE, then copy the server URL and the stream key. TikTok makes new ones each time. No key there? TikTok decides which accounts get one, and yours does not have it yet.',
+    confirm: 'If you are not live on TikTok yet, check the LIVE Center page.',
+  },
   custom: { name: 'Other', server: '', help: 'Copy both values from your streaming service.' },
 }
 export function platformFor(server) {
   if (!server) return 'twitch'
+  if (/^rtmps?:\/\/[^/]*tiktok/i.test(server)) return 'tiktok'
   return Object.keys(platforms).find((id) => platforms[id].server === server) || 'custom'
 }
 
@@ -64,10 +75,20 @@ export function preflight({
   soundLevel,
   music,
   layout,
+  platform,
+  tall,
   ...screen
 }) {
+  const upright = !!platforms[platform]?.tall
+  const shape =
+    upright === !!tall || platform === 'custom'
+      ? []
+      : upright
+        ? [{ ok: false, text: 'Your picture is wide. TikTok shows upright video.', fix: 'tall' }]
+        : [{ ok: false, text: 'Your picture is upright, made for phones.', fix: 'wide' }]
   if (isCard(scene))
     return [
+      ...shape,
       {
         ok: true,
         text: `Viewers will see “${sceneName}” and hear ${music ? 'your music' : 'nothing'}, not you, until you change scene.`,
@@ -83,6 +104,7 @@ export function preflight({
   const { kind, whole, gameOpen, small } = screen
   const playing = kind === 'game' && showing.includes('screen')
   return [
+    ...shape,
     showing.length
       ? { ok: true, text: `Viewers will see your ${showing.join(' and ')}.` }
       : layout && !sourcesOf(layout).length

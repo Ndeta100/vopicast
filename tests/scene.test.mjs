@@ -168,7 +168,7 @@ test('Losing a source only interrupts viewers who would see nothing', () => {
 import { platforms, platformFor, preflight } from '../app/media/platforms.mjs'
 test('Platform presets are valid and respect their bitrate limit', () => {
   for (const [id, { server, maxKbps }] of Object.entries(platforms)) {
-    if (id === 'custom') continue
+    if (!server) continue
     assert.equal(platformFor(server), id)
     const args = encoder.args({ quality: '1080p60', key: 'abc', server, maxKbps })
     assert.equal(args[args.indexOf('-b:v') + 1], id === 'twitch' ? '6000k' : '8000k')

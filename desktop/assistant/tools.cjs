@@ -35,7 +35,7 @@ const tools = [
   {
     name: 'save_scene',
     description:
-      'Make a new scene, or change one from my_scenes, with any layout the person describes. Positions and sizes are percent of a 16:9 picture: x and y are the top left corner, 0 0 is top left of the picture. Give all pieces every time, back to front, so later ones lie on top. Keep a margin of about 3 at the edges and gaps of about 2 between pieces, and do not cover faces or text. A screen looks best when w and h are equal, because that is 16:9. A round camera needs shape Circle. Text grows to fill its box: h 10 is a caption, h 20 or more is a large title. Put a box behind text that lies over a screen or camera.',
+      'Make a new scene, or change one from my_scenes, with any layout the person describes. Positions and sizes are percent of a 16:9 picture: x and y are the top left corner, 0 0 is top left of the picture. Give all pieces every time, back to front, so later ones lie on top. Keep a margin of about 3 at the edges and gaps of about 2 between pieces, and do not cover faces or text. A screen looks best when w and h are equal, because that is 16:9. A round camera needs shape Circle. Text grows to fill its box: h 10 is a caption, h 20 or more is a large title. Put a box behind text that lies over a screen or camera. When the tall_picture setting is on, the picture is 9:16 instead: a screen across the full width has w 100 and h 32, and nothing important goes in the top 11 or the bottom 23 percent, where phone apps put buttons and comments.',
     schema: object({
       name: { type: 'string', description: 'Short name, up to 24 letters' },
       replaces: {
@@ -124,6 +124,7 @@ const tools = [
           'play_music',
           'chat_on_stream',
           'alerts_on_stream',
+          'tall_picture',
           'quality',
           'lower_game_audio_while_speaking',
           'hide_desktop_when_game_closes',
@@ -196,8 +197,9 @@ const tools = [
 const facts = `How Vopicast works:
 - The Controls tab has Sources (screen, camera, microphone), the audio mixer, and Logo and Music under Extras. Scenes are along the bottom; keys 1 to 6 switch them. Above them, Games, Chatting and Tutorials choose which scenes are offered; the setting is stream_kind with game, talk or show.
 - Starting soon, Be right back and Stream ending are title cards. While live on one, a note on the picture says nobody hears the person and offers the main scene. The microphone and PC sound are silent on them. Chosen music plays on them while streaming or recording, and fades out on other scenes.
-- To stream: press Go live, pick Twitch, YouTube, Facebook or Other, paste the stream key, and press Start stream. The window explains where to find the key.
+- To stream: press Go live, pick Twitch, YouTube, Facebook, TikTok or Other, paste the stream key, and press Start stream. The window explains where to find the key.
 - With YouTube, the person can press Continue with YouTube in the Go live window instead of using a key. Then the title, description, thumbnail and who can watch are set in Vopicast, and the stream goes live on YouTube by itself. If the studio state says youtube is not_available, this is not set up in their copy, so they use a stream key and YouTube Studio.
+- TikTok needs an upright picture. Choosing TikTok in the Go live window turns tall_picture on, and it can be switched with Tall picture above the preview. The camera then sits above the game. TikTok gives a new server URL and stream key for each stream on its LIVE Center page, which the Go live window opens. TikTok decides which accounts get a key; Vopicast cannot change that, and you do not know the exact rules. A tall picture is always 30 fps and cannot be switched on or off during a stream or recording. Own scenes belong to the wide or the tall picture they were made in.
 - People can make their own scenes with New scene, by dragging pieces, or by asking you. Own scenes come after the others; keys 7 to 9 reach the first three. The microphone stays on in them. You can place the screen, camera, chat, text and color boxes, but not pictures, videos or websites. The logo is a separate setting and appears on every scene.
 - Quality cannot change during a stream or recording. 1080p30 suits most people. 1080p60 is for fast games. 720p30 is for slow internet.
 - If the internet struggles, quality drops and recovers by itself. After a lost connection it reconnects up to three times.
@@ -207,7 +209,7 @@ const facts = `How Vopicast works:
 - fill_screen on cuts the edges of a screen that is wider than the 16:9 picture, off shows all of it with bars. automatic fills only for games on very wide screens.
 - camera_left_right shifts the person inside the camera frame when they do not sit in the middle: 50 is no shift, higher moves them right in the picture, lower moves them left. You cannot see them, so ask which side they are on.
 - camera_light is auto by default and brightens a dark camera. If a full-screen game closes while live, viewers see the break scene instead of the desktop.
-- The Chat tab shows Twitch chat after typing a channel name; no sign-in is needed. New subs, gifts, cheers and raids appear as alerts. Follower alerts and chat from YouTube or Facebook are not available.
+- The Chat tab shows Twitch chat after typing a channel name; no sign-in is needed. New subs, gifts, cheers and raids appear as alerts. Follower alerts and chat from YouTube, Facebook or TikTok are not available.
 - Recordings can run during a stream. Automatic copies are saved in Videos, in the Vopicast folder.
 - You cannot see the picture, hear the sound, read chat or see the stream key.`
 

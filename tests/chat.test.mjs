@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { channelName, connectChat, parse, toAlert } from '../app/chat/twitch.mjs'
-import { logoBox, wrap } from '../app/media/overlay.mjs'
+import { wrap } from '../app/media/frame.mjs'
+import { logoBox } from '../app/media/overlay.mjs'
 
 test('Channel names work as a name, a mention or a link', () => {
   for (const text of ['Vopicast', '@vopicast', ' https://www.twitch.tv/vopicast/videos?x=1 '])

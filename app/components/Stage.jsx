@@ -1,6 +1,7 @@
 import { useRef } from 'react'
-import { Layers, Minimize, Pencil, Scan } from 'lucide-react'
-import { bounds, fills, isCard, view } from '../media/scene.mjs'
+import { Layers, Minimize, Pencil, Scan, Smartphone } from 'lucide-react'
+import { frameOf, heightOf } from '../media/frame.mjs'
+import { bounds, fills, isCard, screenBox, view } from '../media/scene.mjs'
 
 const clamp = (n) => Math.min(1, Math.max(0, n))
 
@@ -39,19 +40,19 @@ function CameraHandle({ canvas, options, update }) {
 }
 
 // A picture larger than the frame can be moved with the mouse, to choose which part viewers see.
-function ScreenHandle({ canvas, media, options, update }) {
+function ScreenHandle({ canvas, media, options, update, frame }) {
   const from = useRef(null)
   function move(e) {
     const screen = media.current.screen
     if (!from.current || !screen) return
     const box = canvas.current.getBoundingClientRect()
-    const { w, h } = view(screen, options)
+    const { w, h } = view(screen, options, frame)
+    const unit = frameOf(options).w / box.width
     const { cx, cy, x, y } = from.current
-    const shift = (moved, size, room) =>
-      size > room + 1 ? (moved * 1280) / box.width / (size - room) : 0
+    const shift = (moved, size, room) => (size > room + 1 ? (moved * unit) / (size - room) : 0)
     update({
-      screenX: clamp(x - shift(e.clientX - cx, w, 1280)),
-      screenY: clamp(y - shift(e.clientY - cy, h, 720)),
+      screenX: clamp(x - shift(e.clientX - cx, w, frame.w)),
+      screenY: clamp(y - shift(e.clientY - cy, h, frame.h)),
     })
   }
   return (
@@ -83,10 +84,14 @@ export function Stage({
   note,
   name,
   own,
+  setTall,
+  phase,
   children,
 }) {
   const card = isCard(scene)
   const filled = fills(options, media.current.screen)
+  const { tall } = options
+  const frame = screenBox(options, scene === 'mix' && active.camera)
   const showsScreen = !own || own.pieces.some(({ kind }) => kind === 'screen')
   return (
     <>
@@ -112,17 +117,26 @@ export function Stage({
               {filled ? 'Show whole screen' : 'Fill the picture'}
             </button>
           )}
+          <button
+            aria-pressed={tall}
+            disabled={!!phase}
+            title="An upright picture for TikTok and other phone apps"
+            onClick={() => setTall(!tall)}
+          >
+            <Smartphone />
+            Tall picture
+          </button>
         </div>
       </div>
       <div className="work">
-        <div className={live === 'Sending' ? 'stage onair' : 'stage'}>
-          <canvas width={width} height={(width * 9) / 16} ref={canvas} />
+        <div className={'stage' + (tall ? ' tall' : '') + (live === 'Sending' ? ' onair' : '')}>
+          <canvas width={width} height={heightOf(width)} ref={canvas} />
           {['mix', 'screen'].includes(scene) &&
             active.screen &&
-            (filled || options.screenZoom > 1) && (
-              <ScreenHandle {...{ canvas, media, options, update }} />
+            (filled || options.screenZoom > 1 || tall) && (
+              <ScreenHandle {...{ canvas, media, options, update, frame }} />
             )}
-          {scene === 'mix' && active.camera && active.screen && (
+          {scene === 'mix' && !tall && active.camera && active.screen && (
             <CameraHandle {...{ canvas, options, update }} />
           )}
           <button
@@ -132,8 +146,9 @@ export function Stage({
           >
             {focus ? <Minimize /> : <Scan />}
           </button>
-          {note}
+          {!tall && note}
         </div>
+        {tall && note}
         {children}
       </div>
     </>

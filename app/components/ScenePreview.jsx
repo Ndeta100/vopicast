@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { frameOf } from '../media/frame.mjs'
 import { findLayout, sourcesOf } from '../media/layouts.mjs'
 import { samples } from '../media/samples.mjs'
 import { isCard, paint } from '../media/scene.mjs'
@@ -7,6 +8,7 @@ import { useVisible } from '../studio/useVisible'
 export function ScenePreview({ id, options, media, active, sharp = 1, complete }) {
   const ref = useRef(null)
   const visible = useVisible()
+  const { w, h } = frameOf(options)
   // Drawings show the layout until something real can.
   const layout = findLayout(options, id)
   const real = layout
@@ -34,5 +36,5 @@ export function ScenePreview({ id, options, media, active, sharp = 1, complete }
       return () => clearInterval(handle)
     }
   }, [active, real, id, media, options, visible])
-  return <canvas aria-hidden="true" ref={ref} width={320 * sharp} height={180 * sharp} />
+  return <canvas aria-hidden="true" ref={ref} width={(w / 4) * sharp} height={(h / 4) * sharp} />
 }

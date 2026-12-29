@@ -20,6 +20,7 @@ Every item should make streaming simpler or safer. If it needs explaining, it ne
 
 - [x] One-click setup for games, camera and screen sharing
 - [x] Twitch, YouTube and Facebook presets with directions to the stream key
+- [x] TikTok, with an upright picture: camera on top, game below, clear of TikTok's comments
 - [x] Continue with YouTube: title, description, thumbnail and who can watch, without a key (needs the Google file below)
 - [x] Checklist of what viewers will see and hear
 - [x] Plain-language warnings when the connection or PC falls behind
@@ -45,7 +46,7 @@ Every item should make streaming simpler or safer. If it needs explaining, it ne
 - [x] Alerts, chat and a logo, without building layouts
 - [x] Music on the opening and break cards
 - [x] An assistant, powered by Claude or OpenAI, that sets things up when asked
-- [ ] Follower alerts, and chat from YouTube and Facebook (these need a sign-in)
+- [ ] Follower alerts, and chat from YouTube, Facebook and TikTok (these need a sign-in)
 - [ ] Sound from one app instead of the whole PC
 - [ ] Audio sync adjustment
 

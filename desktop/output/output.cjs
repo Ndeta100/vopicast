@@ -14,6 +14,7 @@ const PAGES = {
   twitch: 'https://dashboard.twitch.tv/settings/stream',
   youtube: 'https://www.youtube.com/live_dashboard',
   facebook: 'https://www.facebook.com/live/producer',
+  tiktok: 'https://livecenter.tiktok.com/producer',
   'youtube-terms': 'https://www.youtube.com/t/terms',
   'google-privacy': 'https://policies.google.com/privacy',
   source: 'https://github.com/Ndeta100/vopicast',

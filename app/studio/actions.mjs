@@ -103,6 +103,7 @@ export const settings = {
   play_music: { ...toggle('musicOn'), needs: 'musicName' },
   chat_on_stream: toggle('chatOnStream'),
   alerts_on_stream: toggle('alertsOnStream'),
+  tall_picture: { ...toggle('tall'), idle: true },
   quality: { ...choice('quality', Object.keys(profiles)), idle: true },
   lower_game_audio_while_speaking: toggle('duck'),
   hide_desktop_when_game_closes: toggle('gameGuard'),
@@ -139,7 +140,7 @@ export function describe({
     // The same scene has another name for games than for tutorials, so say what the buttons say.
     scene_buttons: Object.fromEntries(
       Object.entries(sceneIds)
-        .filter(([, id]) => sceneOrder(options.kind).includes(id))
+        .filter(([, id]) => sceneOrder(options.kind, options.tall).includes(id))
         .map(([key, id]) => [key, sceneName(options.kind, id)]),
     ),
     stream: live || 'off',
@@ -179,6 +180,10 @@ export async function perform(name, input, studio) {
       if (!id) return no('There is no such scene.')
       if (id === mine?.id && !studio.available(id))
         return no(`${mine.name} needs its screen or camera on.`)
+      if (id === 'duo' && options.tall)
+        return no('There is no room side by side in a tall picture. Use screen_and_camera.')
+      if (mine && id === mine.id && !!mine.tall !== !!options.tall)
+        return no(`${mine.name} was made for the ${mine.tall ? 'tall' : 'wide'} picture.`)
       if (!studio.available(id))
         return no(
           `${sceneName(options.kind, id)} needs ${/mix|duo/.test(id) ? 'the screen or camera' : 'the ' + id} on.`,
@@ -190,7 +195,11 @@ export async function perform(name, input, studio) {
       const old = options.custom.find(({ name }) => sameName(name, input.replaces ?? ''))
       if (input.replaces?.trim() && !old)
         return no('There is no own scene with that name. my_scenes lists them.')
-      const scene = tidyScene({ ...input, id: old?.id ?? newId() })
+      const scene = tidyScene({
+        ...input,
+        id: old?.id ?? newId(),
+        tall: old ? old.tall : options.tall,
+      })
       if (!scene) return no('Give the scene a name.')
       if (!scene.pieces.length) return no('Add at least one piece. Text needs words.')
       const taken = options.custom.find(

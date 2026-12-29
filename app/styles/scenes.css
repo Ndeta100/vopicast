@@ -69,8 +69,13 @@
   box-shadow: 0 0 0 1px var(--line);
   transition: transform 0.28s var(--spring);
 }
+/* A tall picture stands in the middle of its card, so the row keeps its height. */
 .thumbnail canvas {
+  position: absolute;
+  inset: 0;
+  width: auto;
   height: 100%;
+  margin-inline: auto;
   border-radius: inherit;
 }
 /* The ring fades and settles instead of jumping from one picture to the next. */

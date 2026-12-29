@@ -15,7 +15,8 @@ function ending({ live, auto }, failed) {
   return auto ? 'Recording saved in Videos › Vopicast.' : 'Recording saved.'
 }
 
-const recordingKbps = (width, fps) => (width === 1280 ? 6000 : fps === 60 ? 16000 : 10000)
+const small = (width) => width === 1280 || width === 720
+const recordingKbps = (width, fps) => (small(width) ? 6000 : fps === 60 ? 16000 : 10000)
 
 // Prefer one encode on the graphics card. Fall back to the browser recorder and FFmpeg.
 async function attempt(session) {
@@ -118,7 +119,7 @@ async function recorded({ canvas, track, fps, options, desktop, status, health, 
   try {
     const writer = new MediaRecorder(stream, {
       mimeType: 'video/webm;codecs=vp8,opus',
-      videoBitsPerSecond: canvas.width === 1280 ? 6000000 : fps === 60 ? 16000000 : 10000000,
+      videoBitsPerSecond: recordingKbps(canvas.width, fps) * 1000,
       audioBitsPerSecond: 192000,
     })
     function stop() {

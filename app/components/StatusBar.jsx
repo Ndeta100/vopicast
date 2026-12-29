@@ -1,4 +1,5 @@
 import { Activity } from 'lucide-react'
+import { heightOf } from '../media/frame.mjs'
 import { platforms } from '../media/platforms.mjs'
 
 const trouble = {
@@ -31,7 +32,7 @@ export function StatusBar({ outputs, scene, width, fps, sound, music }) {
       <div role="status">{describe(outputs, scene, sound, music)}</div>
       <small>
         {phase === 'Sending' && stats ? stats.fps + ' fps · ' + stats.rate + ' · ' : ''}
-        {width} × {(width * 9) / 16} · {fps} fps target
+        {width} × {heightOf(width)} · {fps} fps target
       </small>
     </footer>
   )

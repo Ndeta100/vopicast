@@ -121,13 +121,16 @@ export function SceneEditor({
   const [sure, setSure] = useState(false)
   const [problem, setProblem] = useState('')
   const saved = options.custom.some(({ id }) => id === draft?.id)
+  const starts = options.tall ? layouts.tallTemplates : layouts.templates
   const full = options.custom.length >= layouts.MOST_SCENES
   useImperativeHandle(editor, () => ({
     open(id) {
       const known = layouts.findLayout(options, id)
       let n = options.custom.length + 1
       while (options.custom.some(({ name }) => name === 'My scene ' + n)) n++
-      setDraft(known ?? { ...layouts.templates[0], id: layouts.newId(), name: 'My scene ' + n })
+      setDraft(
+        known ?? { ...starts[0], tall: options.tall, id: layouts.newId(), name: 'My scene ' + n },
+      )
       setAt(-1)
       setSure(false)
       setProblem(!known && full ? `You have ${layouts.MOST_SCENES} scenes. Delete one first.` : '')
@@ -153,17 +156,22 @@ export function SceneEditor({
         if (i !== index) return piece
         const next = { ...piece, ...patch }
         // While typing, a text may be empty for a moment.
-        return { ...layouts.tidyPiece({ ...next, text: next.text || ' .' }), text: next.text }
+        const tidy = layouts.tidyPiece({ ...next, text: next.text || ' .' }, prev.tall)
+        return { ...tidy, text: next.text }
       }),
     }))
   }
   function add(kind) {
-    const { w, h } = layouts.pieces[kind]
-    const piece = layouts.tidyPiece({
-      ...{ kind, w, h, x: (100 - w) / 2, y: (100 - h) / 2 },
-      text: 'Your text',
-      color: kind === 'box' ? '#14102a' : '#ffffff',
-    })
+    const usual = layouts.pieces[kind]
+    const [w, h] = draft.tall ? usual.tall : [usual.w, usual.h]
+    const piece = layouts.tidyPiece(
+      {
+        ...{ kind, w, h, x: (100 - w) / 2, y: (100 - h) / 2 },
+        text: 'Your text',
+        color: kind === 'box' ? '#14102a' : '#ffffff',
+      },
+      draft.tall,
+    )
     put([...draft.pieces, piece], draft.pieces.length)
   }
   function submit(e) {
@@ -210,7 +218,11 @@ export function SceneEditor({
             </button>
           </div>
           <div className="bench">
-            <div className="canvas" ref={stage} onPointerDown={() => setAt(-1)}>
+            <div
+              className={draft.tall ? 'canvas tall' : 'canvas'}
+              ref={stage}
+              onPointerDown={() => setAt(-1)}
+            >
               <ScenePreview
                 id={draft.id}
                 media={media}
@@ -237,7 +249,7 @@ export function SceneEditor({
                 <>
                   <h4>Start from</h4>
                   <div className="chips">
-                    {layouts.templates.map(({ name, ...rest }) => (
+                    {starts.map(({ name, ...rest }) => (
                       <button
                         type="button"
                         key={name}

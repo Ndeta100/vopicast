@@ -1,7 +1,8 @@
 import { findLayout, fitWords } from './layouts.mjs'
+import { frameOf } from './frame.mjs'
 import { cameraLight } from './light.mjs'
 import { paintOverlay } from './overlay.mjs'
-import { backdrop, cards, paintSlate, palettes } from './slates.mjs'
+import { cards, paintBackdrop, paintSlate, palettes } from './slates.mjs'
 
 export const isCard = (scene) => Object.hasOwn(cards, scene)
 export function bounds({ x, y, size, shape }) {
@@ -20,20 +21,28 @@ export function paint(ctx, media, options, overlay) {
   paintScene(ctx, media, options, !overlay)
   if (overlay) paintOverlay(ctx, options, overlay)
 }
-const FULL = { x: 0, y: 0, w: 1280, h: 720 }
+// Tall: the camera on top and the game below it. Comments cover the lowest part on a phone, so
+// nothing important goes there.
+const TALL_CAMERA = { x: 0, y: 0, w: 720, h: 400 }
+const TALL_GAME = { x: 0, y: 400, w: 720, h: 600 }
+const TALL_SCREEN = { x: 0, y: 200, w: 720, h: 800 }
+export function screenBox(options, withCamera) {
+  if (options.tall) return withCamera ? TALL_GAME : TALL_SCREEN
+  return { x: 0, y: 0, w: 1280, h: 720 }
+}
 // Side by side: a large frame for the screen, and a column for the camera with chat below it.
 export const DUO = { x: 32, y: 130, w: 816, h: 459 }
 export const COLUMN = { x: 868, y: 130, w: 380, h: 459 }
 export const CAMERA_WITH_CHAT = 214
 
 export const isWide = (screen) => screen?.videoWidth / screen?.videoHeight > 2
-// Until someone chooses, a game on a very wide screen fills the picture. Games keep the score and
-// names away from the far edges. Other screens stay whole, because text at the side matters.
+// Until someone chooses, a game fills the picture on a very wide screen and in a tall picture.
+// The action is in the middle. Other screens stay whole, because text at the side matters.
 export const fills = (options, screen) =>
-  options.fill ?? (options.kind === 'game' && isWide(screen))
+  options.fill ?? (options.kind === 'game' && (!!options.tall || isWide(screen)))
 
 // Where the screen lands inside a box, and how much of it hangs over the edge to be dragged.
-export function view(screen, options, box = FULL) {
+export function view(screen, options, box = screenBox(options)) {
   const { videoWidth, videoHeight } = screen
   const fit = fills(options, screen) ? Math.max : Math.min
   const zoom = Math.min(3, Math.max(1, Number(options.screenZoom) || 1))
@@ -54,7 +63,7 @@ export function view(screen, options, box = FULL) {
 let haze,
   soft,
   hazed = 0
-function paintHaze(ctx, screen) {
+function paintHaze(ctx, screen, { w, h }) {
   if (typeof OffscreenCanvas === 'undefined') return
   haze ??= new OffscreenCanvas(16, 9).getContext('2d')
   soft ??= new OffscreenCanvas(160, 90).getContext('2d')
@@ -70,9 +79,9 @@ function paintHaze(ctx, screen) {
   }
   ctx.save()
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(soft.canvas, 0, 0, 1280, 720)
+  ctx.drawImage(soft.canvas, 0, 0, w, h)
   ctx.fillStyle = '#0a0d14b0'
-  ctx.fillRect(0, 0, 1280, 720)
+  ctx.fillRect(0, 0, w, h)
   ctx.restore()
 }
 
@@ -113,7 +122,7 @@ function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
   ctx.restore()
 }
 
-function paintLabel(ctx, options, right) {
+function paintLabel(ctx, options, right, y = 612) {
   ctx.save()
   ctx.font = '600 28px "Segoe UI", Arial'
   const label = options.brand || 'Live session'
@@ -121,12 +130,12 @@ function paintLabel(ctx, options, right) {
   const x = right ? 1240 - width : 40
   ctx.fillStyle = '#0a111bee'
   ctx.beginPath()
-  ctx.roundRect(x, 612, width, 68, 12)
+  ctx.roundRect(x, y, width, 68, 12)
   ctx.fill()
   ctx.fillStyle = palettes[options.theme || 'Tide'][3]
-  ctx.fillRect(x + 14, 630, 5, 32)
+  ctx.fillRect(x + 14, y + 18, 5, 32)
   ctx.fillStyle = 'white'
-  ctx.fillText(label, x + 32, 655, width - 46)
+  ctx.fillText(label, x + 32, y + 43, width - 46)
   ctx.restore()
 }
 
@@ -148,7 +157,7 @@ function paintScreen(ctx, screen, options, box, radius) {
 }
 
 function paintDuo(ctx, screen, camera, options) {
-  ctx.drawImage(backdrop(options.theme || 'Tide'), 0, 0, 1280, 720)
+  paintBackdrop(ctx, options.theme || 'Tide', options)
   ctx.fillStyle = '#05081073'
   ctx.fillRect(0, 0, 1280, 720)
   paintScreen(ctx, screen, options, DUO, 18)
@@ -176,16 +185,18 @@ function paintSampleChat(ctx, { x, y, w, h }) {
 }
 
 function paintLayout(ctx, media, options, layout, designing) {
-  if (layout.background === 'Blur' && media.screen?.videoWidth) paintHaze(ctx, media.screen)
+  const frame = frameOf(options)
+  const [px, py] = [frame.w / 100, frame.h / 100]
+  if (layout.background === 'Blur' && media.screen?.videoWidth) paintHaze(ctx, media.screen, frame)
   else if (layout.background.startsWith('#')) {
     ctx.fillStyle = layout.background
-    ctx.fillRect(0, 0, 1280, 720)
+    ctx.fillRect(0, 0, frame.w, frame.h)
   } else {
     const theme = palettes[layout.background] ? layout.background : 'Tide'
-    ctx.drawImage(backdrop(theme), 0, 0, 1280, 720)
+    paintBackdrop(ctx, theme, options)
   }
   for (const piece of layout.pieces) {
-    const box = { x: piece.x * 12.8, y: piece.y * 7.2, w: piece.w * 12.8, h: piece.h * 7.2 }
+    const box = { x: piece.x * px, y: piece.y * py, w: piece.w * px, h: piece.h * py }
     const radius = piece.shape === 'Circle' ? box.w / 2 : piece.shape === 'Square' ? 0 : 18
     const source = media[piece.kind]
     if (piece.kind === 'screen' && source?.videoWidth)
@@ -217,10 +228,11 @@ function paintLayout(ctx, media, options, layout, designing) {
 }
 
 function paintScene(ctx, media, options, designing) {
-  const scene = options.scene
+  const { scene, tall } = options
+  const { w: width, h: height } = frameOf(options)
   const ready = (source) => (source?.videoWidth ? source : null)
   ctx.fillStyle = '#101216'
-  ctx.fillRect(0, 0, 1280, 720)
+  ctx.fillRect(0, 0, width, height)
   if (isCard(scene)) {
     if (typeof document !== 'undefined') paintSlate(ctx, options)
     return
@@ -229,20 +241,27 @@ function paintScene(ctx, media, options, designing) {
   if (layout) return paintLayout(ctx, media, options, layout, designing)
   const screen = scene === 'camera' ? null : ready(media.screen)
   const camera = scene === 'screen' ? null : ready(media.camera)
+  if (tall && screen) {
+    paintHaze(ctx, screen, { w: width, h: height })
+    paintScreen(ctx, screen, options, screenBox(options, !!camera), 0)
+    if (camera) paintCamera(ctx, camera, options, TALL_CAMERA, 0)
+    if (options.lower) paintLabel(ctx, options, false, camera ? 312 : 912)
+    return
+  }
   if (scene === 'duo' && screen && camera) return paintDuo(ctx, screen, camera, options)
   if (screen) {
     const { x, y, w, h } = view(screen, options)
-    if (w < 1270 || h < 710) paintHaze(ctx, screen)
+    if (w < 1270 || h < 710) paintHaze(ctx, screen, { w: width, h: height })
     ctx.drawImage(screen, x, y, w, h)
   } else if (!camera) {
     const glow = ctx.createRadialGradient(640, 680, 20, 640, 520, 760)
     glow.addColorStop(0, '#22355f')
     glow.addColorStop(1, '#11161e')
     ctx.fillStyle = glow
-    ctx.fillRect(0, 0, 1280, 720)
+    ctx.fillRect(0, 0, width, height)
   }
-  if (camera && !screen) paintCamera(ctx, camera, options, FULL, 0)
-  if (options.lower) paintLabel(ctx, options, camera && screen && options.x < 0.5)
+  if (camera && !screen) paintCamera(ctx, camera, options, { x: 0, y: 0, w: width, h: height }, 0)
+  if (options.lower) paintLabel(ctx, options, camera && screen && options.x < 0.5, tall ? 912 : 612)
   if (camera && screen) {
     const { left: x, top: y, w, h } = bounds(options)
     paintCamera(ctx, camera, options, { x, y, w, h }, options.shape === 'Circle' ? w / 2 : 20)

@@ -1,6 +1,7 @@
 import { AppWindow, Gamepad2, MessageCircle, Palette, Plus } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { kinds } from '../studio/scenes.mjs'
+import { fitting } from '../media/layouts.mjs'
+import { kinds, sceneHint, sceneName, sceneOrder } from '../studio/scenes.mjs'
 import { ScenePreview } from './ScenePreview'
 import { Segments } from './Segments'
 
@@ -22,8 +23,11 @@ export function SceneShelf({
   const { options, live } = rest
   const row = useRef(null)
   const list = [
-    ...Object.entries(kinds[options.kind].scenes),
-    ...options.custom.map(({ id, name }) => [id, [name, 'Made by you']]),
+    ...sceneOrder(options.kind, options.tall).map((id) => [
+      id,
+      [sceneName(options.kind, id), sceneHint(options.kind, id, options.tall)],
+    ]),
+    ...fitting(options).map(({ id, name }) => [id, [name, 'Made by you']]),
   ]
   // A scene that was just made can be past the edge.
   useEffect(() => {
