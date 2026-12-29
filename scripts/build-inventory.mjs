@@ -13,7 +13,7 @@ const programs = {
     'desktop/broadcast/broadcaster.cpp',
     [
       ...['d3d11', 'dxgi', 'd3dcompiler', 'mfplat', 'mf', 'mfreadwrite', 'mfuuid', 'ole32'],
-      ...['oleaut32', 'uuid', 'avrt', 'runtimeobject', 'strmiids', 'gdi32'],
+      ...['oleaut32', 'uuid', 'avrt', 'runtimeobject', 'strmiids', 'gdi32', 'user32'],
     ],
   ],
 }
