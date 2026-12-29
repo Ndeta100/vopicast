@@ -1,0 +1,72 @@
+{
+  "name": "vopicast",
+  "version": "0.2.0",
+  "private": true,
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "next dev --webpack -H 127.0.0.1 -p 5310",
+    "build": "next build --webpack",
+    "start": "npm run preview && electron .",
+    "preview": "node scripts/preview-build.mjs && node scripts/build-capture.mjs",
+    "test": "npm run preview && node --test tests/*.test.mjs",
+    "smoke": "electron tests/smoke.cjs",
+    "switch": "electron tests/switch-test.cjs",
+    "format": "prettier --write app desktop integrations scripts tests",
+    "package": "npm run preview && electron-builder --win --publish never",
+    "recovery": "electron tests/recovery.cjs",
+    "independent": "electron tests/independent.cjs",
+    "sync": "electron tests/sync.cjs",
+    "headset": "electron tests/headset.cjs",
+    "colour": "electron tests/colour.cjs",
+    "hdr": "electron tests/hdr.cjs",
+    "closing": "electron tests/closing.cjs",
+    "soak": "electron tests/soak.cjs",
+    "fallback": "electron tests/fallback.cjs",
+    "congestion": "electron tests/congestion.cjs",
+    "game": "electron tests/game.cjs",
+    "devices": "electron tests/devices.cjs",
+    "first-stream": "electron tests/first-stream.cjs",
+    "youtube": "electron tests/youtube-trip.cjs",
+    "motion": "electron tests/motion.cjs",
+    "scenes": "electron tests/scenes.cjs",
+    "talk": "electron tests/talk.cjs",
+    "editor": "electron tests/editor.cjs",
+    "echo": "electron tests/echo.cjs",
+    "usage": "electron tests/usage.cjs",
+    "fullscreen": "electron tests/exclusive.cjs && electron tests/black.cjs",
+    "extras": "npm run preview && electron tests/extras.cjs && electron tests/assistant-live.cjs && electron tests/plans.cjs",
+    "packaged": "node tests/packaged.mjs",
+    "package:store": "npm run preview && electron-builder --win appx --publish never",
+    "crash": "electron tests/crash.cjs"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.3.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "lucide-react": "^1.96.0",
+    "next": "16.5.3",
+    "openai": "^7.82.1",
+    "prettier": "^3.10.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "rolldown": "1.6.0",
+    "zod": "^4.6.7"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "semi": false,
+    "printWidth": 100
+  },
+  "description": "The streaming studio you do not have to learn",
+  "author": "Vopiqo",
+  "license": "GPL-3.0-only",
+  "homepage": "https://calculatorsuniverse.com/vopicast",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ndeta100/vopicast.git"
+  }
+}

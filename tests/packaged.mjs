@@ -1,0 +1,61 @@
+// Opens the packaged app, not the source code, and checks that its window works.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+const folder = path.resolve(process.argv[2] || 'dist/win-unpacked')
+const inside = path.join(folder, 'resources', 'app')
+for (const file of [
+  'node_modules/ffmpeg-static/ffmpeg.exe',
+  'build/screen-helper.exe',
+  'build/Vopicast.mcpb',
+])
+  assert(existsSync(path.join(inside, file)), file + ' is missing')
+console.log('Libraries inside:', readdirSync(path.join(inside, 'node_modules')).join(', '))
+
+const port = 9471
+const profile = mkdtempSync(path.join(os.tmpdir(), 'vopicast-packaged-'))
+const app = spawn(
+  path.join(folder, 'Vopicast.exe'),
+  ['--remote-debugging-port=' + port, '--user-data-dir=' + profile],
+  { stdio: 'ignore' },
+)
+const wait = (n) => new Promise((resolve) => setTimeout(resolve, n))
+try {
+  let page
+  for (let i = 0; i < 100 && !page; i++) {
+    await wait(300)
+    const list = await fetch(`http://127.0.0.1:${port}/json`)
+      .then((answer) => answer.json())
+      .catch(() => [])
+    page = list.find(({ type, url }) => type === 'page' && url.includes('Vopicast.html'))
+  }
+  assert(page, 'The window did not open')
+  const socket = new WebSocket(page.webSocketDebuggerUrl)
+  await new Promise((resolve) => (socket.onopen = resolve))
+  const run = (expression) =>
+    new Promise((resolve) => {
+      socket.onmessage = ({ data }) => resolve(JSON.parse(data).result.result.value)
+      socket.send(
+        JSON.stringify({
+          id: 1,
+          method: 'Runtime.evaluate',
+          params: { expression, returnByValue: true, userGesture: true },
+        }),
+      )
+    })
+  await wait(2000)
+  const press = (name) =>
+    run(
+      `(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim()===${JSON.stringify(name)});b?.click();return !!b})()`,
+    )
+  assert(await press('Go live'), 'Go live is missing')
+  await wait(500)
+  assert.equal(await run("document.querySelector('dialog.stream').open"), true)
+  console.log('The packaged app opens and works')
+} finally {
+  app.kill()
+}
+process.exit(0)

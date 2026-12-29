@@ -1,0 +1,20 @@
+node_modules/
+.next/
+out/
+build/
+Vopicast.html
+*.zip
+*.exe
+*.appx
+*.webm
+
+dist/
+*.flv
+Rehearsal.md
+
+# Local verification artifacts
+verification/
+
+# Google's file for Continue with YouTube. Google does not allow it in public code.
+youtube-app.json
+client_secret*.json

@@ -1,0 +1,233 @@
+/* The scene shelf. Only opacity and transform move, so it costs a stream nothing. */
+.sceneShelf,
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shade);
+}
+.sceneShelf {
+  --tall: clamp(56px, 11.5vh, 132px);
+  padding: 11px 14px 12px;
+  border-radius: 16px;
+}
+.sceneShelf .kinds {
+  width: min(390px, 46%);
+  margin-right: auto;
+  margin-left: 8px;
+}
+.kinds button {
+  min-height: 28px;
+  gap: 7px;
+  font-size: 12.5px;
+}
+.kinds svg {
+  width: 15px;
+  height: 15px;
+}
+.scenes {
+  display: grid;
+  grid-template-columns: repeat(var(--cards), minmax(118px, calc(var(--tall) * 16 / 9)));
+  justify-content: space-between;
+  gap: 12px;
+  /* Room for the ring and the lift, which scrolling would otherwise cut off. */
+  margin: 5px -6px -6px;
+  padding: 6px;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.scenes button {
+  min-width: 0;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  animation: rise 0.36s calc(var(--i) * 35ms) var(--ease) backwards;
+}
+.scenes button:not(:disabled):hover {
+  background: none;
+}
+.scenes span {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scenes small {
+  display: block;
+  margin-top: 1px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.thumbnail {
+  position: relative;
+  aspect-ratio: 16/9;
+  border-radius: 11px;
+  background: #18223c;
+  box-shadow: 0 0 0 1px var(--line);
+  transition: transform 0.28s var(--spring);
+}
+.thumbnail canvas {
+  height: 100%;
+  border-radius: inherit;
+}
+/* The ring fades and settles instead of jumping from one picture to the next. */
+.thumbnail::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--blue);
+  border-radius: 15px;
+  opacity: 0;
+  transform: scale(0.95);
+  transition:
+    opacity 0.18s,
+    transform 0.32s var(--spring);
+}
+.scenes button:not(:disabled):hover .thumbnail {
+  transform: translateY(-3px);
+}
+.scenes button[aria-pressed='true'] .thumbnail::after {
+  opacity: 1;
+  transform: none;
+}
+.scenes button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.scenes button:has(.onairTag) .thumbnail::after {
+  border-color: var(--live);
+}
+kbd,
+.onairTag {
+  position: absolute;
+  top: 6px;
+  font: 650 11px/19px var(--font);
+  color: white;
+  border-radius: 6px;
+}
+kbd {
+  right: 6px;
+  min-width: 20px;
+  text-align: center;
+  background: #0b0e15cc;
+}
+[aria-pressed='true'] kbd {
+  background: var(--blue);
+}
+.onairTag {
+  left: 6px;
+  padding: 0 7px;
+  background: var(--live);
+  animation: pop 0.4s var(--spring);
+}
+
+/* Said on the picture itself, because that is where people look. */
+.heard {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 16px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 120px);
+  padding: 7px 7px 7px 15px;
+  font-weight: 620;
+  color: #2a1a00;
+  background: linear-gradient(135deg, #ffdb8f, #ffb84d);
+  border-radius: 14px;
+  box-shadow: 0 12px 36px #0009;
+  animation: rise 0.4s var(--spring);
+}
+.heard button {
+  min-height: 32px;
+  color: white;
+  background: #22180a;
+  border-color: transparent;
+}
+.heard button:not(:disabled):hover {
+  background: #3d2c14;
+}
+
+/* Menus drawn by the app instead of Windows. */
+select,
+select::picker(select) {
+  appearance: base-select;
+}
+select {
+  align-items: center;
+  gap: 8px;
+}
+select::picker-icon {
+  color: var(--sub);
+  scale: 0.8;
+  transition: rotate 0.2s var(--ease);
+}
+select:open::picker-icon {
+  rotate: 180deg;
+}
+select::picker(select) {
+  margin-top: 6px;
+  padding: 5px;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--rail);
+  border-radius: 13px;
+  box-shadow: var(--lift);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 0.14s,
+    transform 0.22s var(--ease),
+    overlay 0.22s allow-discrete,
+    display 0.22s allow-discrete;
+}
+select:open::picker(select) {
+  opacity: 1;
+  transform: none;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+option {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+}
+option:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--over);
+}
+option:checked {
+  color: var(--accent);
+}
+option::checkmark {
+  order: 1;
+  margin-left: auto;
+}
+
+.sceneShelf .keys {
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  order: 1;
+}
+.sceneShelf .keys kbd {
+  position: static;
+  display: inline-block;
+  min-width: 0;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: inherit;
+  font-size: 10.5px;
+}
+@media (max-width: 1300px) {
+  .sceneShelf .keys {
+    display: none;
+  }
+}

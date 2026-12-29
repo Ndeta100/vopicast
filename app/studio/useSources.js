@@ -1,0 +1,335 @@
+import { useEffect, useRef, useState } from 'react'
+import { cameraSettings, micSettings, pcSound, realDevice } from '../media/devices.mjs'
+import { watchForBlack } from '../media/black.mjs'
+import { followScreen } from '../media/converted.mjs'
+import { findLayout, sourcesOf } from '../media/layouts.mjs'
+import { fills, isWide, sceneAfterLoss } from '../media/scene.mjs'
+import { labels } from './options.mjs'
+
+// Wireless headsets drop out for a moment. Wait this long for the same one to come back.
+const RETURN_MS = 60000
+
+const stopTracks = (stream) => stream?.getTracks().forEach((track) => track.stop())
+export function closeSource(item) {
+  if (!item) return
+  item.unwatch?.()
+  item.helper?.stop()
+  stopTracks(item.srcObject)
+  stopTracks(item.sound)
+}
+
+// Camera, microphone and screen: turning them on and off, replacing them and noticing when they fail.
+export function useSources({
+  options,
+  update,
+  fps,
+  desktop,
+  audio,
+  mixer,
+  say,
+  scene,
+  setScene,
+  fit,
+  busy,
+  onGame,
+}) {
+  const media = useRef({})
+  // Without its sound a game stream feels broken, so games share it unless the person says no.
+  const wantSound = useRef(false)
+  wantSound.current = options.pcSound ?? options.kind === 'game'
+  const lostMic = useRef(null)
+  const latest = useRef(null)
+  const [active, setActive] = useState({})
+  const [pending, setPending] = useState('')
+  const [devices, setDevices] = useState([])
+  const [gameOpen, setGameOpen] = useState(false)
+  const [items, setItems] = useState(null)
+  const [sourceName, setSourceName] = useState('')
+
+  const refresh = () =>
+    navigator.mediaDevices
+      ?.enumerateDevices()
+      .then(setDevices)
+      .catch(() => {})
+  useEffect(() => {
+    refresh()
+    navigator.mediaDevices?.addEventListener('devicechange', refresh)
+    return () => navigator.mediaDevices?.removeEventListener('devicechange', refresh)
+  }, [])
+  useEffect(() => {
+    const { screen } = media.current
+    desktop?.followFps?.(fps)
+    if (screen && !screen.converted)
+      screen.srcObject
+        .getVideoTracks()[0]
+        .applyConstraints({ frameRate: { ideal: fps, max: fps } })
+        .catch(() => say('Share the screen again to apply the new frame rate.'))
+  }, [fps])
+
+  // Works while sharing too, so nobody has to stop their stream to let viewers hear the game.
+  async function setSound(value) {
+    wantSound.current = value
+    update({ pcSound: value })
+    const item = media.current.screen
+    if (!item) return
+    stopTracks(item.sound)
+    item.sound = null
+    if (value) {
+      try {
+        if (!(await desktop?.again())) return say('Share the screen again to add its sound.')
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: pcSound })
+        stopTracks({ getTracks: () => stream.getVideoTracks() })
+        if (media.current.screen !== item || !wantSound.current) return stopTracks(stream)
+        item.sound = new MediaStream(stream.getAudioTracks())
+      } catch {
+        say('Could not add sound. Share the screen again.')
+      }
+    }
+    hearScreen(item, audio())
+  }
+  function hearScreen(item, mix) {
+    const [track] = item.sound?.getAudioTracks() ?? []
+    mix.attach('screen', item.sound, 0)
+    setActive((prev) => ({ ...prev, sound: !!track }))
+    if (!track) return
+    track.onended = () => {
+      if (media.current.screen !== item || item.sound?.getAudioTracks()[0] !== track) return
+      mix.attach('screen')
+      setActive((prev) => ({ ...prev, sound: false }))
+      say('Game sound stopped. Turn it on again in Sources.')
+    }
+  }
+
+  function disable(id) {
+    closeSource(media.current[id])
+    if (id === 'screen') setGameOpen(false)
+    delete media.current[id]
+    mixer.current?.attach(id)
+    setActive((prev) => ({ ...prev, [id]: false, ...(id === 'screen' ? { sound: false } : {}) }))
+    const remaining = media.current.screen || media.current.camera
+    const running = busy()
+    setScene((now) => {
+      const layout = findLayout(latest.current.options, now)
+      if (!layout) return sceneAfterLoss(id, now, remaining, running)
+      // An own scene stays while any of its sources, or only its words, can be seen.
+      const needs = sourcesOf(layout)
+      const left = !needs.length || needs.some((source) => media.current[source])
+      return sceneAfterLoss(id, now, left, running)
+    })
+  }
+
+  // Ask for one device and wait until it really delivers a picture.
+  async function capture(id, deviceId) {
+    const video = {
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+      frameRate: { ideal: fps, max: fps },
+    }
+    const request =
+      id === 'camera'
+        ? { video: cameraSettings(options) }
+        : { audio: micSettings(deviceId ? { ...options, micId: deviceId } : options) }
+    const stream =
+      id === 'screen'
+        ? await navigator.mediaDevices.getDisplayMedia({
+            video,
+            audio: wantSound.current && pcSound,
+          })
+        : await navigator.mediaDevices.getUserMedia(request)
+    try {
+      if (id === 'screen') stream.getVideoTracks()[0].contentHint = 'motion'
+      const item = document.createElement('video')
+      item.muted = true
+      item.playsInline = true
+      item.srcObject = stream
+      if (id !== 'mic') await item.play()
+      if (!stream.active) throw Error('Source closed')
+      if (id === 'screen') await prepareScreen(item, stream)
+      return item
+    } catch (error) {
+      stopTracks(stream)
+      throw error
+    }
+  }
+
+  async function prepareScreen(item, stream) {
+    const [track] = stream.getVideoTracks()
+    item.whole = track.getSettings().displaySurface === 'monitor'
+    item.label = track.label
+    item.sound = new MediaStream(stream.getAudioTracks())
+    item.srcObject = new MediaStream([track])
+    await item.play()
+    const current = () => media.current.screen === item
+    item.helper = await followScreen(desktop, fps, {
+      // On an HDR screen the converted picture takes over from the ordinary one.
+      async onTrack(better) {
+        item.converted = true
+        item.srcObject = new MediaStream([better])
+        track.stop()
+        await item.play().catch(() => {})
+      },
+      onClosed: () => item.lost?.(),
+      onGame(open) {
+        if (!current()) return
+        setGameOpen(open)
+        latest.current.onGame(open)
+      },
+    })
+  }
+
+  function watch(id, item, mix) {
+    const stream = item.srcObject
+    const current = () => media.current[id] === item
+    const track = id === 'mic' ? stream.getAudioTracks()[0] : stream.getVideoTracks()[0]
+    track.onended = item.lost = () => {
+      if (!current()) return
+      disable(id)
+      if (id === 'mic' && busy() && item.deviceId) {
+        lostMic.current = { deviceId: item.deviceId, until: Date.now() + RETURN_MS }
+        setTimeout(awaitMic, 1000, lostMic.current)
+        say('Mic disconnected. It turns back on if it returns within a minute.')
+      } else say(labels[id] + ' disconnected. Turn it on again in Sources.')
+    }
+    if (id !== 'screen') return
+    item.unwatch = watchForBlack(item, () => {
+      if (!current()) return
+      if (item.whole)
+        say('Your screen looks black to viewers. Set the game to borderless window mode.')
+      else
+        say('This window looks black to viewers. Some games do that in full screen.', {
+          label: 'Share whole screen',
+          run: () => latest.current.shareDisplay(),
+        })
+    })
+    hearScreen(item, mix)
+  }
+
+  // Only the exact microphone that dropped out comes back, and only while live or recording.
+  // Switching to another one could put a microphone on air that nobody chose.
+  async function awaitMic(lost) {
+    if (lostMic.current !== lost) return
+    if (Date.now() > lost.until || !latest.current.busy()) {
+      lostMic.current = null
+      return
+    }
+    const found = await navigator.mediaDevices.enumerateDevices().catch(() => [])
+    if (lostMic.current !== lost) return
+    if (found.some((d) => d.kind === 'audioinput' && d.deviceId === lost.deviceId)) {
+      if (await latest.current.toggle('mic', { deviceId: lost.deviceId, returning: true })) {
+        say('Mic is connected again.')
+        return
+      }
+    }
+    // A headset is often listed a moment before it can be opened.
+    setTimeout(awaitMic, 1000, lost)
+  }
+
+  // One click from a black game to a picture that works. With several screens, the person picks.
+  async function shareDisplay() {
+    if (!desktop) return toggle('screen', { replace: true })
+    const found = await desktop.list().catch(() => [])
+    const displays = found.filter((source) => source.display)
+    if (displays.length !== 1) return openPicker()
+    desktop.choose(displays[0].index)
+    return toggle('screen', { replace: true, chosen: true })
+  }
+
+  async function openPicker(nextScene) {
+    setPending('screen')
+    try {
+      setItems({ sources: await desktop.list(), nextScene })
+    } catch {
+      say('Could not list screens. Try again.')
+    } finally {
+      setPending('')
+    }
+  }
+
+  // Resolves to true once the source is on.
+  async function toggle(
+    id,
+    { replace = false, chosen = false, nextScene = null, deviceId, returning = false } = {},
+  ) {
+    const lost = lostMic.current
+    if (id === 'mic' && !returning) lostMic.current = null
+    if (!returning) say('')
+    const previous = media.current[id]
+    if (previous && !replace) return disable(id)
+    if (desktop && id === 'screen' && !chosen) return openPicker(nextScene)
+    setPending(id)
+    try {
+      const mix = audio()
+      const item = await capture(id, deviceId)
+      const stream = item.srcObject
+      if (returning && (lostMic.current !== lost || !latest.current.busy())) {
+        stopTracks(stream)
+        return
+      }
+      if (id === 'mic') {
+        lostMic.current = null
+        const known = await navigator.mediaDevices.enumerateDevices().catch(() => [])
+        item.deviceId = realDevice(stream.getAudioTracks()[0].getSettings(), known)
+      }
+      if (id === 'mic') mix.attach(id, stream, 0)
+      if (previous) {
+        closeSource(previous)
+        previous.srcObject = null
+      }
+      if (id === 'screen') setGameOpen(false)
+      media.current[id] = item
+      watch(id, item, mix)
+      if (id === 'screen') setSourceName(item.label || 'Display')
+      if (nextScene) setScene(nextScene)
+      else if (!busy() && scene === 'intro' && id !== 'mic')
+        setScene(id === 'camera' && options.kind === 'talk' ? 'camera' : 'mix')
+      setActive((prev) => ({
+        ...prev,
+        [id]: true,
+        ...(id === 'camera' ? { resolution: item.videoWidth + ' × ' + item.videoHeight } : {}),
+      }))
+      refresh()
+      if (id === 'screen' && isWide(item)) {
+        if (!fills(options, item))
+          say('Your screen is wider than a stream, so viewers see it small.', {
+            label: 'Fill the picture',
+            run: () => fit(true),
+          })
+        else if (options.fill === null)
+          say('Your screen is wider than a stream, so its sides are cut to fill the picture.', {
+            label: 'Show whole screen',
+            run: () => fit(false),
+          })
+      }
+      return true
+    } catch (error) {
+      if (returning) return
+      if (['NotAllowedError', 'AbortError'].includes(error.name))
+        say(previous ? 'Current source unchanged.' : 'Capture canceled or permission denied.')
+      else say(labels[id] + ' unavailable. Check permissions or choose another device.')
+    } finally {
+      setPending('')
+    }
+  }
+
+  function pick(index) {
+    const nextScene = items?.nextScene
+    setItems(null)
+    if (index >= 0) toggle('screen', { replace: true, chosen: true, nextScene })
+  }
+
+  latest.current = { options, busy, toggle, shareDisplay, onGame }
+
+  return {
+    media,
+    active,
+    pending,
+    devices,
+    sound: active.screen ? !!active.sound : wantSound.current,
+    setSound,
+    gameOpen,
+    sourceName,
+    choices: items?.sources,
+    toggle,
+    pick,
+  }
+}

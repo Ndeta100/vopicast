@@ -1,0 +1,402 @@
+/* The conversation. Only opacity and transform move, so the graphics card does the work. */
+.assistantTalk {
+  gap: 10px;
+}
+.talkTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.talkTop > svg {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  color: white;
+  background: var(--brand);
+  border-radius: 10px;
+}
+.talkTop > div:not(.menu) {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.talkTop > .icon {
+  anchor-name: --menu;
+  background: none;
+  border-color: transparent;
+  color: var(--sub);
+}
+.menu {
+  position: fixed;
+  inset: auto;
+  position-anchor: --menu;
+  position-area: bottom span-left;
+  margin: 4px 0;
+  padding: 5px;
+  min-width: 190px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: var(--lift);
+  transform-origin: 100% 0;
+  transition:
+    opacity 0.16s,
+    transform 0.16s var(--ease),
+    overlay 0.16s allow-discrete,
+    display 0.16s allow-discrete;
+}
+.menu:not(:popover-open) {
+  opacity: 0;
+  transform: scale(0.96) translateY(-4px);
+}
+@starting-style {
+  .menu:popover-open {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+.menu button {
+  width: 100%;
+  justify-content: flex-start;
+  background: none;
+  border-color: transparent;
+}
+
+/* What is on right now */
+.now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  background: var(--raised);
+  border-radius: 10px;
+}
+.now b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.now b::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: var(--sub);
+  border-radius: 50%;
+}
+.now:not([data-live='']) b::before {
+  background: var(--live);
+}
+.now span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sub);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.now svg {
+  width: 15px;
+  height: 15px;
+  color: var(--positive);
+}
+.now svg[data-is='off'] {
+  color: var(--sub);
+  opacity: 0.6;
+}
+.now svg[data-is='muted'] {
+  color: var(--caution);
+}
+
+/* Lines */
+.lines {
+  position: relative;
+  flex: 1;
+  min-height: 90px;
+  display: flex;
+}
+.assistantTalk .lines ul {
+  gap: 12px;
+  padding-block: 4px 8px;
+  scrollbar-gutter: stable;
+  margin-right: -14px;
+}
+.assistantTalk .lines ul > li {
+  flex-shrink: 0;
+  animation: arrive 0.36s var(--ease) backwards;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.assistantTalk .me {
+  align-self: flex-end;
+  max-width: 86%;
+  padding: 8px 13px;
+  color: white;
+  white-space: pre-wrap;
+  background: var(--blue);
+  border-radius: 16px 16px 5px;
+}
+.assistantTalk .assistant {
+  white-space: pre-wrap;
+}
+.assistantTalk .assistant b {
+  color: inherit;
+}
+.assistantTalk .assistant span {
+  animation: appear 0.4s ease-out backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.assistantTalk .problem {
+  padding: 10px 12px;
+  color: var(--caution);
+  background: var(--raised);
+  border-radius: 12px;
+}
+.problem .link {
+  display: block;
+  margin-top: 4px;
+}
+.assistantTalk .question {
+  padding: 13px;
+  background: var(--active);
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+}
+.question p {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 560;
+}
+.question .row {
+  margin-top: 11px;
+}
+.question .row button {
+  flex: 1;
+}
+.latest {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  margin-left: -17px;
+  background: var(--over);
+  border-radius: 50%;
+  box-shadow: var(--lift);
+  animation: arrive 0.2s var(--ease);
+}
+.thinking {
+  display: flex;
+  gap: 5px;
+  padding: 7px 2px;
+}
+.thinking i {
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: breathe 1.3s ease-in-out infinite;
+}
+.thinking i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.thinking i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+@keyframes breathe {
+  0%,
+  70%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  35% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* What the assistant did. Several in a row read as one list. */
+.assistantTalk .action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 7px 11px 7px 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  background: var(--raised);
+  border-radius: 12px;
+}
+.assistantTalk .action + .action {
+  margin-top: -8px;
+}
+.glyph {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--active);
+  border-radius: 9px;
+}
+.glyph.off {
+  color: var(--sub);
+  background: var(--over);
+}
+.glyph svg {
+  width: 16px;
+  height: 16px;
+}
+.what {
+  flex: 1;
+  min-width: 0;
+  font-weight: 560;
+}
+.what small {
+  display: block;
+  font-weight: 400;
+}
+.action output {
+  max-width: 45%;
+  color: var(--ink);
+  text-align: right;
+}
+.action canvas {
+  width: 78px;
+  height: auto;
+  border-radius: 7px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.action canvas.drawn {
+  opacity: 1;
+}
+.mark {
+  width: 16px;
+  height: 16px;
+  color: var(--positive);
+  stroke-width: 2.4;
+  animation: tick 0.3s var(--spring);
+}
+@keyframes tick {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+[data-state='failed'] :is(.mark, .glyph) {
+  color: var(--caution);
+}
+.spin {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--rail);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: turn 0.8s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Suggestions */
+.hello h3 {
+  margin: 6px 0 3px;
+  padding: 0;
+  border: 0;
+  font-size: 17px;
+}
+.ideas {
+  display: grid;
+  gap: 7px;
+}
+.hello .ideas {
+  margin-top: 14px;
+}
+.ideas button {
+  min-height: 42px;
+  height: auto;
+  padding: 8px 12px;
+  gap: 10px;
+  justify-content: flex-start;
+  font-weight: 500;
+  white-space: normal;
+  text-align: left;
+  border-radius: 12px;
+}
+.ideas svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.ideas.chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0 -14px;
+  padding: 2px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ideas.chips button {
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 4px 10px;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 15px;
+}
+
+/* Where you type */
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.composer:focus-within {
+  border-color: var(--accent);
+}
+.composer textarea {
+  field-sizing: content;
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  max-height: 128px;
+  padding: 7px 8px;
+  font: inherit;
+  line-height: 20px;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: 0;
+  resize: none;
+  scrollbar-width: thin;
+}
+.composer textarea::placeholder {
+  color: var(--sub);
+}
+.composer .icon {
+  width: 34px;
+  min-height: 34px;
+  flex-shrink: 0;
+  border-radius: 11px;
+}

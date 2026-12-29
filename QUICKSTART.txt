@@ -1,0 +1,75 @@
+VOPICAST   /   Windows x64 preview
+
+With the ZIP, extract all of it into its own folder, then open Vopicast.exe.
+This beta is unsigned, so Windows may ask before opening it.
+
+1. Pick what you are making: a game, talking to camera or showing
+   your screen. You can also turn on each source yourself. Set quality before enabling sources.
+   Start at 1080p 30 fps. Use 720p 30 fps if playback stutters.
+2. Use Customize to edit your opening and break cards. Press 1 to 5 to switch available scenes while Vopicast has focus. Both cards mute your microphone and PC sound.
+   Select your microphone in Settings. Turn it on and check the meter.
+   Use headphones. System audio can include notifications from all apps.
+3. Record a short clip. Stop recording, then play the MP4 file.
+4. To broadcast, set up a private event on your streaming platform.
+   Choose Go live, pick your platform and paste your stream key.
+   Choose Other to enter a server address. Prefer RTMPS.
+   Start stream can publish immediately. Confirm reception on your platform.
+5. Switch screen keeps your current feed until another window starts.
+   Leave shared windows visible. Some covered windows can show blank video.
+   Take a break hides the picture and silences both channels. Returning
+   restores the previous levels. Stop output ends the stream.
+
+EXTRAS
+
+Under Extras, press Logo to pick a picture or Music to pick a song. Music
+plays on the opening and break cards while you stream or record.
+Open Chat and type your Twitch channel name to see chat. No sign-in needed.
+Subs, gifts, cheers and raids appear as alerts. Press Test to see one.
+
+ASSISTANT
+
+Open Assistant and choose Continue with ChatGPT to use your ChatGPT plan, or
+Connect my Claude app to use your Claude plan from the Claude app. Then type
+what you want, such as: turn on my camera and mic. It cannot start a stream
+by itself, and it asks before ending one. Your picture, sound and stream key
+are not sent. You can also use an API key, which costs money per question.
+
+SAFETY
+
+Only remember a destination
+on a personal Windows account. Other users of that account can use it.
+Do not share process listings since they can include the stream key.
+
+Settings offers automatic hardware detection. Vopicast reconnects up to
+three times per outage. Inside a game, hold Ctrl+Shift and press F with the
+number on the scene, such as F5. Ctrl+Shift+F10 mutes the microphone.
+You can record while streaming. Use the sun or moon button to change theme.
+Verify your own inputs, upload and stream privacy before a public show.
+
+GAMING CHECKLIST
+
+Choose 1080p60 if your service accepts 8 Mbps video and you have upload
+headroom. Open Settings and choose Can this PC handle. Vopicast encodes
+on the graphics card and changes to the processor if that fails.
+
+Choose your game window or your whole screen. Fullscreen games work too.
+If viewers would see black, Vopicast tells you: click Share whole screen.
+Still black? Set the game to borderless window mode in its video settings.
+Game sound is on for games. It also picks up calls, music and
+notifications. Untick it under Sources at any time. Windows HDR can stay on.
+
+Use Settings > Devices & voice to select the microphone and camera.
+Test camera and mic locally. Turn on voice cleanup for speech and enable
+Lower game audio while speaking if game effects mask your voice.
+The camera zoom slider appears when Camera is on. Click its value to reset.
+Digital zoom crops the original picture. It cannot add optical detail.
+
+SENDING means your picture is leaving this PC. Open YouTube or Facebook from
+Vopicast and press Go live there if it asks. Then click Yes, I'm live.
+
+Watching your own stream on this PC? Mute that page, or use headphones.
+If your mic picks up your stream, Vopicast mutes the mic and tells you.
+
+Record and listen to a clip before going live. Check for clear speech,
+game sound, a visible camera and smooth motion during a busy game scene.
+Use 1080p30 or 720p30 if output stutters or your connection struggles.

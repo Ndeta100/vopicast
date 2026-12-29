@@ -1,0 +1,309 @@
+/* Sources and sound */
+aside {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.tabs button {
+  min-height: 32px;
+  padding: 0 6px;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--sub);
+  background: none;
+  border-color: transparent;
+  border-radius: 9px;
+}
+.tabs button[aria-selected='true'] {
+  color: var(--ink);
+  background: var(--over);
+}
+.tabs svg {
+  width: 15px;
+  height: 15px;
+}
+.tabs b {
+  min-width: 18px;
+  padding: 0 5px;
+  font: 650 11px/18px var(--font);
+  color: white;
+  background: var(--blue);
+  border-radius: 9px;
+}
+.tab {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+.panel > .line {
+  height: 28px;
+}
+.panel > .line > svg {
+  color: var(--sub);
+  margin-right: 9px;
+}
+.source {
+  justify-content: flex-start;
+  min-height: 47px;
+  padding: 0 12px;
+  gap: 12px;
+  border-radius: 12px;
+}
+.source > svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 9px;
+  color: var(--sub);
+  background: var(--over);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.source[aria-pressed='true'] {
+  background: var(--active);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.source[aria-pressed='true'] > svg {
+  color: white;
+  background: var(--blue);
+}
+.source em {
+  margin-left: auto;
+  font-weight: 400;
+}
+.source i {
+  width: 36px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--rail);
+  transition: background 0.2s;
+}
+.source i:after {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0005;
+  transition: transform 0.22s var(--ease);
+}
+.source[aria-pressed='true'] i {
+  background: var(--blue);
+}
+.source[aria-pressed='true'] i:after {
+  transform: translateX(16px);
+}
+.switch svg:last-child {
+  margin-left: auto;
+}
+.sound {
+  padding: 2px 3px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.cameraZoom {
+  padding: 0 3px;
+  font-size: 13px;
+}
+.cameraZoom button {
+  min-height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.channel {
+  display: grid;
+  gap: 7px;
+}
+.channel + .channel {
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+}
+.channel .line {
+  gap: 7px;
+  font-weight: 520;
+}
+.channel .icon {
+  width: 30px;
+  min-height: 30px;
+}
+.channel output {
+  margin-left: auto;
+}
+.channel output.hot {
+  color: var(--danger);
+  font-weight: 650;
+}
+.channel small {
+  min-width: 46px;
+  text-align: right;
+}
+.meter {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--rail);
+}
+/* A transform keeps the moving meter off the layout and paint path. */
+.meter div {
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 80ms linear;
+  background: #43d3a5;
+}
+.meter div.warm {
+  background: #ffcf5c;
+}
+.meter div.hot {
+  background: #ff5a70;
+}
+.mutedNote {
+  padding: 8px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--sub);
+  background: var(--raised);
+  border-radius: 9px;
+}
+
+/* Logo and music */
+.extra {
+  display: grid;
+  gap: 8px;
+  padding: 0 3px 4px;
+}
+.extra :is(select, span) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.extra button {
+  min-height: 34px;
+}
+
+/* Connecting chat or the assistant */
+.welcome {
+  align-items: stretch;
+  text-align: center;
+  padding: 26px 20px;
+}
+.welcome > svg {
+  align-self: center;
+  width: 46px;
+  height: 46px;
+  padding: 12px;
+  color: white;
+  background: linear-gradient(145deg, #35c3ff, #2b6cf6 60%, #5b45e0);
+  border-radius: 15px;
+}
+.welcome h2 {
+  font-size: 17px;
+}
+.welcome form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.welcome small {
+  margin-top: -4px;
+}
+.welcome .chatgpt {
+  color: white;
+  background: #000;
+  border-color: #ffffff30;
+}
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 9px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.welcome .row button {
+  flex: 1;
+}
+.welcome button.link {
+  justify-content: center;
+}
+.panel button[aria-pressed='true']:not(.source) {
+  color: var(--accent);
+  background: var(--active);
+  border-color: var(--accent);
+}
+.panel [role='alert'] {
+  color: var(--danger);
+}
+/* Chat */
+.talk {
+  flex: 1;
+  min-height: 0;
+}
+.talk h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.talk ul {
+  flex: 1;
+  min-height: 90px;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  user-select: text;
+}
+.talk li {
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.talk li b {
+  color: var(--accent);
+  font-weight: 640;
+}
+.talk .note {
+  color: var(--sub);
+}
+.talk .event {
+  padding: 10px 12px;
+  background: var(--active);
+  border-radius: 12px;
+}
+.talk .event p {
+  margin: 3px 0 9px;
+}
+.talk label {
+  font-size: 13px;
+}

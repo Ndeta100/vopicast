@@ -1,0 +1,88 @@
+import { findLayout, sourcesOf } from './layouts.mjs'
+import { isCard, paint } from './scene.mjs'
+
+// Scenes melt into each other. The last picture is kept once, on the graphics card.
+const FADE = 260
+let shown = '',
+  before = null,
+  fadeFrom = -FADE
+function remember(canvas, scene) {
+  if (shown && shown !== scene && typeof OffscreenCanvas !== 'undefined') {
+    before ??= new OffscreenCanvas(canvas.width, canvas.height)
+    if (before.width !== canvas.width)
+      Object.assign(before, { width: canvas.width, height: canvas.height })
+    before.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0)
+    fadeFrom = performance.now()
+  }
+  shown = scene
+}
+
+// Follow the video source instead of sampling it with an independent timer.
+// The watchdog takes over when a source is slower than the target, such as a still slide.
+export function renderProgram(canvas, media, options, width, fps, output, drawn, overlay) {
+  // Always on the graphics card. Elsewhere the encoder would add contrast to the picture.
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false })
+  remember(canvas, options.scene)
+  ctx.setTransform(width / 1280, 0, 0, width / 1280, 0, 0)
+  const layout = findLayout(options, options.scene)
+  const source = isCard(options.scene)
+    ? null
+    : layout
+      ? sourcesOf(layout)
+          .map((id) => media[id])
+          .find(Boolean)
+      : options.scene === 'camera'
+        ? media.camera
+        : media.screen || media.camera
+  const period = 1000 / fps
+  let last = 0,
+    callback,
+    watchdog
+  function draw() {
+    paint(ctx, media, options, overlay)
+    const age = performance.now() - fadeFrom
+    if (age < FADE) {
+      ctx.globalAlpha = 1 - age / FADE
+      ctx.drawImage(before, 0, 0, 1280, 720)
+      ctx.globalAlpha = 1
+    }
+    drawn?.()
+    last = performance.now()
+  }
+  draw()
+  if (!output && !source && !overlay?.moving) {
+    // A still card only needs drawing until the change has finished.
+    if (performance.now() - fadeFrom >= FADE) return
+    const melt = setInterval(() => {
+      if (performance.now() - fadeFrom >= FADE) clearInterval(melt)
+      draw()
+    }, period)
+    return () => clearInterval(melt)
+  }
+  if (source?.requestVideoFrameCallback) {
+    let target = 0,
+      previous,
+      misses = 0
+    function next(now) {
+      if (previous !== undefined && now - previous <= period * 1.6) misses = 0
+      previous = now
+      // One late frame is jitter. Repeated misses mean the watchdog sets the pace.
+      if (misses < 2 && now + 1 >= target) {
+        draw()
+        target = target && now - target < period ? target + period : now + period
+      }
+      callback = source.requestVideoFrameCallback(next)
+    }
+    callback = source.requestVideoFrameCallback(next)
+    watchdog = setInterval(() => {
+      if (performance.now() - last > period * (misses < 2 ? 1.6 : 0.5)) {
+        misses++
+        draw()
+      }
+    }, period)
+  } else watchdog = setInterval(draw, period)
+  return () => {
+    clearInterval(watchdog)
+    if (callback !== undefined) source.cancelVideoFrameCallback(callback)
+  }
+}

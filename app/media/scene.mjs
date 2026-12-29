@@ -1,0 +1,250 @@
+import { findLayout, fitWords } from './layouts.mjs'
+import { cameraLight } from './light.mjs'
+import { paintOverlay } from './overlay.mjs'
+import { backdrop, cards, paintSlate, palettes } from './slates.mjs'
+
+export const isCard = (scene) => Object.hasOwn(cards, scene)
+export function bounds({ x, y, size, shape }) {
+  const w = size,
+    h = shape === 'Wide' ? (w * 9) / 16 : w
+  return { left: 20 + x * (1240 - w), top: 20 + y * (680 - h), w, h }
+}
+// A lost source only changes the scene when viewers would otherwise see nothing.
+export function sceneAfterLoss(lost, scene, remaining, live) {
+  if (isCard(scene) || lost === 'mic') return scene
+  if (scene === lost || !remaining) return live ? 'break' : 'intro'
+  return scene
+}
+export function paint(ctx, media, options, overlay) {
+  // Previews come without an overlay, so they show where chat will be.
+  paintScene(ctx, media, options, !overlay)
+  if (overlay) paintOverlay(ctx, options, overlay)
+}
+const FULL = { x: 0, y: 0, w: 1280, h: 720 }
+// Side by side: a large frame for the screen, and a column for the camera with chat below it.
+export const DUO = { x: 32, y: 130, w: 816, h: 459 }
+export const COLUMN = { x: 868, y: 130, w: 380, h: 459 }
+export const CAMERA_WITH_CHAT = 214
+
+export const isWide = (screen) => screen?.videoWidth / screen?.videoHeight > 2
+// Until someone chooses, a game on a very wide screen fills the picture. Games keep the score and
+// names away from the far edges. Other screens stay whole, because text at the side matters.
+export const fills = (options, screen) =>
+  options.fill ?? (options.kind === 'game' && isWide(screen))
+
+// Where the screen lands inside a box, and how much of it hangs over the edge to be dragged.
+export function view(screen, options, box = FULL) {
+  const { videoWidth, videoHeight } = screen
+  const fit = fills(options, screen) ? Math.max : Math.min
+  const zoom = Math.min(3, Math.max(1, Number(options.screenZoom) || 1))
+  const s = fit(box.w / videoWidth, box.h / videoHeight) * zoom
+  const w = videoWidth * s,
+    h = videoHeight * s
+  const place = (room, size, at = 0.5) => (room - size) * (size > room ? at : 0.5)
+  return {
+    x: box.x + place(box.w, w, options.screenX),
+    y: box.y + place(box.h, h, options.screenY),
+    w,
+    h,
+  }
+}
+
+// The picture's own colors in place of black bars, so soft and slow that they never distract from
+// the game. Two tiny copies are refreshed ten times a second and stretched, at almost no cost.
+let haze,
+  soft,
+  hazed = 0
+function paintHaze(ctx, screen) {
+  if (typeof OffscreenCanvas === 'undefined') return
+  haze ??= new OffscreenCanvas(16, 9).getContext('2d')
+  soft ??= new OffscreenCanvas(160, 90).getContext('2d')
+  const now = performance.now()
+  if (now - hazed > 100) {
+    haze.globalAlpha = now - hazed > 2000 ? 1 : 0.06
+    haze.imageSmoothingQuality = 'high'
+    haze.drawImage(screen, 0, 0, 16, 9)
+    soft.filter = 'blur(14px)'
+    // Larger than its canvas, so the blur has no dark rim.
+    soft.drawImage(haze.canvas, -30, -17, 220, 124)
+    hazed = now
+  }
+  ctx.save()
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(soft.canvas, 0, 0, 1280, 720)
+  ctx.fillStyle = '#0a0d14b0'
+  ctx.fillRect(0, 0, 1280, 720)
+  ctx.restore()
+}
+
+function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
+  const zoom = Math.min(3, Math.max(1, Number(options.zoom) || 1))
+  // Moving sideways needs picture beyond the edge. A round frame has plenty, a full one grows a little.
+  const aside = Math.abs((options.cameraX ?? 0.5) - 0.5) * 2
+  const scale = Math.max(
+    (w / camera.videoWidth) * Math.max(zoom, 1 + 0.5 * aside),
+    (h / camera.videoHeight) * zoom,
+  )
+  const dw = camera.videoWidth * scale,
+    dh = camera.videoHeight * scale
+  ctx.save()
+  ctx.translate(x + w / 2, y + h / 2)
+  ctx.beginPath()
+  if (radius) ctx.roundRect(-w / 2, -h / 2, w, h, radius)
+  else ctx.rect(-w / 2, -h / 2, w, h)
+  ctx.clip()
+  // What hangs over the edge can be moved, for people who do not sit in the middle.
+  const shift = (room, at = 0.5) => Math.max(0, room) * (at - 0.5)
+  ctx.translate(shift(dw - w, options.cameraX), shift(dh - h, options.cameraY))
+  if (options.mirror) ctx.scale(-1, 1)
+  ctx.drawImage(camera, -dw / 2, -dh / 2, dw, dh)
+  // Laying the picture over itself lifts the dark parts and leaves the bright ones alone.
+  ctx.globalCompositeOperation = 'screen'
+  for (let light = cameraLight(camera, options) / 50; light > 0.01; light--) {
+    ctx.globalAlpha = Math.min(1, light)
+    ctx.drawImage(camera, -dw / 2, -dh / 2, dw, dh)
+  }
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-over'
+  if (radius) {
+    ctx.lineWidth = 7
+    ctx.strokeStyle = palettes[options.theme || 'Tide'][3]
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function paintLabel(ctx, options, right) {
+  ctx.save()
+  ctx.font = '600 28px "Segoe UI", Arial'
+  const label = options.brand || 'Live session'
+  const width = Math.min(520, ctx.measureText(label).width + 58)
+  const x = right ? 1240 - width : 40
+  ctx.fillStyle = '#0a111bee'
+  ctx.beginPath()
+  ctx.roundRect(x, 612, width, 68, 12)
+  ctx.fill()
+  ctx.fillStyle = palettes[options.theme || 'Tide'][3]
+  ctx.fillRect(x + 14, 630, 5, 32)
+  ctx.fillStyle = 'white'
+  ctx.fillText(label, x + 32, 655, width - 46)
+  ctx.restore()
+}
+
+// The frame hugs a picture that is smaller than its space, such as a very wide screen.
+function paintScreen(ctx, screen, options, box, radius) {
+  const { x, y, w, h } = view(screen, options, box)
+  const size = [Math.min(w, box.w), Math.min(h, box.h)]
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(Math.max(x, box.x), Math.max(y, box.y), ...size, radius)
+  ctx.clip()
+  ctx.drawImage(screen, x, y, w, h)
+  if (radius) {
+    ctx.lineWidth = 4
+    ctx.strokeStyle = '#ffffff40'
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function paintDuo(ctx, screen, camera, options) {
+  ctx.drawImage(backdrop(options.theme || 'Tide'), 0, 0, 1280, 720)
+  ctx.fillStyle = '#05081073'
+  ctx.fillRect(0, 0, 1280, 720)
+  paintScreen(ctx, screen, options, DUO, 18)
+  const tall = options.chatOnStream ? CAMERA_WITH_CHAT : COLUMN.h
+  paintCamera(ctx, camera, options, { ...COLUMN, h: tall }, 18)
+  if (options.lower) paintLabel(ctx, options, false)
+}
+
+// Stands in for real messages while a scene is being designed.
+function paintSampleChat(ctx, { x, y, w, h }) {
+  const scale = w / 380
+  const colors = ['#8eeaff', '#c891ff', '#ff9e56', '#4fd6ae']
+  ctx.save()
+  for (let i = 0, bottom = y + h; bottom - 58 * scale >= y; i++, bottom -= 66 * scale) {
+    ctx.fillStyle = '#0a0e18d9'
+    ctx.beginPath()
+    ctx.roundRect(x, bottom - 58 * scale, w, 58 * scale, 12 * scale)
+    ctx.fill()
+    ctx.fillStyle = colors[i % 4]
+    ctx.fillRect(x + 14 * scale, bottom - 44 * scale, w * 0.24, 9 * scale)
+    ctx.fillStyle = '#ffffffc0'
+    ctx.fillRect(x + 14 * scale, bottom - 24 * scale, w * (0.75 - (i % 3) * 0.16), 9 * scale)
+  }
+  ctx.restore()
+}
+
+function paintLayout(ctx, media, options, layout, designing) {
+  if (layout.background === 'Blur' && media.screen?.videoWidth) paintHaze(ctx, media.screen)
+  else if (layout.background.startsWith('#')) {
+    ctx.fillStyle = layout.background
+    ctx.fillRect(0, 0, 1280, 720)
+  } else {
+    const theme = palettes[layout.background] ? layout.background : 'Tide'
+    ctx.drawImage(backdrop(theme), 0, 0, 1280, 720)
+  }
+  for (const piece of layout.pieces) {
+    const box = { x: piece.x * 12.8, y: piece.y * 7.2, w: piece.w * 12.8, h: piece.h * 7.2 }
+    const radius = piece.shape === 'Circle' ? box.w / 2 : piece.shape === 'Square' ? 0 : 18
+    const source = media[piece.kind]
+    if (piece.kind === 'screen' && source?.videoWidth)
+      paintScreen(ctx, source, options, box, radius)
+    else if (piece.kind === 'camera' && source?.videoWidth)
+      paintCamera(ctx, source, options, box, radius)
+    else if (piece.kind === 'chat' && designing) paintSampleChat(ctx, box)
+    else if (piece.kind === 'box') {
+      ctx.fillStyle = piece.color
+      ctx.beginPath()
+      ctx.roundRect(box.x, box.y, box.w, box.h, radius)
+      ctx.fill()
+    } else if (piece.kind === 'text') {
+      const font = (size) => `700 ${size}px "Segoe UI", Arial`
+      const measure = (line, size) => {
+        ctx.font = font(size)
+        return ctx.measureText(line).width
+      }
+      const { size, lines } = fitWords(measure, piece.text, box.w, box.h)
+      ctx.save()
+      ctx.font = font(size)
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = piece.color
+      const top = box.y + (box.h - (lines.length - 1) * size * 1.1) / 2
+      lines.forEach((line, i) => ctx.fillText(line, box.x, top + i * size * 1.1, box.w))
+      ctx.restore()
+    }
+  }
+}
+
+function paintScene(ctx, media, options, designing) {
+  const scene = options.scene
+  const ready = (source) => (source?.videoWidth ? source : null)
+  ctx.fillStyle = '#101216'
+  ctx.fillRect(0, 0, 1280, 720)
+  if (isCard(scene)) {
+    if (typeof document !== 'undefined') paintSlate(ctx, options)
+    return
+  }
+  const layout = findLayout(options, scene)
+  if (layout) return paintLayout(ctx, media, options, layout, designing)
+  const screen = scene === 'camera' ? null : ready(media.screen)
+  const camera = scene === 'screen' ? null : ready(media.camera)
+  if (scene === 'duo' && screen && camera) return paintDuo(ctx, screen, camera, options)
+  if (screen) {
+    const { x, y, w, h } = view(screen, options)
+    if (w < 1270 || h < 710) paintHaze(ctx, screen)
+    ctx.drawImage(screen, x, y, w, h)
+  } else if (!camera) {
+    const glow = ctx.createRadialGradient(640, 680, 20, 640, 520, 760)
+    glow.addColorStop(0, '#22355f')
+    glow.addColorStop(1, '#11161e')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, 1280, 720)
+  }
+  if (camera && !screen) paintCamera(ctx, camera, options, FULL, 0)
+  if (options.lower) paintLabel(ctx, options, camera && screen && options.x < 0.5)
+  if (camera && screen) {
+    const { left: x, top: y, w, h } = bounds(options)
+    paintCamera(ctx, camera, options, { x, y, w, h }, options.shape === 'Circle' ? w / 2 : 20)
+  }
+}

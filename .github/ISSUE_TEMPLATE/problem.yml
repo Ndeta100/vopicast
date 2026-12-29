@@ -1,0 +1,19 @@
+name: Something does not work
+description: Tell us what happened
+body:
+  - type: textarea
+    attributes:
+      label: What did you do, and what happened?
+      description: Never paste your stream key.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Vopicast version, Windows version and graphics card
+      placeholder: 0.2.0, Windows 11, RTX 4060
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Problem log
+      description: Settings › Show problem log. Read it before you paste it.

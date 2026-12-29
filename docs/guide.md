@@ -1,0 +1,224 @@
+# How Vopicast works
+
+For people who want the details. The [README](../README.md) is the short version.
+
+## Plan
+
+Every item should make streaming simpler or safer. If it needs explaining, it needs redesigning.
+
+### 1. Never ruin a stream
+
+- [x] Git history to make every change reversible
+- [x] Camera overlay keeps its full frame rate over a still screen
+- [x] Losing a camera no longer interrupts viewers who can still see the screen
+- [x] Retries renew after 30 stable seconds, and network trouble no longer abandons the graphics card
+- [x] Closing while live asks first, then really closes
+- [x] Recording and streaming run separately, so an outage does not break the recording
+- [x] The display stays awake during output
+
+### 2. Easier than OBS
+
+- [x] One-click setup for games, camera and screen sharing
+- [x] Twitch, YouTube and Facebook presets with directions to the stream key
+- [x] Continue with YouTube: title, description, thumbnail and who can watch, without a key (needs the Google file below)
+- [x] Checklist of what viewers will see and hear
+- [x] Plain-language warnings when the connection or PC falls behind
+- [x] Scene and microphone shortcuts that work inside a game
+- [x] Preview pictures in the screen picker
+- [x] Scenes for games, chatting and tutorials, with a layout for each
+- [x] Your own scenes, arranged by dragging or made by the assistant
+- [x] HDR games in their real colors, game sound by default, and a hidden desktop when the game closes
+- [x] A note on the picture whenever nobody can hear you
+- [x] Fill, zoom and drag for very wide screens, and no studio inside the studio
+- [ ] Sign in to Twitch without registering a developer app
+- [x] Lower quality automatically when the connection struggles, then recover
+
+### 3. Lighter on the PC
+
+- [x] Encode once with the graphics card instead of VP8 and then H.264
+- [x] Use that same encode for the recording
+- [x] Save recordings as MP4
+- [x] Redesigned window without costly blur effects
+
+### 4. Worth staying for
+
+- [x] Alerts, chat and a logo, without building layouts
+- [x] Music on the opening and break cards
+- [x] An assistant, powered by Claude or OpenAI, that sets things up when asked
+- [ ] Follower alerts, and chat from YouTube and Facebook (these need a sign-in)
+- [ ] Sound from one app instead of the whole PC
+- [ ] Audio sync adjustment
+
+### 5. Release
+
+- [ ] NVIDIA and Intel testing, real platform tests and a one-hour run
+- [x] Logo, icon and a one-click installer
+- [x] Every change is tested and built on a clean Windows PC by GitHub
+- [ ] Signed installer, automatic updates and error logs
+
+## About this build
+
+Windows x64 desktop studio with local MP4 recording and live H.264/AAC output. Use the installer, or extract Vopicast-Windows-x64.zip and open Vopicast.exe. Both are unsigned for now.
+
+## First session
+
+1. Use the sun or moon button to switch between light and dark. Vopicast remembers this choice.
+2. Open Settings, choose devices and use Test camera and mic. This local check reports frame dimensions, frame count and audio signal. It releases both devices after the check.
+3. Choose 1080p30 to start. Add a screen and camera, then enable the microphone. Check the meters. Game sound is on for games and can be changed while live. It includes notifications and all applications.
+4. Pick Games, Chatting or Tutorials above the scenes to get scenes with names that fit. Customize the opening, break and goodbye cards independently. All title cards silence the microphone and PC sound, and a note on the picture says so while you are live. Press 1 through 9 to select an available scene while Vopicast has focus. Inside a game, hold Ctrl + Shift and press F with the number on the scene, such as F5 for scene 5. Ctrl + Shift + F10 mutes the microphone. Settings can turn these off. On an ultrawide display, use Show whole screen to keep the entire picture over a soft background, or Fill the picture to crop the sides. Drag the picture to choose the part viewers see, or use Screen zoom for more detail. Vopicast leaves its own window out of screen sharing; Settings can turn this off.
+5. Record a sample, stop and play the MP4. Desktop recording writes directly to disk in fragments, so it stays playable after a crash. The browser version saves WebM, so download it before closing.
+6. Set visibility at the destination before pressing Start stream. The stream can publish immediately. Check platform reception separately. Switch screen keeps your current feed until the next window opens. Keep target windows visible and sensitive content off the captured screen.
+
+## When something breaks
+
+If the window crashes, Vopicast finishes the recording, opens the window again and says what happened. A stream ends in that case, because the picture came from that window. Faults are written to `problems.log` in the settings folder without keys, server addresses or your Windows user name, and never sent. Settings opens the file. `npm run crash` breaks the window on purpose and checks all of this.
+
+## New versions
+
+At the start, Vopicast asks GitHub for the newest version and offers it, but not while you are live. Settings can turn this off. The Microsoft Store updates its own copy.
+
+## HDR games
+
+Ordinary screen capture cuts everything brighter than normal white off to plain white, so HDR games look washed out. On an HDR screen Vopicast starts `screen-helper.exe`, which captures the full picture and converts it on the graphics card. Dark and middle tones stay as the game made them, and highlights keep their detail. Pictures without HDR are not changed. If the helper cannot run, the ordinary capture stays.
+
+The helper also notices when a full-screen game closes, so viewers see your break scene instead of your desktop. Its source is in `desktop/capture`. `npm run preview` builds it with the C# compiler that is part of Windows, so nothing has to be installed.
+
+## Your own scenes
+
+Press New scene above the scenes. Start from a ready layout, then drag pieces and pull their corners. Edges and middles snap into line; hold Alt to place freely. Arrow keys move the chosen piece and Delete removes it. A scene can hold your screen, camera, chat, text and color boxes over one of the backgrounds or any color. Up to 12 scenes are kept, and they appear for every kind of stream.
+
+The assistant makes and changes the same scenes. Ask for example for "me big on the left and chat on the right", or "make the text in Interview larger". It asks before changing a scene viewers can see, and before deleting one.
+
+## Logo, music, chat and alerts
+
+- **Logo**: press Logo under Extras and pick a picture. It appears on every scene. Choose a corner and drag the slider for its size.
+- **Music**: press Music and pick a song. It loops on Starting soon, Be right back and Stream ending while you stream or record, and fades out on other scenes. Press play to listen first. Use music you have the right to stream.
+- **Chat**: open the Chat tab and type a Twitch channel name. Vopicast reads public chat without signing in and can never post. Show chat on stream draws the latest messages over the picture. Messages removed by a moderator disappear from the stream too.
+- **Alerts**: new subs, gifts, cheers and raids appear at the top of the stream with a soft chime. Press Test to see one. Twitch does not publish followers this way, so there are no follower alerts.
+
+The chosen logo and song are copied into the app's own storage, so moving the originals does not break them. Twitch allows this kind of anonymous reading but does not document it, so it could change.
+
+## Assistant
+
+Open the Assistant tab and use the plan you already pay for:
+
+- **Continue with ChatGPT** signs in with your browser. You chat inside Vopicast, and answers count towards your ChatGPT plan. This follows OpenAI's [ChatGPT plan usage](https://developers.openai.com/siwc/token-sharing-open-source) rules for open-source and locally hosted apps. A paid version of Vopicast would need OpenAI's approval first.
+- **Connect my Claude app** installs a small extension in the [Claude app](https://claude.ai/download). You chat there, and Claude controls Vopicast. Anthropic [does not allow](https://code.claude.com/docs/en/legal-and-compliance) other apps to offer Claude sign-in, so the chat cannot be inside Vopicast.
+- **Use an API key instead** takes a [Claude](https://platform.claude.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys) key and bills each question to that account.
+
+- It can change scenes, sources, volumes and settings, start and stop recordings, and open the right window. It can only use the actions listed in `desktop/assistant/tools.cjs`.
+- It cannot start a stream. You always press Start stream yourself. While you are live, it asks before turning on a source, unmuting, or ending the stream.
+- The company you choose receives what you type and the studio settings, including your titles. It never receives your picture, sound, chat, window names or stream key.
+- Keys and sign-ins are encrypted for your Windows account and stay out of the window's code. Disconnect deletes them and ends the ChatGPT session.
+- The Claude app reaches Vopicast through a private Windows pipe with a pass that changes on every start. It is closed unless you connect the Claude app, and nothing listens on the network.
+- Vopicast uses `claude-opus-5-6` or `gpt-6.2-sol`; both names are in `desktop/assistant/providers.cjs`. Claude requests allow a second Claude model to answer if a safety check stops the first. Claude Opus 5.6 requires 30-day data retention, so it does not work for organizations with zero data retention. OpenAI is asked not to store responses.
+
+## Output and credentials
+
+The graphics card encodes the picture once through WebCodecs. The stream and the recording share that encode, and FFmpeg only packages it. If the card has no H.264 encoder, or it fails during a stream, Vopicast falls back to the browser recorder with FFmpeg and x264 on the processor. You can choose Processor in Settings.
+
+When the upload falls behind, the bitrate drops in steps to a minimum of 1 Mbps and recovers after 20 clear seconds. If more than five seconds are waiting, the stream skips to the present. A recording made during a stream has the same quality as the stream.
+
+On a Ryzen 7 7800X3D with a Radeon RX 7800 XT, a 1080p60 game test used about 108% of one core, compared with 224% before this change. Those figures include the shared graphics process that also draws the test game. Simultaneous recording added no measurable load.
+
+Live video targets 3.5, 5.5 or 8 Mbps at 720p30, 1080p30 or 1080p60. The Twitch preset is limited to 6 Mbps. Audio targets 192 kbps stereo AAC at 48 kHz. Actual quality depends on source, available compute and upload capacity.
+
+On a detected output failure, Vopicast can retry after 2, 4 and 8 seconds with fresh capture headers. Thirty stable seconds restore all three retries. It changes to software encoding after an encoder fault or on the last retry. A retry creates a new connection. Platforms can end events during gaps. Stop output cancels a pending retry. Recording can run at the same time as a stream and continues through an outage. Automatic recordings go to Videos › Vopicast.
+
+Choose Other for a custom RTMP or RTMPS destination. Remember stores one encrypted destination for the Windows account. Other programs under the account may access it. Avoid sharing process listings as FFmpeg includes the key in its command line.
+
+Twitch uses the [device authorization flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/). Register a public application in the [Twitch developer console](https://dev.twitch.tv/console/apps). In Go live, select Twitch, then Advanced, and enter the public client ID only. Approve access in the browser. Vopicast requests channel:read:stream_key. The key stays in main-process memory for the session and only goes to the fixed [Twitch ingest endpoint](https://ingest.twitch.tv/ingests) through the encoder. Disconnect clears the session. There is no bundled OAuth registration.
+
+## Development
+
+Use Node.js 22 LTS on Windows. Run npm ci and npm start or use Start Vopicast.cmd. The first launch needs internet access.
+
+| Directory         | Responsibility                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| app/studio        | How the studio behaves. `Studio.jsx` connects one hook per job: options, sources, outputs, extras, chat, assistant and shortcuts |
+| app/components    | What you see. Components show state and pass on clicks                                                                           |
+| app/media         | Picture and sound: scenes, sample drawings, overlay, slates, mixer, encoder, outputs and stored files                            |
+| app/chat          | Twitch chat reader                                                                                                               |
+| app/styles        | One stylesheet per part of the window                                                                                            |
+| desktop           | App start and `bridge.cjs`, the only door between the window and the PC                                                          |
+| desktop/window    | Window frame, screen picker, shortcuts and status file                                                                           |
+| desktop/output    | FFmpeg, encoder choice, recording and streaming                                                                                  |
+| desktop/accounts  | Encrypted storage, saved destination and Twitch sign-in                                                                          |
+| desktop/assistant | ChatGPT sign-in, Claude and OpenAI connections, the link to the Claude app, and the list of allowed actions                      |
+| integrations      | The extension for the Claude app                                                                                                 |
+| scripts           | Standalone preview and Windows package builder                                                                                   |
+| tests             | Unit, device, capture, recovery and protocol checks                                                                              |
+
+To add or rename a built-in scene, edit `app/studio/scenes.mjs`. The format of people's own scenes is in `app/media/layouts.mjs`. To add a setting, put its default in `app/studio/options.mjs`. To let the assistant change it, add it to `settings` in `app/studio/actions.mjs` and to the list in `desktop/assistant/tools.cjs`. A test fails if the two lists differ.
+
+Run npm run preview for Vopicast.html, build/assistant.cjs and build/Vopicast.mcpb, npm run dev for Next.js on port 5310, npm run build for static export and npm run format for Prettier. npm run package requires Python 3 and installed Windows dependencies. The archive excludes profiles, tokens, recordings and test files.
+
+### Verification
+
+- npm test runs the unit tests. Stand-in servers replace Claude and OpenAI, so no key or money is needed.
+- npm run extras checks the logo, music, chat, alerts and assistant in the window and in a finished recording, that the assistant asks before ending a live stream, and both the ChatGPT and Claude app connections.
+- npm run headset drops a Bluetooth microphone mid-recording and checks it returns in sync, and that no other microphone is ever opened.
+- npm run hdr shows a picture up to five times brighter than normal white and checks that every step stays visible to viewers. It needs a screen with Windows HDR on.
+- npm run colour compares known colours with the recording. Run it with Windows HDR on and off. COLOUR_SOURCE=screen tests whole-screen capture.
+- npm run soak streams and records for an hour at 1080p60, with a game window shared and 100 chat messages a second, and checks interruptions, memory and sound sync. SOAK_MINUTES shortens it.
+- npm run first-stream follows a newcomer on YouTube: get a key, go live, check the page, and come back later with the key still saved. The stream goes to this PC.
+- npm run youtube follows the whole Continue with YouTube trip against a stand-in for Google: sign in, details, thumbnail, going live, changing the title, ending, and coming back.
+- npm run echo goes live with a mic that hears its own stream, and checks that the mic is muted.
+- npm run usage prints memory, processor use and frame timing at each stage of a session, and fails if a limit is broken.
+- npm run fullscreen records a game that takes the whole screen for itself, and checks the offer to share the whole screen when a window looks black. It takes over the main screen for a few seconds. EXCLUSIVE_SOURCE=screen and EXCLUSIVE_FIRST=1 try the other ways round.
+- npm run smoke checks recording, protected storage, status sharing and local RTMP. Set VOPICAST_TEST_SECONDS=3600 for a long synthetic run with a moving timecode.
+- npm run switch uses two generated windows to check switching, cancellation and reconnection.
+- npm run recovery checks reconnection after a forced local receiver outage.
+- npm run independent checks one-click setup, shortcuts, a recording that spans an outage, and closing while live. `npm run sync` measures sound against picture, `npm run congestion` throttles the upload, and `npm run fallback` breaks the graphics encoder during a stream. All use loopback and temporary profiles.
+- Settings contains the manual physical device check. Use a private platform rehearsal before relying on live output.
+
+### Other MCP clients
+
+`build/claude-app.cjs` is a standard stdio MCP server, so other local clients can use it with your own plan too. Press Connect my Claude app once to open the connection, then for example:
+
+```
+claude mcp add vopicast -- node C:\path\to\vopicast\build\claude-app.cjs
+```
+
+Run the client on Windows. WSL cannot reach the connection.
+
+## Gameplay validation
+
+Use Settings → Live output → Can this PC handle… on each computer. It encodes generated pictures as fast as possible and compares the speed with the chosen quality. It does not include a running game.
+
+For the windowed game fixture run `npm run game` from Windows. This opens a 1920 × 1080 WebGL lane game, sends the window plus an animated camera overlay and test tones to a local RTMP receiver on port 19477 and prints its temporary folder. No camera, microphone or system sound is used in this fixture. Set GAME_TEST_MS=60000 for a minute of steady motion. Once it finishes, run `python scripts/analyze-game.py PATH_TO_GAME.flv` with FFmpeg and ffprobe on PATH. The analyzer reads the frame identifier strip from decoded video and measures attenuation of the 330 Hz game tone while the 660 Hz voice tone is present. It requires a 1080p60 capture and checks for at least 45 distinct frame changes per second, 900 frames total and 3 dB of game attenuation.
+
+`npm run devices` briefly opens the physical camera and mic. It returns dimensions, frame count, sample rate and peak signal level without saving or transmitting media. The live mic meter shows the channel peak before master compression. Voice cleanup requests device processing, adds an 80 Hz high-pass filter and compresses louder speech. Turn off automatic gain when using an external preamp that already controls gain.
+
+Vopicast asks Windows for the picture (Windows Graphics Capture). It never loads code into a game, which is what anti-cheat systems look for, so there is nothing for them to block and no add-on to install. A Direct3D 11 test game in exclusive fullscreen records correctly, shared as a window or as a screen, started before or after sharing. Individual games have not all been tried.
+
+If a shared window stays black for about six seconds, Vopicast says so and offers **Share whole screen**. If that is black too, set the game to borderless window mode. Windows that ask Windows to hide them, such as protected video, stay black on purpose.
+
+On Windows 11 24H2 or later, captured pictures stay on the graphics card (desktop/performance.cjs). Older versions use the normal path. While the window is minimized, scene previews and sound meters rest and the stream carries on.
+
+A monitor's refresh rate limits how many different pictures Windows hands over. At 175 Hz that is about 57 a second for a 60 fps stream. Streams and recordings should be rehearsed on the intended PC and network.
+
+## Building and releasing
+
+`npm run package` puts `Vopicast-Setup.exe` and the portable zip in `dist`. Its settings are in `electron-builder.yml`, and `npm run packaged` checks that the result opens.
+
+`.github/workflows/build.yml` does the same on GitHub after every push, together with the code style check, the unit tests and tests in the real window. The installer of each run can be downloaded from its page for 7 days.
+
+`npm run package:store` makes the package for the Microsoft Store. First put the three values from Partner Center into `electron-builder.yml`.
+
+To prepare a release, run `npm version minor`, then `git push --follow-tags`. GitHub makes a draft release with the installer, the zip and their checksums. Nobody sees it until you press Publish.
+
+The logo is `assets/logo.svg`. `icon.ico` holds the same drawing in the sizes Windows uses, a little larger in its tile at the small sizes.
+
+## Switching on Continue with YouTube
+
+Google gives each app its own file. Without it, Vopicast offers the stream key as before.
+
+1. Open console.cloud.google.com, sign in, and create a project.
+2. Search for "YouTube Data API v3" and press Enable.
+3. Open "Google Auth Platform", press Get started, choose External, and fill in the app name and your email.
+4. Under Audience, add your own Google account as a test user.
+5. Under Clients, create a client of the type "Desktop app" and download its JSON file.
+6. Rename the file to `youtube-app.json` and put it in this folder. Git ignores it. The installer and the zip include it. GitHub's builds only have it if you add its text as a repository secret named `YOUTUBE_APP_JSON`.
+
+While the app is in Testing, only listed test users can sign in (100 at most), and each sign-in lasts 7 days. Everyone else can use it after Google has approved the app. All users share a limit of 10,000 units a day; one stream with a thumbnail uses about 60.

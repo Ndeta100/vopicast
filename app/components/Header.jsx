@@ -1,0 +1,90 @@
+import { Moon, Radio, Settings2, Sun } from 'lucide-react'
+import { profiles } from '../studio/options.mjs'
+
+const changing = ['Starting', 'Finishing']
+
+// The shapes of assets/logo.svg. The colors behind them come from the header.
+const Logo = () => (
+  <svg viewBox="96 96 336 320" fill="currentColor" stroke="none" aria-hidden="true">
+    <rect x="106" y="204" width="50" height="104" rx="25" />
+    <rect x="182" y="136" width="50" height="240" rx="25" />
+    <path d="M258 164Q258 116 296 143L404 222Q450 256 404 290L296 369Q258 396 258 348Z" />
+  </svg>
+)
+
+export function Header({ options, update, outputs, canStart, openGoLive, openSettings }) {
+  const { live, recording, phase, clock, seen, start, stop } = outputs
+  const night = options.appearance === 'night'
+  const sending = live === 'Sending'
+  const onAir = sending && seen
+  return (
+    <header>
+      <strong>
+        <i>
+          <Logo />
+        </i>
+        Vopicast
+      </strong>
+      <span
+        className={'state' + (onAir ? ' onair' : phase ? ' red' : '')}
+        data-state={live && recording ? live + ' + recording' : phase || 'Preview'}
+      >
+        {onAir ? 'LIVE' : sending ? 'SENDING' : phase || 'Ready'}
+        {live && recording ? ' · REC' : ''} {phase && <time>{clock}</time>}
+      </span>
+      <div className="actions">
+        <select
+          aria-label="Quality"
+          value={options.quality}
+          disabled={!!phase}
+          onChange={(e) => update({ quality: e.target.value })}
+        >
+          {Object.keys(profiles).map((name) => (
+            <option key={name} value={name}>
+              {name.replace('p', 'p · ')} fps
+            </option>
+          ))}
+        </select>
+        <button
+          className="icon appearance"
+          aria-label="Toggle theme"
+          title="Switch between light and dark"
+          onClick={() => update({ appearance: night ? 'day' : 'night' })}
+        >
+          {night ? <Sun /> : <Moon />}
+        </button>
+        <button className="icon" aria-label="Settings" onClick={openSettings}>
+          <Settings2 />
+        </button>
+        {recording ? (
+          <button
+            className={live ? '' : 'stop'}
+            disabled={changing.includes(recording)}
+            onClick={() => stop('recording')}
+          >
+            ■ Stop recording
+          </button>
+        ) : (
+          <button disabled={!canStart || live === 'Starting'} onClick={() => start()}>
+            <i className="dot" />
+            Record
+          </button>
+        )}
+        {live ? (
+          <button className="stop" disabled={changing.includes(live)} onClick={() => stop('live')}>
+            ■ End stream
+          </button>
+        ) : (
+          <button
+            className="primary"
+            disabled={!canStart || recording === 'Starting'}
+            onClick={openGoLive}
+          >
+            <Radio />
+            Go live
+          </button>
+        )}
+      </div>
+    </header>
+  )
+}

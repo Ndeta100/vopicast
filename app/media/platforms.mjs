@@ -1,0 +1,108 @@
+import { sourcesOf } from './layouts.mjs'
+import { isCard } from './scene.mjs'
+
+// Everything a newcomer would otherwise have to look up before their first stream.
+export const platforms = {
+  twitch: {
+    name: 'Twitch',
+    server: 'rtmps://ingest.global-contribute.live-video.net:443/app',
+    maxKbps: 6000,
+    help: 'Twitch: Creator Dashboard → Settings → Stream → Primary Stream key.',
+  },
+  youtube: {
+    name: 'YouTube',
+    server: 'rtmps://a.rtmps.youtube.com/live2',
+    help: 'In YouTube Studio, press the copy button (two squares) beside “Key”.',
+    // These can hold the picture back until someone presses a button on their page.
+    confirm: 'If your picture is there but not live yet, press Go live in YouTube Studio.',
+  },
+  facebook: {
+    name: 'Facebook',
+    server: 'rtmps://live-api-s.facebook.com:443/rtmp',
+    help: 'Facebook Live Producer: Streaming software → Stream key.',
+    confirm: 'If your picture is there but not live yet, press Go live in Live Producer.',
+  },
+  custom: { name: 'Other', server: '', help: 'Copy both values from your streaming service.' },
+}
+export function platformFor(server) {
+  if (!server) return 'twitch'
+  return Object.keys(platforms).find((id) => platforms[id].server === server) || 'custom'
+}
+
+// One click per situation. Sources open in this order, the screen picker always comes last.
+export const setups = {
+  play: {
+    name: 'Play a game',
+    hint: 'Game, camera, mic and sound',
+    sources: ['camera', 'mic'],
+    screen: true,
+    sound: true,
+    options: { duck: true, kind: 'game' },
+  },
+  talk: {
+    name: 'Talk to camera',
+    hint: 'Just you and your microphone',
+    sources: ['camera', 'mic'],
+    options: { kind: 'talk' },
+  },
+  present: {
+    name: 'Show my screen',
+    hint: 'Slides, apps or a tutorial',
+    sources: ['camera', 'mic'],
+    screen: true,
+    sound: false,
+    options: { kind: 'show' },
+  },
+}
+
+// Plain-language check of what viewers will see and hear.
+export function preflight({
+  active,
+  scene,
+  sceneName,
+  micLevel,
+  soundLevel,
+  music,
+  layout,
+  ...screen
+}) {
+  if (isCard(scene))
+    return [
+      {
+        ok: true,
+        text: `Viewers will see “${sceneName}” and hear ${music ? 'your music' : 'nothing'}, not you, until you change scene.`,
+      },
+      active.mic
+        ? { ok: true, text: 'Microphone is ready.' }
+        : { ok: false, text: 'Microphone is off.', fix: 'mic' },
+    ]
+  const showing = ['screen', 'camera'].filter(
+    (id) =>
+      active[id] && (layout ? sourcesOf(layout).includes(id) : ['mix', 'duo', id].includes(scene)),
+  )
+  const { kind, whole, gameOpen, small } = screen
+  const playing = kind === 'game' && showing.includes('screen')
+  return [
+    showing.length
+      ? { ok: true, text: `Viewers will see your ${showing.join(' and ')}.` }
+      : layout && !sourcesOf(layout).length
+        ? { ok: true, text: `Viewers will see “${sceneName}”.` }
+        : { ok: false, text: 'Nothing is on screen in this scene.' },
+    !active.mic
+      ? { ok: false, text: 'Microphone is off. Viewers will not hear you.', fix: 'mic' }
+      : micLevel
+        ? { ok: true, text: 'Viewers will hear your microphone.' }
+        : { ok: false, text: 'Microphone is muted. Viewers will not hear you.' },
+    ...(small && showing.includes('screen')
+      ? [{ ok: false, text: 'Viewers see your wide screen small, with bars.', fix: 'fill' }]
+      : []),
+    ...(playing && whole && !gameOpen
+      ? [{ ok: false, text: 'No game is open yet, so viewers see your desktop.', fix: 'intro' }]
+      : []),
+    active.sound && soundLevel
+      ? { ok: true, text: 'Viewers will hear all sound from this PC, including notifications.' }
+      : playing && !active.sound
+        ? { ok: false, text: 'Viewers will not hear your game.', fix: 'sound' }
+        : { ok: true, text: 'Sound from this PC is not shared.' },
+  ]
+}

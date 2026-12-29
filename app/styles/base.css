@@ -1,0 +1,247 @@
+* {
+  box-sizing: border-box;
+  scrollbar-color: var(--rail) transparent;
+}
+[hidden] {
+  display: none !important;
+}
+body,
+h1,
+h2,
+h3,
+p,
+input {
+  margin: 0;
+}
+body {
+  user-select: none;
+  overflow: hidden;
+}
+main.failure {
+  place-content: center;
+  grid-template-rows: none;
+  gap: var(--gap);
+  justify-items: center;
+}
+main {
+  --gap: 14px;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr) 34px;
+}
+
+/* Shared pieces */
+header,
+footer,
+strong,
+button,
+label,
+.line,
+.row,
+.actions,
+.state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.line {
+  justify-content: space-between;
+}
+svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+  flex-shrink: 0;
+}
+h2 {
+  font: 620 15px var(--display);
+}
+h3 {
+  font: 620 14px var(--display);
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+p {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+small,
+em,
+time,
+output {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+a {
+  color: var(--accent);
+  margin-left: 10px;
+}
+canvas {
+  display: block;
+  width: 100%;
+}
+button,
+select,
+input:not([type='checkbox'], [type='range'], [type='file']) {
+  font: inherit;
+  color: inherit;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 36px;
+  padding: 0 14px;
+}
+button {
+  justify-content: center;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.14s,
+    border-color 0.14s,
+    transform 0.14s var(--ease);
+}
+select,
+input[type='range'],
+input[type='checkbox'] {
+  cursor: pointer;
+}
+button:not(:disabled):hover {
+  background: var(--over);
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+button:disabled,
+select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+select option {
+  background: var(--panel);
+  color: var(--ink);
+}
+button.primary {
+  position: relative;
+  overflow: hidden;
+  color: white;
+  background: var(--brand);
+  border-color: #ffffff26;
+  box-shadow: 0 4px 16px #2b6cf640;
+}
+/* The lighter layer fades in, which costs less than repainting the gradient. */
+button.primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ffffff24;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+button.primary:not(:disabled):hover {
+  background: var(--brand);
+}
+button.primary:not(:disabled):hover::before {
+  opacity: 1;
+}
+button.primary.busy {
+  opacity: 1;
+}
+button.primary.busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, #ffffff50 50%, transparent 70%);
+  animation: sheen 1.3s ease-in-out infinite;
+}
+@keyframes sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+button.stop {
+  color: white;
+  background: var(--live);
+  border-color: transparent;
+}
+button.stop:not(:disabled):hover {
+  background: #b51f3e;
+}
+.icon {
+  padding: 0;
+  width: 36px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--sub);
+}
+input {
+  accent-color: var(--blue);
+}
+input[type='checkbox'] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  background: var(--raised);
+  border: 1px solid var(--rail);
+  border-radius: 6px;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+input[type='checkbox']::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.26s var(--spring);
+}
+input[type='checkbox']:checked {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+input[type='checkbox']:checked::after {
+  transform: rotate(45deg) scale(1);
+}
+input[type='checkbox']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+input[type='range'] {
+  width: 100%;
+  height: 18px;
+  appearance: none;
+  border-radius: 6px;
+  background: linear-gradient(to right, var(--blue) var(--level, 0%), var(--rail) var(--level, 0%))
+    center/100% 4px no-repeat;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+  border: 1px solid #0002;
+  box-shadow: 0 1px 4px #0006;
+  transition: transform 0.14s var(--ease);
+}
+input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}

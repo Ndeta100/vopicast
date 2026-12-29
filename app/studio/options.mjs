@@ -1,0 +1,108 @@
+import { tidyScenes } from '../media/layouts.mjs'
+import { kinds } from './scenes.mjs'
+
+// Everything the studio remembers, with names shared by the window and the assistant.
+export const defaults = {
+  appearance: 'night',
+  kind: 'game',
+  custom: [],
+  hideSelf: true,
+  encoder: 'auto',
+  reconnect: true,
+  brand: 'Live session',
+  title: 'Starting soon',
+  pause: 'Be right back',
+  ending: 'Thanks for watching',
+  tagline: 'Get comfortable. We’ll be live shortly.',
+  theme: 'Tide',
+  pauseTheme: 'Iris',
+  endTheme: 'Ember',
+  // null decides by itself: a game on a very wide screen fills the picture.
+  fill: null,
+  screenZoom: 1,
+  screenX: 0.5,
+  screenY: 0.5,
+  light: 0,
+  autoLight: true,
+  // null follows what is being streamed: on for games, off for the rest.
+  pcSound: null,
+  gameGuard: true,
+  updates: true,
+  lower: false,
+  x: 0,
+  y: 0,
+  since: 4,
+  size: 210,
+  shape: 'Circle',
+  mirror: true,
+  quality: '1080p30',
+  mic: 90,
+  screen: 65,
+  zoom: 1,
+  cameraX: 0.5,
+  cameraY: 0.5,
+  cameraHeight: 1080,
+  cameraFps: 30,
+  autoGain: true,
+  duck: true,
+  cameraId: '',
+  micId: '',
+  voice: true,
+  keepCopy: false,
+  hotkeys: true,
+  logoOn: false,
+  logoCorner: 'Top right',
+  logoSize: 130,
+  musicOn: false,
+  musicName: '',
+  music: 45,
+  channel: '',
+  chatOnStream: false,
+  alertsOnStream: true,
+  streamTitle: '',
+  streamAbout: '',
+  streamFor: 'unlisted',
+  streamKids: false,
+}
+export const labels = { screen: 'Screen', camera: 'Camera', mic: 'Mic' }
+export const audiences = {
+  public: { name: 'Everyone', hint: 'Anyone can find and watch it.' },
+  unlisted: {
+    name: 'With the link',
+    hint: 'Only people you send the link to. Good for a first try.',
+  },
+  private: { name: 'Only me', hint: 'Only you can watch it.' },
+}
+export const corners = ['Top left', 'Top right', 'Bottom left', 'Bottom right']
+// Width, frames per second and megabits per second.
+export const profiles = {
+  '720p30': [1280, 30, 3.5],
+  '1080p30': [1920, 30, 5.5],
+  '1080p60': [1920, 60, 8],
+}
+// Settings saved before version 2 kept the camera in the corner where most games show the score.
+function updated(saved) {
+  // Version 3 lowers the game while someone speaks. Without it, voices got lost in a match.
+  // Version 4 fits very wide screens by itself.
+  const { since = 1 } = saved
+  return {
+    since: 4,
+    ...(since < 4 && !saved.fill ? { fill: null } : {}),
+    ...(since < 3 ? { duck: true } : {}),
+    ...(since < 2 ? { autoLight: !saved.light } : {}),
+    ...(since < 2 && saved.x === 0 && saved.y === 1 ? { y: 0 } : {}),
+  }
+}
+export function restore(saved) {
+  if (!saved || !Object.hasOwn(profiles, saved.quality)) return defaults
+  return {
+    ...defaults,
+    ...saved,
+    ...updated(saved),
+    custom: tidyScenes(saved.custom),
+    kind: Object.hasOwn(kinds, saved.kind) ? saved.kind : defaults.kind,
+    appearance: saved.appearance === 'day' ? 'day' : 'night',
+    streamFor: Object.hasOwn(audiences, saved.streamFor) ? saved.streamFor : defaults.streamFor,
+    encoder: saved.encoder === 'cpu' ? 'cpu' : 'auto',
+  }
+}

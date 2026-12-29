@@ -1,0 +1,84 @@
+# Every push is checked, tested and built on a clean Windows PC.
+# Pushing a tag such as v0.2.0 also prepares a draft release. Nothing is public until you press Publish.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: The tag matches the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - name: Code style
+        run: npx prettier --check app desktop integrations scripts tests
+      - name: Known security problems
+        run: npm audit --audit-level=high
+      - name: Unit tests
+        run: npm test
+      # Needed for Continue with YouTube. Without the secret, the app offers the stream key.
+      - name: Google sign-in file
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          FILE: ${{ secrets.YOUTUBE_APP_JSON }}
+        run: if [ -n "$FILE" ]; then printf '%s' "$FILE" > youtube-app.json; fi
+      - name: Installer and zip
+        run: npx electron-builder --win --publish never
+      - name: The packaged app opens
+        run: npm run packaged
+      # Tests that need a sound card or a game in front are left to a real PC.
+      - name: Tests in the real window
+        shell: bash
+        run: |
+          failed=0
+          for name in smoke first-stream editor recovery plans crash; do
+            echo "::group::$name"
+            npx electron "tests/$name.cjs" || { failed=1; echo "::error::$name failed"; }
+            echo "::endgroup::"
+          done
+          exit $failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: vopicast
+          path: |
+            dist/Vopicast-Setup.exe
+            dist/Vopicast-Windows-x64.zip
+          compression-level: 0
+          retention-days: 7
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vopicast
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Vopicast-* > SHA256.txt
+          gh release create "$GITHUB_REF_NAME" Vopicast-* SHA256.txt --repo "$GITHUB_REPOSITORY" --draft --generate-notes

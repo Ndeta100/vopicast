@@ -1,0 +1,8 @@
+name: Idea
+description: Something that would make streaming simpler
+body:
+  - type: textarea
+    attributes:
+      label: What is hard today, and what would make it easier?
+    validations:
+      required: true

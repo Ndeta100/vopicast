@@ -1,0 +1,228 @@
+/* Dialogs */
+dialog {
+  width: min(440px, 96vw);
+  max-height: 90vh;
+  padding: 22px;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--rail);
+  border-radius: 18px;
+  box-shadow: var(--lift);
+  scrollbar-width: thin;
+  opacity: 0;
+  scale: 0.98;
+  translate: 0 6px;
+  transition:
+    opacity 0.16s,
+    scale 0.34s var(--spring),
+    translate 0.34s var(--spring),
+    overlay 0.16s allow-discrete,
+    display 0.16s allow-discrete;
+}
+dialog[open] {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+  @starting-style {
+    opacity: 0;
+    scale: 0.95;
+    translate: 0 18px;
+  }
+}
+dialog::backdrop {
+  background: radial-gradient(circle at 50% 40%, #070b16b0, #03050ae6);
+  opacity: 0;
+  transition:
+    opacity 0.22s,
+    overlay 0.22s allow-discrete,
+    display 0.22s allow-discrete;
+}
+dialog[open]::backdrop {
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
+}
+dialog.settings {
+  width: min(520px, 94vw);
+}
+dialog.stream {
+  width: min(600px, 96vw);
+}
+dialog.picker {
+  width: min(760px, 94vw);
+}
+dialog h2 {
+  font-size: 19px;
+}
+dialog p {
+  margin: 8px 0 14px;
+}
+dialog label,
+dialog .row,
+dialog input[type='range'] {
+  margin: 12px 0;
+}
+dialog :is(select, input:not([type='checkbox']), .row button) {
+  flex: 1;
+  min-width: 0;
+}
+dialog button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--active);
+  border-color: var(--accent);
+}
+dialog .line > button {
+  padding: 0;
+  width: 36px;
+  background: transparent;
+  border-color: transparent;
+}
+.settings > .line {
+  position: sticky;
+  top: -22px;
+  z-index: 2;
+  margin: -10px 0 0;
+  padding: 10px 0;
+  background: var(--panel);
+}
+.settings > .primary {
+  width: 100%;
+  margin-top: 18px;
+}
+.check {
+  padding: 12px;
+  background: var(--raised);
+  border-radius: 12px;
+}
+.check button {
+  background: var(--over);
+}
+.check p {
+  margin: 8px 0 0;
+}
+.corners {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.corners button {
+  position: relative;
+}
+.corners b {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.search svg {
+  color: var(--sub);
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  max-height: 52vh;
+  overflow: auto;
+  margin-bottom: 14px;
+  padding: 3px;
+  scrollbar-width: thin;
+}
+.choices button {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+}
+.choices button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+.choices .shot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  color: var(--sub);
+  background: var(--ground);
+  border-radius: 7px;
+}
+.shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.choices span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-size: 13px;
+}
+.line + .segments {
+  margin-top: 14px;
+}
+.demo {
+  margin: 14px 0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+dialog p.help {
+  margin: 4px 0 10px;
+}
+button.link {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+}
+button.link:not(:disabled):hover {
+  background: none;
+  text-decoration: underline;
+}
+.checks {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.checks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+.checks svg {
+  color: var(--positive);
+}
+.checks .warn svg {
+  color: var(--caution);
+}
+.checks button {
+  margin-left: auto;
+  min-height: 30px;
+}
+
+.savedKey {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  background: var(--raised);
+  border: 1px solid var(--rail);
+  border-radius: 10px;
+}
+.savedKey span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.savedKey svg {
+  color: var(--positive);
+}

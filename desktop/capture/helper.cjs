@@ -1,0 +1,121 @@
+const { screen, sharedTexture } = require('electron')
+const { spawn } = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const program = path.join(__dirname, '..', '..', 'build', 'screen-helper.exe')
+
+// Runs the small Windows program that converts HDR pictures and notices games closing.
+// Without it, or if it fails, the ordinary capture simply stays.
+module.exports = function createHelper(win, bridge) {
+  const contents = win.webContents
+  let source = null,
+    current = null,
+    runs = 0
+  const tell = (run, kind, detail) => bridge.send('capture:helper', { run, kind, detail })
+
+  function place({ id, display_id }) {
+    const [kind, number] = id.split(':')
+    if (kind === 'window') return ['window', number]
+    const display = screen.getAllDisplays().find((d) => String(d.id) === display_id)
+    const { x, y, width, height } = (display ?? screen.getPrimaryDisplay()).bounds
+    const middle = screen.dipToScreenPoint({ x: x + width / 2, y: y + height / 2 })
+    return ['screen', String(Math.round(middle.x)), String(Math.round(middle.y))]
+  }
+  function stop(run) {
+    if (!current || (run && current.run !== run)) return
+    const old = current
+    current = null
+    old.child.stdin.end()
+    old.release()
+  }
+
+  function start(fps, run, tries = 0) {
+    const child = spawn(program, [...place(source), String(fps), String(process.pid)], {
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    })
+    let open = false,
+      last,
+      rest = '',
+      textures = [],
+      converting = false
+    const mine = () => current?.child === child
+    const release = () => {
+      textures.forEach((texture) => texture.release())
+      textures = []
+    }
+    current = { run, child, release }
+
+    // The pictures stay on the graphics card. Vopicast only receives keys to five of them.
+    async function openPictures([width, height, ...keys]) {
+      open = false
+      last = undefined
+      release()
+      const codedSize = { width: +width, height: +height }
+      const batch = []
+      textures = batch
+      for (const [slot, key] of keys.entries()) {
+        const ntHandle = Buffer.alloc(8)
+        ntHandle.writeBigInt64LE(BigInt(key))
+        const texture = sharedTexture.importSharedTexture({
+          textureInfo: { pixelFormat: 'bgra', codedSize, handle: { ntHandle } },
+        })
+        batch.push(texture)
+        await sharedTexture.sendSharedTexture(
+          { frame: contents.mainFrame, importedSharedTexture: texture },
+          slot,
+        )
+        // Stopped, or the window changed size again while this was going on.
+        if (!mine() || textures !== batch) return
+      }
+      child.stdin.write('opened ' + keys.join(' ') + '\n')
+      open = converting = true
+      if (last !== undefined) bridge.send('capture:frame', last)
+    }
+    function hear(line) {
+      const [kind, ...detail] = line.trim().split(' ')
+      if (kind === 'frame') {
+        last = +detail[0]
+        if (open) bridge.send('capture:frame', last)
+      } else if (kind === 'ready') openPictures(detail).catch(() => child.kill())
+      else if (kind) tell(run, kind, detail.join(' '))
+    }
+    child.stdin.on('error', () => {})
+    child.stdout.on('data', (data) => {
+      if (!mine()) return
+      const lines = (rest + data).split('\n')
+      rest = lines.pop()
+      lines.forEach(hear)
+    })
+    child.once('error', () => child.emit('close', 1))
+    // Close comes after its last words. Exit can come before them.
+    child.once('close', (code) => {
+      if (!mine()) return
+      current = null
+      release()
+      if (code === 0) return
+      // A driver update or reset can end it. Start again before anyone has to act.
+      if (converting && tries < 3) setTimeout(() => runs === run && start(fps, run, tries + 1), 300)
+      else tell(run, converting ? 'closed' : 'sdr')
+    })
+  }
+
+  bridge.handle('capture:follow', (fps) => {
+    stop()
+    if (!source || process.platform !== 'win32' || !fs.existsSync(program)) return 0
+    start(Number(fps) === 60 ? 60 : 30, ++runs)
+    return runs
+  })
+  bridge.on('capture:leave', (run) => {
+    if (run === runs) runs++
+    stop(run)
+  })
+  bridge.on('capture:fps', (fps) => current?.child.stdin.write(`fps ${Number(fps) || 30}\n`))
+  contents.on('render-process-gone', () => stop())
+  contents.on('did-start-navigation', (event) => {
+    if (event.isMainFrame && !event.isSameDocument) stop()
+  })
+  win.on('closed', () => stop())
+  return { shared: (video) => (source = video) }
+}

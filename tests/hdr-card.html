@@ -1,0 +1,58 @@
+<!doctype html>
+<title>Vopicast HDR test</title>
+<body style="margin: 0; overflow: hidden">
+  <canvas width="800" height="450" style="width: 100vw; height: 100vh"></canvas>
+  <script>
+    // Eight bars, from a quarter of normal white to five times brighter than it.
+    const shader = `
+      @group(0) @binding(0) var<uniform> t: vec4f;
+      @vertex fn v(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+        return vec4f(f32((i << 1) & 2) * 2 - 1, f32(i & 2) * 2 - 1, 0, 1);
+      }
+      @fragment fn f(@builtin(position) p: vec4f) -> @location(0) vec4f {
+        var bars = array<f32, 8>(.25, .5, .75, 1, 1.5, 2, 3, 5);
+        var x = bars[min(7, u32(p.x / 100))];
+        if (t.y == 0) { x = min(x, 1); }
+        if (p.y < 20 && abs(p.x - t.x) < 10) { x = 0; }
+        x = select(1.055 * pow(x, 1 / 2.4) - .055, x * 12.92, x <= .0031308);
+        return vec4f(x, x, x, 1);
+      }`
+    ;(async () => {
+      const device = await (await navigator.gpu.requestAdapter()).requestDevice()
+      const context = document.querySelector('canvas').getContext('webgpu')
+      const format = 'rgba16float'
+      context.configure({ device, format, toneMapping: { mode: 'extended' } })
+      const module = device.createShaderModule({ code: shader })
+      const buffer = device.createBuffer({ size: 16, usage: 72 })
+      const pipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: { module },
+        fragment: { module, targets: [{ format }] },
+      })
+      const group = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer } }],
+      })
+      function draw() {
+        const bright = location.hash === '#plain' ? 0 : 1
+        device.queue.writeBuffer(
+          buffer,
+          0,
+          new Float32Array([(performance.now() / 5) % 800, bright]),
+        )
+        const encoder = device.createCommandEncoder()
+        const view = context.getCurrentTexture().createView()
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }],
+        })
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, group)
+        pass.draw(3)
+        pass.end()
+        device.queue.submit([encoder.finish()])
+        requestAnimationFrame(draw)
+      }
+      draw()
+    })()
+  </script>
+</body>

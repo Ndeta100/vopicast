@@ -1,0 +1,114 @@
+@media (min-width: 1700px) {
+  section {
+    width: 100%;
+    max-width: 2300px;
+    margin: auto;
+    height: 100%;
+  }
+}
+@media (max-height: 810px), (max-width: 1060px) {
+  main {
+    --gap: 11px;
+  }
+  .panel {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  .source {
+    min-height: 44px;
+  }
+  .source > svg {
+    width: 28px;
+    height: 28px;
+    padding: 6px;
+  }
+  .channel {
+    gap: 4px;
+  }
+  .channel + .channel {
+    padding-top: 7px;
+  }
+  .sceneShelf {
+    padding: 9px 11px;
+  }
+  .scenes {
+    gap: 8px;
+  }
+}
+@media (max-width: 980px) {
+  .state time {
+    display: none;
+  }
+  .actions {
+    gap: 5px;
+  }
+  .actions button {
+    padding-inline: 10px;
+  }
+  .actions .icon {
+    padding: 0;
+  }
+  .scenes button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 790px) {
+  body {
+    overflow: auto;
+  }
+  main {
+    height: auto;
+    min-height: 100dvh;
+    grid-template-rows: auto auto auto;
+  }
+  header {
+    flex-wrap: wrap;
+    padding-block: 10px;
+  }
+  .actions {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+  section {
+    grid-template-columns: 1fr;
+  }
+  article {
+    display: flex;
+    flex-direction: column;
+  }
+  .work {
+    width: 100%;
+    aspect-ratio: 16/9;
+  }
+  .expand,
+  kbd,
+  footer small {
+    display: none;
+  }
+}
+@media (max-height: 630px) {
+  .sceneShelf {
+    --tall: 46px;
+  }
+  .scenes small {
+    display: none;
+  }
+  .source {
+    min-height: 38px;
+  }
+  .sound {
+    padding-block: 0;
+  }
+}
+@container (max-height: 330px) {
+  .quick {
+    padding: 9px 11px;
+    gap: 5px;
+  }
+  .quick button {
+    min-height: 34px;
+  }
+  .quick small {
+    display: none;
+  }
+}

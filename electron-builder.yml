@@ -1,0 +1,64 @@
+# npm run package makes the installer and the portable zip in dist.
+# The settings folder of the app is named after "name" in package.json, so keep that name.
+appId: com.vopiqo.vopicast
+productName: Vopicast
+copyright: Copyright © 2026 Vopiqo. Free software under the GPL 3.0
+directories:
+  output: dist
+  buildResources: assets
+# The window and the assistant are bundled into single files. FFmpeg is the only library left.
+files:
+  - package.json
+  - Vopicast.html
+  - desktop/**/*.cjs
+  - build/assistant.cjs
+  - build/Vopicast.mcpb
+  - build/screen-helper.exe
+  - youtube-app.json
+extraFiles:
+  - QUICKSTART.txt
+  - LICENSE
+  - from: node_modules
+    to: notices
+    filter:
+      - lucide-react/LICENSE
+      - react/LICENSE
+      - react-dom/LICENSE
+      - scheduler/LICENSE
+      - '@anthropic-ai/sdk/LICENSE'
+      - openai/LICENSE
+      - '@modelcontextprotocol/sdk/LICENSE'
+      - zod/LICENSE
+# FFmpeg, the screen helper and the Claude extension have to be real files on disk.
+asar: false
+npmRebuild: false
+electronLanguages: en-US
+# Nobody can use Vopicast.exe to run other programs' code.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+win:
+  icon: assets/icon.ico
+  executableName: Vopicast
+  target:
+    - nsis
+    - zip
+  artifactName: Vopicast-Windows-x64.${ext}
+nsis:
+  # One click, only for this Windows account, so no administrator password.
+  oneClick: true
+  perMachine: false
+  artifactName: Vopicast-Setup.${ext}
+  shortcutName: Vopicast
+# For the Microsoft Store: npm run package:store. The Store signs it.
+# Partner Center shows the first three values under Product identity. Replace them before uploading.
+appx:
+  identityName: Vopiqo.Vopicast
+  publisher: CN=00000000-0000-0000-0000-000000000000
+  publisherDisplayName: Vopiqo
+  applicationId: Vopicast
+  displayName: Vopicast
+  backgroundColor: transparent
+  languages: en-US
+  artifactName: Vopicast-Store.${ext}

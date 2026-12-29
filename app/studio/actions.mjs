@@ -1,0 +1,369 @@
+import { audiences, corners, labels, profiles } from './options.mjs'
+import { kinds, sceneName, sceneOrder } from './scenes.mjs'
+import { MOST_SCENES, newId, overlaps, sameName, tidyScene } from '../media/layouts.mjs'
+import { palettes } from '../media/slates.mjs'
+
+// Carries out what the assistant asks for. Its tool list is in desktop/assistant/tools.cjs.
+export const sceneIds = {
+  starting_soon: 'intro',
+  screen_and_camera: 'mix',
+  side_by_side: 'duo',
+  screen_only: 'screen',
+  camera_only: 'camera',
+  break: 'break',
+  ending: 'end',
+}
+const sourceIds = { camera: 'camera', microphone: 'mic', screen: 'screen' }
+const channelIds = { microphone: 'mic', system_audio: 'screen', music: 'music' }
+
+const watchers = { everyone: 'public', with_the_link: 'unlisted', only_me: 'private' }
+
+const yes = (note) => ({ ok: true, note })
+const no = (note) => ({ ok: false, note })
+
+const text = (key, max) => ({
+  read: (o) => o[key],
+  parse: (value) => (value.trim() ? { [key]: value.trim().slice(0, max) } : null),
+  accepts: 'any text up to ' + max + ' letters',
+})
+const toggle = (key) => ({
+  read: (o) => (o[key] ? 'on' : 'off'),
+  parse: (value) => (/^(on|off)$/i.test(value) ? { [key]: value.toLowerCase() === 'on' } : null),
+  accepts: 'on or off',
+})
+const choice = (key, values) => ({
+  read: (o) => o[key],
+  parse(value) {
+    const found = values.find((item) => item.toLowerCase() === value.trim().toLowerCase())
+    return found ? { [key]: found } : null
+  },
+  accepts: values.join(', '),
+})
+const number = (key, min, max) => ({
+  read: (o) => String(o[key]),
+  parse(value) {
+    const n = parseFloat(value)
+    return Number.isFinite(n) ? { [key]: Math.min(max, Math.max(min, n)) } : null
+  },
+  accepts: `a number from ${min} to ${max}`,
+})
+
+export const settings = {
+  channel_name: text('brand', 28),
+  opening_title: text('title', 26),
+  opening_subtitle: text('tagline', 60),
+  break_title: text('pause', 26),
+  ending_title: text('ending', 26),
+  stream_kind: choice('kind', Object.keys(kinds)),
+  opening_colors: choice('theme', Object.keys(palettes)),
+  break_colors: choice('pauseTheme', Object.keys(palettes)),
+  ending_colors: choice('endTheme', Object.keys(palettes)),
+  camera_position: {
+    read: ({ x, y }) => corners.find((_, i) => x === i % 2 && y === Math.floor(i / 2)) || 'custom',
+    parse(value) {
+      const i = corners.findIndex((name) => name.toLowerCase() === value.trim().toLowerCase())
+      return i < 0 ? null : { x: i % 2, y: Math.floor(i / 2) }
+    },
+    accepts: corners.join(', '),
+  },
+  camera_shape: choice('shape', ['Circle', 'Square', 'Wide']),
+  camera_size: number('size', 100, 480),
+  camera_zoom: number('zoom', 1, 3),
+  camera_left_right: {
+    read: (o) => String(Math.round(o.cameraX * 100)),
+    parse(value) {
+      const n = parseFloat(value)
+      return Number.isFinite(n) ? { cameraX: Math.min(100, Math.max(0, n)) / 100 } : null
+    },
+    accepts: 'a number from 0 (person moves left) to 100 (right), 50 is the middle',
+  },
+  camera_light: {
+    read: (o) => (o.autoLight ? 'auto' : String(o.light)),
+    parse(value) {
+      if (/^auto/i.test(value.trim())) return { autoLight: true }
+      const n = parseFloat(value)
+      return Number.isFinite(n) ? { autoLight: false, light: Math.min(100, Math.max(0, n)) } : null
+    },
+    accepts: 'auto, or a number from 0 to 100',
+  },
+  screen_zoom: number('screenZoom', 1, 3),
+  mirror_camera: toggle('mirror'),
+  fill_screen: {
+    read: (o) => (o.fill === null ? 'automatic' : o.fill ? 'on' : 'off'),
+    parse: (value) =>
+      ({ on: { fill: true }, off: { fill: false }, automatic: { fill: null } })[
+        value.trim().toLowerCase()
+      ] || null,
+    accepts: 'on, off or automatic',
+  },
+  channel_label: toggle('lower'),
+  show_logo: { ...toggle('logoOn'), needs: 'logo' },
+  logo_position: choice('logoCorner', corners),
+  logo_size: number('logoSize', 60, 300),
+  play_music: { ...toggle('musicOn'), needs: 'musicName' },
+  chat_on_stream: toggle('chatOnStream'),
+  alerts_on_stream: toggle('alertsOnStream'),
+  quality: { ...choice('quality', Object.keys(profiles)), idle: true },
+  lower_game_audio_while_speaking: toggle('duck'),
+  hide_desktop_when_game_closes: toggle('gameGuard'),
+  save_copy_of_stream: toggle('keepCopy'),
+  app_theme: {
+    read: (o) => (o.appearance === 'night' ? 'dark' : 'light'),
+    parse: (value) =>
+      ({ dark: { appearance: 'night' }, light: { appearance: 'day' } })[value.toLowerCase()] ||
+      null,
+    accepts: 'dark or light',
+  },
+}
+
+// What the assistant is told with each message. No keys, chat, window names or pictures.
+export function describe({
+  options,
+  active,
+  muted,
+  scene,
+  live,
+  recording,
+  chat,
+  logo,
+  youtube,
+  seen,
+}) {
+  const named = Object.entries(sceneIds).find(([, id]) => id === scene)?.[0]
+  const own = options.custom.find(({ id }) => id === scene)
+  const onOff = (value) => (value ? 'on' : 'off')
+  return {
+    scene: named ?? 'my_scene',
+    ...(own ? { my_scene_showing: own.name } : {}),
+    my_scenes: options.custom.map(({ id, ...rest }) => rest),
+    // The same scene has another name for games than for tutorials, so say what the buttons say.
+    scene_buttons: Object.fromEntries(
+      Object.entries(sceneIds)
+        .filter(([, id]) => sceneOrder(options.kind).includes(id))
+        .map(([key, id]) => [key, sceneName(options.kind, id)]),
+    ),
+    stream: live || 'off',
+    viewers_can_see_stream: live === 'Sending' ? (seen ? 'yes' : 'not confirmed yet') : 'no',
+    recording: recording || 'off',
+    camera: onOff(active.camera),
+    screen: onOff(active.screen),
+    microphone: active.mic ? (muted.mic ? 'muted' : 'on') : 'off',
+    system_audio: active.sound ? (muted.screen ? 'muted' : 'on') : 'off',
+    volumes: { microphone: options.mic, system_audio: options.screen, music: options.music },
+    logo_chosen: !!logo,
+    music_chosen: !!options.musicName,
+    chat: chat === 'on' ? 'connected' : 'not connected',
+    youtube: !youtube?.ready
+      ? 'not_available'
+      : !youtube.channel
+        ? 'not signed in'
+        : {
+            title: options.streamTitle,
+            description: options.streamAbout,
+            who_can_watch: audiences[options.streamFor].name,
+            thumbnail: youtube.thumbnail ? 'chosen' : 'none',
+          },
+    settings: Object.fromEntries(
+      Object.entries(settings).map(([name, setting]) => [name, setting.read(options)]),
+    ),
+  }
+}
+
+export async function perform(name, input, studio) {
+  const { options, active, live, recording, update } = studio
+  const enabling = 'You are live. '
+  switch (name) {
+    case 'change_scene': {
+      const mine = options.custom.find(({ name }) => sameName(name, input.name ?? ''))
+      const id = input.scene === 'my_scene' ? mine?.id : sceneIds[input.scene]
+      if (!id) return no('There is no such scene.')
+      if (id === mine?.id && !studio.available(id))
+        return no(`${mine.name} needs its screen or camera on.`)
+      if (!studio.available(id))
+        return no(
+          `${sceneName(options.kind, id)} needs ${/mix|duo/.test(id) ? 'the screen or camera' : 'the ' + id} on.`,
+        )
+      studio.selectScene(id)
+      return yes(`Now showing ${id === mine?.id ? mine.name : sceneName(options.kind, id)}.`)
+    }
+    case 'save_scene': {
+      const old = options.custom.find(({ name }) => sameName(name, input.replaces ?? ''))
+      if (input.replaces?.trim() && !old)
+        return no('There is no own scene with that name. my_scenes lists them.')
+      const scene = tidyScene({ ...input, id: old?.id ?? newId() })
+      if (!scene) return no('Give the scene a name.')
+      if (!scene.pieces.length) return no('Add at least one piece. Text needs words.')
+      const taken = options.custom.find(
+        ({ id, name }) => id !== scene.id && sameName(name, scene.name),
+      )
+      if (taken) return no('That name is taken. Use replaces to change that scene, or a new name.')
+      if (!old && options.custom.length >= MOST_SCENES)
+        return no(`There is room for ${MOST_SCENES} own scenes. One has to be deleted first.`)
+      if (
+        live &&
+        scene.id === studio.scene &&
+        !(await studio.confirm(`${enabling}Change the scene viewers see now?`))
+      )
+        return no('The person said no. Nothing changed.')
+      const showing = studio.saveScene(scene)
+      const covered = overlaps(scene.pieces)
+      return yes(
+        [
+          `Saved ${scene.name}.`,
+          showing ? 'It is showing now.' : 'It is in the scene list.',
+          covered.length ? `Check this is intended, else save again: ${covered.join('; ')}.` : '',
+        ]
+          .join(' ')
+          .trim(),
+      )
+    }
+    case 'delete_scene': {
+      const scene = options.custom.find(({ name }) => sameName(name, input.name ?? ''))
+      if (!scene) return no('There is no own scene with that name.')
+      if (scene.id === studio.scene && live) return no('Viewers see it now. Change scene first.')
+      if (!(await studio.confirm(`Delete your scene “${scene.name}”?`)))
+        return no('The person said no. The scene is still there.')
+      studio.deleteScene(scene.id)
+      return yes('Deleted.')
+    }
+    case 'set_source': {
+      const id = sourceIds[input.source]
+      if (!id || typeof input.on !== 'boolean') return no('There is no such source.')
+      if (!!active[id] === input.on) return yes(`It was already ${input.on ? 'on' : 'off'}.`)
+      if (studio.pending) return no('Another source is still starting.')
+      if (!input.on) {
+        await studio.toggle(id)
+        return yes('Turned off.')
+      }
+      // Viewers must never see or hear someone who did not mean to be seen.
+      if (live && !(await studio.confirm(`${enabling}Turn on your ${input.source}?`)))
+        return no('The person said no. Nothing changed.')
+      const started = await studio.toggle(id)
+      if (id === 'screen' && studio.desktop)
+        return yes('A list of screens and windows is open. The person still has to pick one.')
+      return started ? yes('Turned on.') : no(`${labels[id]} could not start. It may be in use.`)
+    }
+    case 'set_volume': {
+      const id = channelIds[input.channel]
+      if (!id || !Number.isFinite(input.level)) return no('Give a volume as a number.')
+      const level = Math.round(Math.min(id === 'music' ? 100 : 150, Math.max(0, input.level)))
+      update({ [id]: level })
+      return yes(`Volume is ${level}%.`)
+    }
+    case 'set_mute': {
+      const id = channelIds[input.channel]
+      if (!id || id === 'music' || typeof input.muted !== 'boolean') return no('Unknown channel.')
+      if (id === 'mic' ? !active.mic : !active.sound) return no('That sound is off.')
+      if (
+        live &&
+        !input.muted &&
+        !(await studio.confirm(
+          `${enabling}Let viewers hear your ${input.channel.replace('_', ' ')}?`,
+        ))
+      )
+        return no('The person said no. Nothing changed.')
+      studio.setMuted((now) => ({ ...now, [id]: input.muted }))
+      return yes(input.muted ? 'Muted.' : 'Unmuted.')
+    }
+    case 'change_setting': {
+      const setting = Object.hasOwn(settings, input.setting) && settings[input.setting]
+      if (!setting) return no('There is no such setting.')
+      if (setting.idle && (live || recording))
+        return no('This cannot change during a stream or recording.')
+      const patch = setting.parse(String(input.value))
+      if (!patch) return no('Not accepted. Use ' + setting.accepts + '.')
+      const missing = setting.needs === 'logo' ? !studio.logo : setting.needs && !options.musicName
+      if (missing && String(input.value).toLowerCase() === 'on')
+        return no('No file chosen yet. Open the logo_and_music panel so the person can pick one.')
+      update(patch)
+      return yes('Changed to ' + setting.read({ ...options, ...patch }) + '.')
+    }
+    case 'control_output':
+      if (input.action === 'open_go_live') {
+        if (live) return yes('The stream is already running.')
+        if (!studio.canStart) return no('Turn on a screen or camera first.')
+        studio.openGoLive()
+        return yes('The Go live window is open. The person has to press Start stream.')
+      }
+      if (input.action === 'start_recording') {
+        if (recording) return yes('Already recording.')
+        if (!studio.canStart) return no('Turn on a screen or camera first.')
+        studio.start()
+        return yes('The person is being asked where to save the recording. It starts after that.')
+      }
+      if (input.action === 'stop_recording') {
+        if (!recording) return yes('Nothing is being recorded.')
+        studio.stop('recording')
+        return yes('Recording stopped and saved.')
+      }
+      if (input.action === 'end_stream') {
+        if (!live) return yes('There is no stream running.')
+        if (!(await studio.confirm('End your stream now?')))
+          return no('The stream is still running.')
+        studio.stop('live')
+        return yes('The stream is ending.')
+      }
+      return no('Unknown action.')
+    case 'set_stream_details': {
+      const { youtube } = studio
+      if (!youtube?.ready) return no('YouTube sign-in is not set up in this copy of Vopicast.')
+      const plain = (value, max) =>
+        String(value ?? '')
+          .replace(/[<>]/g, '')
+          .trim()
+          .slice(0, max)
+      const title = plain(input.title, 100)
+      const about = plain(input.description, 4000)
+      const privacy = watchers[input.who_can_watch]
+      const changes = {
+        ...(title ? { streamTitle: title } : {}),
+        ...(about ? { streamAbout: about } : {}),
+        ...(privacy ? { streamFor: privacy } : {}),
+      }
+      if (!Object.keys(changes).length) return no('Nothing to change was given.')
+      if (youtube.link && privacy)
+        return no('Who can watch cannot change here during a stream. Use YouTube Studio.')
+      if (youtube.link && !(await studio.confirm(`Change this on YouTube now? ${title || about}`)))
+        return no('The person said no. Nothing changed.')
+      const result = await youtube.save(changes)
+      if (!result.ok) return no(result.note)
+      return yes(
+        youtube.link
+          ? 'Changed on YouTube.'
+          : 'Saved for the next stream.' +
+              (youtube.channel ? '' : ' The person still has to press Continue with YouTube.'),
+      )
+    }
+    case 'make_thumbnail': {
+      const { youtube } = studio
+      if (!youtube?.ready) return no('YouTube sign-in is not set up in this copy of Vopicast.')
+      const words = String(input.text ?? '')
+        .trim()
+        .slice(0, 48)
+      if (!words || !['Tide', 'Iris', 'Ember'].includes(input.colors))
+        return no('Give a few words and one of the colors.')
+      const thumbnail = await youtube.makeThumbnail({
+        text: words,
+        colors: input.colors,
+        fromStream: input.background === 'stream_picture',
+      })
+      if (
+        youtube.link &&
+        !(await studio.confirm(`Put the new “${words}” thumbnail on YouTube now?`))
+      )
+        return no('The person said no. Nothing changed.')
+      const result = await youtube.save({ thumbnail })
+      if (!result.ok) return no(result.note)
+      return yes(
+        youtube.link
+          ? 'The new thumbnail is on YouTube.'
+          : 'Made and saved. It shows in the Controls tab and in the Go live window.',
+      )
+    }
+    case 'open_panel':
+      if (!studio.openPanel(input.panel)) return no('There is no such panel.')
+      return yes('It is open.')
+    default:
+      return no('Unknown action.')
+  }
+}

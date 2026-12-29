@@ -1,0 +1,420 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { renderProgram } from '../media/compositor.mjs'
+import { createMixer } from '../media/mixer.mjs'
+import { findLayout, sourcesOf } from '../media/layouts.mjs'
+import { setups } from '../media/platforms.mjs'
+import { isCard } from '../media/scene.mjs'
+import { AssistantPanel } from '../components/AssistantPanel'
+import { ChatPanel } from '../components/ChatPanel'
+import { Extras } from '../components/Extras'
+import { HeardNote } from '../components/HeardNote'
+import { Header } from '../components/Header'
+import { Mixer } from '../components/Mixer'
+import { QuickStart } from '../components/QuickStart'
+import { SceneDesigner } from '../components/SceneDesigner'
+import { SceneEditor } from '../components/SceneEditor'
+import { SceneShelf } from '../components/SceneShelf'
+import { Settings } from '../components/Settings'
+import { SidePanel } from '../components/SidePanel'
+import { SourcePicker } from '../components/SourcePicker'
+import { Sources } from '../components/Sources'
+import { Stage } from '../components/Stage'
+import { StatusBar } from '../components/StatusBar'
+import { StreamDialog } from '../components/StreamDialog'
+import { LiveCheck } from '../components/LiveCheck'
+import { StreamDetails } from '../components/StreamDetails'
+import { YoutubePanel } from '../components/YoutubePanel'
+import { Toast } from '../components/Toast'
+import { labels, profiles } from './options.mjs'
+import { kinds, mainScene, sceneName, sceneOrder } from './scenes.mjs'
+import { useAssistant } from './useAssistant'
+import { useChat } from './useChat'
+import { useEchoGuard } from './useEchoGuard'
+import { useExtras } from './useExtras'
+import { useNews } from './useNews'
+import { useOptions } from './useOptions'
+import { useOutputs } from './useOutputs'
+import { closeSource, useSources } from './useSources'
+import { useShortcuts } from './useShortcuts'
+import { useYoutube } from './useYoutube'
+import { useWindowVisible, Visible } from './useVisible'
+
+// Connects the parts of the studio. Each hook owns one job; components only show and ask.
+export default function Studio() {
+  const canvas = useRef(null)
+  const mixer = useRef(null)
+  const overlay = useRef({ logo: null, messages: [], alert: null, moving: false })
+  const settings = useRef(null)
+  const goLive = useRef(null)
+  const design = useRef(null)
+  const editor = useRef(null)
+  const details = useRef(null)
+  const [desktop, setDesktop] = useState(null)
+  const [options, update] = useOptions()
+  const [scene, setScene] = useState('intro')
+  const [muted, setMuted] = useState({})
+  const [message, setMessage] = useState('')
+  const [offer, setOffer] = useState(null)
+  // Tells the person something, with at most one button that solves it.
+  const say = useCallback((text, solution = null) => {
+    setMessage(text)
+    setOffer(solution)
+  }, [])
+  const [focus, setFocus] = useState(false)
+  const [tab, setTab] = useState('controls')
+  useEffect(() => setDesktop(window.studio), [])
+
+  const visible = useWindowVisible(desktop)
+  const [width, fps, rate] = profiles[options.quality]
+  const card = isCard(scene)
+  const own = findLayout(options, scene)
+  const order = [...sceneOrder(options.kind), ...options.custom.map(({ id }) => id)]
+  const scenes = Object.fromEntries(
+    [...new Set([...order, scene])].map((id) => [
+      id,
+      findLayout(options, id)?.name ?? sceneName(options.kind, id),
+    ]),
+  )
+  const volume = (id) => (card || muted[id] ? 0 : options[id])
+  function audio() {
+    mixer.current ??= createMixer()
+    mixer.current.ctx.resume()
+    return mixer.current
+  }
+
+  const outputs = useOutputs({ canvas, audio, desktop, options, fps, rate, say })
+  const { live, recording, phase } = outputs
+  const sources = useSources({
+    options,
+    update,
+    fps,
+    desktop,
+    audio,
+    mixer,
+    say,
+    scene,
+    setScene,
+    fit: (fill) => update({ fill }),
+    busy: outputs.busy,
+    // A closed game leaves the desktop on air, with whatever is open on it.
+    onGame(open) {
+      if (open || !live || options.kind !== 'game' || !options.gameGuard || card) return
+      if (own ? !sourcesOf(own).includes('screen') : scene === 'camera') return
+      setScene('break')
+      audio().chime(false)
+      say(`Your game closed, so viewers see “${options.pause}” instead of your desktop.`, {
+        label: 'Go back',
+        run: () => setScene(scene),
+      })
+    },
+  })
+  const { media, active, pending, toggle } = sources
+  const extras = useExtras({ options, update, overlay, audio, mixer, scene, phase, say })
+  const youtube = useYoutube({
+    desktop,
+    options,
+    update,
+    canvas,
+    scene,
+    logo: extras.logo,
+    outputs,
+    say,
+  })
+  const openDetails = () => details.current.open()
+  const chat = useChat({
+    options,
+    overlay,
+    reading: tab === 'chat',
+    // Shared PC sound already carries the chime to viewers. Sending it twice would echo.
+    chime: () => audio().chime(!(active.sound && volume('screen'))),
+  })
+
+  useEffect(() => {
+    const program = { ...options, scene }
+    return renderProgram(
+      canvas.current,
+      media.current,
+      program,
+      width,
+      fps,
+      !!phase,
+      outputs.frame,
+      overlay.current,
+    )
+  }, [options, active, scene, !!phase, chat.moving, extras.logo])
+  useEffect(() => {
+    mixer.current?.configure(options.voice, options.duck)
+  }, [active, options.voice, options.duck])
+  // People who turn voice cleanup off often play music, and loops of music look like an echo.
+  useEchoGuard({ on: !!live && options.voice, audio, mixer, muted: !!muted.mic, setMuted, say })
+  useEffect(() => {
+    for (const id of ['screen', 'mic']) mixer.current?.volume(id, volume(id))
+  }, [muted, options, scene, active])
+  useEffect(() => {
+    desktop?.hideSelf(!!active.screen && options.hideSelf)
+  }, [desktop, active.screen, options.hideSelf])
+  useEffect(() => {
+    document.documentElement.dataset.appearance = options.appearance
+    desktop?.theme(options.appearance === 'night')
+  }, [desktop, options.appearance])
+  useEffect(() => {
+    if (!message || outputs.download) return
+    const timer = setTimeout(() => say(''), offer ? 30000 : 9000)
+    return () => clearTimeout(timer)
+  }, [message, offer, outputs.download])
+  useEffect(() => {
+    function release() {
+      outputs.stopAll()
+      Object.values(media.current).forEach(closeSource)
+      mixer.current?.close()
+      mixer.current = null
+    }
+    window.addEventListener('pagehide', release)
+    return () => {
+      window.removeEventListener('pagehide', release)
+      release()
+    }
+  }, [])
+
+  // An own scene can be shown once any of its sources is on, or right away if it has none.
+  const ready = (layout) => {
+    const needs = sourcesOf(layout)
+    return !needs.length || needs.some((source) => active[source])
+  }
+  const available = (id) =>
+    !pending &&
+    (options.custom.some((layout) => layout.id === id && ready(layout)) ||
+      isCard(id) ||
+      active[id] ||
+      (['mix', 'duo'].includes(id) && (active.camera || active.screen)))
+  function selectScene(id) {
+    // Choosing a scene without its source offers to turn that source on.
+    if (['mix', 'duo'].includes(id) && !active.camera && !active.screen)
+      return toggle(options.kind === 'talk' ? 'camera' : 'screen', { nextScene: id })
+    if ((id === 'camera' || id === 'screen') && !active[id]) return toggle(id, { nextScene: id })
+    const layout = findLayout(options, id)
+    if (layout && !ready(layout)) return toggle(sourcesOf(layout)[0], { nextScene: id })
+    setScene(id)
+    say('')
+  }
+  // Used by the editor and the assistant. Returns true when the scene is on the stage right away.
+  function saveScene(next) {
+    const known = findLayout(options, next.id)
+    const custom = known
+      ? options.custom.map((item) => (item.id === next.id ? next : item))
+      : [...options.custom, next]
+    update({ custom })
+    // Viewers only see a new scene once it is chosen.
+    const show = scene === next.id || (!phase && !pending && ready(next))
+    if (show) setScene(next.id)
+    return show
+  }
+  function deleteScene(id) {
+    update({ custom: options.custom.filter((item) => item.id !== id) })
+    if (scene === id) setScene(active.screen || active.camera ? 'mix' : 'intro')
+  }
+  function setKind(kind) {
+    update({ kind, pcSound: null })
+    // Stay on the same picture. Only a scene the new list lacks is swapped for its closest match.
+    if (!own && !Object.hasOwn(kinds[kind].scenes, scene)) setScene('mix')
+  }
+  const blocked = useShortcuts({
+    order,
+    desktop,
+    available,
+    selectScene,
+    enabled: options.hotkeys,
+    leaveFocus: () => setFocus(false),
+    toggleMute() {
+      if (!active.mic) return say('Microphone is off. Turn it on in Sources first.')
+      setMuted((prev) => ({ ...prev, mic: !prev.mic }))
+    },
+  })
+  async function quickStart(id) {
+    const setup = setups[id]
+    const missing = []
+    const open = async (source) => {
+      const nextScene = source === 'mic' ? null : mainScene(setup.options.kind)
+      if (!media.current[source] && !(await toggle(source, { nextScene })))
+        missing.push(labels[source])
+    }
+    update(setup.options)
+    if (setup.screen) sources.setSound(setup.sound)
+    // Browsers tie the screen prompt to this click. The desktop app asks last with its own picker.
+    if (setup.screen && !desktop) await open('screen')
+    for (const source of setup.sources) await open(source)
+    if (setup.screen && desktop) await toggle('screen')
+    if (missing.length)
+      say(
+        missing.join(' and ') +
+          ' could not start. Check it is connected and not in use, or continue without.',
+      )
+  }
+
+  const sounding = (id) =>
+    !active[id] ? 'off' : muted[id === 'sound' ? 'screen' : id] ? 'muted' : 'on'
+  const editCards = () => design.current.openEditor(scene, options)
+  const edit = () => (own ? editor.current.open(scene) : editCards())
+  const canStart = !pending && (!!active.screen || !!active.camera || card || (own && ready(own)))
+  const openGoLive = () => {
+    goLive.current.showModal()
+    // Otherwise the first platform gets the outline and looks chosen.
+    goLive.current.querySelector('[aria-pressed=true]')?.focus()
+  }
+  useNews({ desktop, options, busy: outputs.busy, say, openGoLive })
+  const assistant = useAssistant({
+    desktop,
+    say,
+    reveal: () => setTab('assistant'),
+    studio: {
+      desktop,
+      media,
+      options,
+      update,
+      scene,
+      selectScene,
+      saveScene,
+      deleteScene,
+      available,
+      active,
+      pending,
+      toggle,
+      muted,
+      setMuted,
+      live,
+      recording,
+      canStart,
+      openGoLive,
+      start: outputs.start,
+      stop: outputs.stop,
+      chat: chat.state,
+      logo: extras.logo,
+      youtube,
+      seen: outputs.seen,
+      openPanel(name) {
+        const open = {
+          settings: () => settings.current.showModal(),
+          scene_design: editCards,
+          scene_editor: () => editor.current.open(scene),
+          logo_and_music: () => setTab('controls'),
+          chat: () => setTab('chat'),
+          stream_details: youtube.channel ? openDetails : openGoLive,
+        }[name]
+        open?.()
+        return !!open
+      },
+    },
+  })
+
+  return (
+    <main className={focus ? 'focus' : ''}>
+      <Header
+        {...{ options, update, outputs, canStart, openGoLive }}
+        openSettings={() => settings.current.showModal()}
+      />
+      <section>
+        <article>
+          <Stage
+            name={scenes[scene]}
+            own={own}
+            {...{
+              canvas,
+              media,
+              width,
+              scene,
+              options,
+              update,
+              active,
+              live,
+              focus,
+              setFocus,
+              edit,
+            }}
+            note={
+              (live === 'Sending' || recording === 'Recording') && (
+                <HeardNote
+                  {...{ scene, active, selectScene, pending }}
+                  kind={options.kind}
+                  muted={muted.mic}
+                  unmute={() => setMuted((prev) => ({ ...prev, mic: false }))}
+                  turnOn={() => toggle('mic')}
+                />
+              )
+            }
+          >
+            {scene === 'intro' && !phase && !active.screen && !active.camera && (
+              <QuickStart begin={quickStart} pending={pending} />
+            )}
+          </Stage>
+          <Visible value={visible}>
+            <SceneShelf
+              keys={!!desktop && options.hotkeys}
+              create={() => editor.current.open()}
+              edit={editCards}
+              {...{ setKind, pending, scene, selectScene, active, media, options, live }}
+            />
+          </Visible>
+        </article>
+        <SidePanel {...{ tab, setTab }} unread={chat.unread}>
+          {{
+            controls: (
+              <>
+                <Sources
+                  {...{ sources, options, update }}
+                  openSettings={() => settings.current.showModal()}
+                />
+                <Visible value={visible}>
+                  <Mixer {...{ active, card, muted, setMuted, options, update, mixer }} />
+                </Visible>
+                <YoutubePanel {...{ youtube, options, openDetails }} seen={outputs.seen} />
+                <Extras {...{ extras, options, update, phase }} />
+              </>
+            ),
+            chat: <ChatPanel {...{ chat, options, update }} />,
+            assistant: (
+              <AssistantPanel
+                {...{ assistant, card, scene, live }}
+                available={!!desktop?.assistant}
+                sceneName={scenes[scene]}
+                recording={!!recording}
+                camera={!!active.camera}
+                screen={!!active.screen}
+                mic={sounding('mic')}
+                sound={sounding('sound')}
+                youtube={!!youtube.channel}
+                own={options.custom.length > 0}
+              />
+            ),
+          }}
+        </SidePanel>
+      </section>
+      <StatusBar {...{ outputs, scene, width, fps }} sound={sources.sound} music={extras.playing} />
+      <LiveCheck {...{ outputs, desktop, youtube }} />
+      <StreamDetails {...{ youtube, options }} seen={outputs.seen} dialog={details} />
+      <Toast {...{ message, offer }} download={outputs.download} dismiss={() => say('')} />
+      <SourcePicker desktop={desktop} items={sources.choices} select={sources.pick} />
+      <SceneDesigner {...{ design, update, scenes, media, active }} />
+      <SceneEditor
+        {...{ editor, options, media, active, live, scene }}
+        save={saveScene}
+        remove={deleteScene}
+        describe={(name) =>
+          assistant.suggest(name ? `Change my scene “${name}”: ` : 'Make me a scene with ')
+        }
+      />
+      <Settings
+        {...{ settings, options, update, desktop, phase, labels, active, pending }}
+        blocked={blocked}
+        devices={sources.devices}
+      />
+      <StreamDialog
+        {...{ desktop, scenes, scene, options, update, rate, active, volume, toggle, pending }}
+        {...{ youtube, openDetails, sources, setScene }}
+        dialog={goLive}
+        start={outputs.start}
+        recording={recording}
+        music={extras.hasMusic && options.musicOn}
+      />
+    </main>
+  )
+}
