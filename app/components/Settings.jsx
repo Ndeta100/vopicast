@@ -131,7 +131,8 @@ export function Settings({
               </label>
               <p>
                 A separate program takes over with your screen, camera, microphone and game sound.
-                Your recording goes on in a second file. A second stream stops.
+                Your recording goes on in a second file. A second stream stops. Needs a graphics
+                card that can encode video.
               </p>
               <label>
                 <input

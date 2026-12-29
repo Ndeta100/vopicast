@@ -29,7 +29,7 @@ So far it has mostly run on one PC with an AMD graphics card. Reports from NVIDI
 
 - **Check my setup** tests your graphics card, microphone and camera for real, then suggests the best quality. You find it in Go live and in Settings.
 - **Graphics cards are chosen by testing them.** Some laptops have an NVIDIA chip without a video encoder, such as the T500 or MX450. Vopicast then moves to the Intel or AMD chip by itself.
-- **If the window crashes, your stream goes on.** A separate C++ program takes over the same connection with your screen, camera, microphone and game sound until the window is back. Chat, alerts and AI noise suppression pause during that time.
+- **If the window crashes, your stream goes on.** A separate C++ program takes over the same connection with your screen, camera, microphone and game sound until the window is back. Chat, alerts and AI noise suppression pause during that time. This needs a graphics card that can encode video.
 - **Separate audio tracks.** Recordings can keep your microphone, the game and the music apart for editing. Switch it on in Settings → Streaming.
 
 [How broadcasting works](docs/broadcasting/README.md) has the details, the limits and the test results.

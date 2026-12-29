@@ -109,12 +109,12 @@ jobs:
           output-artifact-directory: dist
       - name: The packaged app opens
         run: npm run packaged
-      # Tests that need a sound card or a game in front are left to a real PC.
+      # Tests that need a sound card, a video encoder or a game in front are left to a real PC.
       - name: Tests in the real window
         shell: bash
         run: |
           failed=0
-          for name in smoke first-stream editor tiktok twitch recovery plans crash standby; do
+          for name in smoke first-stream editor tiktok twitch recovery plans crash; do
             echo "::group::$name"
             npx electron "tests/$name.cjs" || { failed=1; echo "::error::$name failed"; }
             echo "::endgroup::"

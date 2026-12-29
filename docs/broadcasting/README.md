@@ -13,7 +13,7 @@ The Windows desktop build has three native C++ helpers: a device inventory, a mi
 
 Measured on the AMD desktop: on air 185 to 264 ms after being told, no missing picture in the received stream after a crash, and at most 4 of 1468 compared points of the scene changed by a visible amount. Sound was 81 ms after the picture before the takeover and 52 ms before it afterwards.
 
-**Limits.** A frozen window is only noticed after five seconds, so viewers see the picture stand still for that long. In normal use the window still draws and encodes the picture; the broadcaster is a takeover, not the everyday engine. During a takeover chat and alerts are hidden, a second platform ends, and noise suppression and echo cancellation do not run. The microphone keeps its volume, low cut, ducking and limiter. A recording goes on as a second file with the mix only. Nothing here protects against a power cut, a lost connection, or the end of the main process.
+**Limits.** The takeover needs a graphics card that encodes video. When the processor does the encoding, a crash ends the stream. A frozen window is only noticed after five seconds, so viewers see the picture stand still for that long. In normal use the window still draws and encodes the picture; the broadcaster is a takeover, not the everyday engine. During a takeover chat and alerts are hidden, a second platform ends, and noise suppression and echo cancellation do not run. The microphone keeps its volume, low cut, ducking and limiter. A recording goes on as a second file with the mix only. Nothing here protects against a power cut, a lost connection, or the end of the main process.
 
 ## Choosing the graphics card
 
