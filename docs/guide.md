@@ -15,6 +15,7 @@ Every item should make streaming simpler or safer. If it needs explaining, it ne
 - [x] Closing while live asks first, then really closes
 - [x] Recording and streaming run separately, so an outage does not break the recording
 - [x] The display stays awake during output
+- [x] A separate program keeps the stream on air when the window crashes or freezes
 
 ### 2. Easier than OBS
 
@@ -34,6 +35,7 @@ Every item should make streaming simpler or safer. If it needs explaining, it ne
 - [x] Continue with Twitch: confirm a code once, then no stream key (needs the Twitch app below)
 - [x] Two platforms at once, with a wide and an upright picture when they need it
 - [x] Lower quality automatically when the connection struggles, then recover
+- [x] Check my setup: tests the PC, microphone and camera, and suggests the best quality
 
 ### 3. Lighter on the PC
 
@@ -52,14 +54,16 @@ Every item should make streaming simpler or safer. If it needs explaining, it ne
 - [x] Sound from only the game, so notifications stay private
 - [x] An assistant, powered by Claude or OpenAI, that sets things up when asked
 - [ ] Follower alerts, and chat from Facebook and TikTok (these need a sign-in)
+- [x] Separate audio tracks in recordings, for editing
 - [ ] Audio sync adjustment
 
 ### 5. Release
 
-- [ ] NVIDIA and Intel testing, real platform tests and a one-hour run
+- [ ] NVIDIA and Intel testing, real platform tests, and 8-hour and 24-hour runs
 - [x] Logo, icon and a one-click installer
 - [x] Every change is tested and built on a clean Windows PC by GitHub
-- [ ] Signed installer, automatic updates and error logs
+- [x] An error log that stays on your PC
+- [ ] Signed installer (the build is [ready for a certificate](code-signing.md)) and automatic updates
 
 ## About this build
 
@@ -68,11 +72,19 @@ Windows x64 desktop studio with local MP4 recording and live H.264/AAC output. U
 ## First session
 
 1. Use the sun or moon button to switch between light and dark. Vopicast remembers this choice.
-2. Open Settings, choose devices and use Test camera and mic. This local check reports frame dimensions, frame count and audio signal. It releases both devices after the check.
+2. Open Go live and press Check my setup first. It takes about half a minute, stays on your PC and offers the best quality. To test only your devices, open Settings, choose them and use Test camera and mic. This local check reports frame dimensions, frame count and audio signal. It releases both devices after the check.
 3. Choose 1080p30 to start. Add a screen and camera, then enable the microphone. Check the meters. Game sound is on for games. Viewers hear only the game or app you share, unless you choose Everything under Sources.
 4. Pick Games, Chatting or Tutorials above the scenes to get scenes with names that fit. Customize the opening, break and goodbye cards independently. All title cards silence the microphone and PC sound, and a note on the picture says so while you are live. Press 1 through 9 to select an available scene while Vopicast has focus. Inside a game, hold Ctrl + Shift and press F with the number on the scene, such as F5 for scene 5. Ctrl + Shift + F10 mutes the microphone and Ctrl + Shift + F11 saves a clip. Settings can turn these off. On an ultrawide display, use Show whole screen to keep the entire picture over a soft background, or Fill the picture to crop the sides. Drag the picture to choose the part viewers see, or use Screen zoom for more detail. Vopicast leaves its own window out of screen sharing; Settings can turn this off.
 5. Record a sample, stop and play the MP4. Desktop recording writes directly to disk in fragments, so it stays playable after a crash. The browser version saves WebM, so download it before closing.
 6. Set visibility at the destination before pressing Start stream. The stream can publish immediately. Check platform reception separately. Switch screen keeps your current feed until the next window opens. Keep target windows visible and sensitive content off the captured screen.
+
+## Check my setup
+
+Find it in Go live and in Settings › Streaming. It tests how fast your graphics card encodes each quality, how loud your room and your voice are, how many pictures your camera delivers, and how much memory, processor and disk space is free. Then it suggests a quality, and **Use these settings** applies it. If something is wrong it says what to do, for example update an NVIDIA driver that is too old. Nothing is recorded or sent. **Test my upload** is a separate button, because it sends random data to Cloudflare for a few seconds.
+
+## Separate audio tracks
+
+Turn on **Separate audio tracks in recordings** in Settings › Streaming. A recording then has four tracks: Everything, Microphone, Game and PC sound, and Music. Players use the first. Editing programs such as DaVinci Resolve show all of them, so you can lower the game without touching your voice. It needs a graphics card that encodes video.
 
 ## When something breaks
 
@@ -164,6 +176,7 @@ Use Node.js 22 LTS on Windows. Run npm ci and npm start or use Start Vopicast.cm
 | app/styles        | One stylesheet per part of the window                                                                                            |
 | desktop           | App start and `bridge.cjs`, the only door between the window and the PC                                                          |
 | desktop/window    | Window frame, screen picker, shortcuts and status file                                                                           |
+| desktop/broadcast | The C++ program that takes over a stream when the window fails                                                                   |
 | desktop/capture   | HDR pictures, sound from one program, and noticing when a game opens or closes                                                   |
 | desktop/output    | FFmpeg, encoder choice, recording, streaming and clips                                                                           |
 | desktop/accounts  | Encrypted storage, saved stream keys, and signing in to YouTube and Twitch                                                       |
@@ -174,11 +187,15 @@ Use Node.js 22 LTS on Windows. Run npm ci and npm start or use Start Vopicast.cm
 
 To add or rename a built-in scene, edit `app/studio/scenes.mjs`. The format of people's own scenes is in `app/media/layouts.mjs`. To add a setting, put its default in `app/studio/options.mjs`. To let the assistant change it, add it to `settings` in `app/studio/actions.mjs` and to the list in `desktop/assistant/tools.cjs`. A test fails if the two lists differ.
 
-Run npm run preview for Vopicast.html, build/assistant.cjs and build/Vopicast.mcpb, npm run dev for Next.js on port 5310, npm run build for static export and npm run format for Prettier. npm run package requires Python 3 and installed Windows dependencies. The archive excludes profiles, tokens, recordings and test files.
+Run npm run preview for Vopicast.html, build/assistant.cjs and build/Vopicast.mcpb, npm run dev for Next.js on port 5310, npm run build for static export and npm run format for Prettier. npm run package makes the installer and the zip. It needs a C++ compiler, see [broadcasting](broadcasting/README.md). The archive excludes profiles, tokens, recordings and test files.
 
 ### Verification
 
+[Testing](testing.md) has every test with its last result. In short:
+
 - npm test runs the unit tests. Stand-in servers replace Claude and OpenAI, so no key or money is needed.
+- npm run takeover crashes the window during a stream and checks that viewers keep the picture and the sound. tests/handover.cjs does the same with a frozen window.
+- npm run readiness runs Check my setup, and npm run tracks checks each separate audio track.
 - npm run extras checks the logo, music, chat, alerts and assistant in the window and in a finished recording, that the assistant asks before ending a live stream, and both the ChatGPT and Claude app connections.
 - npm run headset drops a Bluetooth microphone mid-recording and checks it returns in sync, and that no other microphone is ever opened.
 - npm run hdr shows a picture up to five times brighter than normal white and checks that every step stays visible to viewers. It needs a screen with Windows HDR on.

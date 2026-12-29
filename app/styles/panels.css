@@ -134,7 +134,10 @@ aside {
   margin-bottom: 9px;
   background: var(--raised);
 }
-.tiles .source:not(:disabled):hover > svg {
+.tiles .source:not(:disabled):hover {
+  background: none;
+}
+.tiles .source:not(:disabled, [aria-pressed='true']):hover > svg {
   background: var(--over);
 }
 .tiles .source[aria-pressed='true'] > svg {

@@ -1,0 +1,117 @@
+# Testing
+
+How Vopicast is tested, what the last results were, and what nobody has tested yet.
+
+Results below are from 29 and 30 December 2026, for version 0.4.0, on one PC: Ryzen 7 7800X3D, Radeon RX 7800 XT and AMD integrated graphics, Windows 11 with a 175 Hz HDR monitor.
+
+## In short
+
+| What                             | Result                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| Unit tests                       | 138 of 138 pass                                                          |
+| Tests in the real window         | All pass, except the exclusive full-screen game, which is not steady yet |
+| Build and tests on a clean PC    | Pass on GitHub, with Microsoft's compiler                                |
+| Six-minute 1080p60 stream        | Passes. Sound stayed within −2 to 13 ms of the picture                   |
+| 8-hour and 24-hour streams       | Not finished yet                                                         |
+| Intel and NVIDIA graphics        | **Not tested yet**                                                       |
+| A real camera or mic in takeover | **Not tested yet**                                                       |
+
+## Running the tests
+
+You need Windows and Node.js 22 or newer. Run `npm ci` and `npm run preview` first, and `npm run preview` again after every change in `app`.
+
+```
+npm test                 # unit tests, a few seconds
+npm run smoke            # one test in the real window
+npx electron tests/handover.cjs   # tests without a short name
+```
+
+Tests in the real window start Vopicast with an empty profile in a temporary folder. Pictures and sound are generated, and streams go to a receiver on the same PC. Twitch, Google and OpenAI are replaced by stand-ins, so no account, key or money is needed. No test opens your camera or microphone unless you set `REAL_DEVICES=yes`.
+
+Close other heavy programs first, and do not run two tests that need the full screen at the same time.
+
+## Staying on air
+
+| Test                  | What it proves                                                                             | Last result                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `npm run takeover`    | The window crashes while live and recording. A separate program takes over the same stream | Pass, also for two crashes in a row. No picture missing, back on air after 216 to 232 ms                 |
+| `tests/handover.cjs`  | The window freezes. The scene has to look the same afterwards, with sound in time          | Pass on both graphics cards. At most 4 of 1468 points differ. Sound 81 ms late before, 52 ms early after |
+| `npm run standby`     | The takeover program is missing, so viewers get a standby picture                          | Pass                                                                                                     |
+| `npm run crash`       | The protection is off. The recording still has to play                                     | Pass                                                                                                     |
+| `npm run recovery`    | The receiver disappears and comes back                                                     | Pass                                                                                                     |
+| `npm run independent` | A recording survives a stream that breaks                                                  | Pass                                                                                                     |
+| `npm run one-drops`   | One of two platforms drops. The other must not pause                                       | Pass                                                                                                     |
+| `npm run congestion`  | A slow upload lowers the quality instead of ending the stream                              | Pass                                                                                                     |
+| `npm run fallback`    | The graphics encoder fails during a stream, and the processor takes over                   | Pass                                                                                                     |
+
+The takeover needs a graphics card that encodes video. A frozen window is noticed after five seconds, so the picture stands still for that long.
+
+## Sound
+
+| Test                     | What it proves                                       | Last result                             |
+| ------------------------ | ---------------------------------------------------- | --------------------------------------- |
+| `npm run tracks`         | Each separate track holds only its own sound         | Pass                                    |
+| `npm run game-sound`     | Two programs play. Viewers hear only the shared one  | Pass, after a fix. It was far too quiet |
+| `npm run sync`           | Sound and picture stay together in a recording       | Pass, within 34 ms                      |
+| `npm run echo`           | A mic that hears its own stream is muted             | Pass, muted after 11 seconds            |
+| `npm run headset`        | A Bluetooth headset drops out and returns            | Pass                                    |
+| `npm run music`          | Music plays softly and drops while someone talks     | Pass                                    |
+| `tests/mic-pipeline.cjs` | The Windows microphone path, with a generated signal | Pass                                    |
+
+## Picture
+
+| Test                  | What it proves                                                   | Last result                                                                                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run colour`      | Known colors look the same in the recording                      | Pass, at most 3 of 255 off                                                                                                                                                                                |
+| `npm run hdr`         | Bright parts of HDR games keep their detail. Needs an HDR screen | Pass                                                                                                                                                                                                      |
+| `npm run game`        | A 1080p60 game with a camera on top                              | 58 fps in the stream, about 179 fps in the game                                                                                                                                                           |
+| `npm run usage`       | Memory and processor use at each stage                           | Pass, 939 MB while recording 1080p60                                                                                                                                                                      |
+| `npm run media-paths` | The Direct3D drawing path and the noise filter                   | Pass                                                                                                                                                                                                      |
+| `npm run closing`     | A full-screen game closes. Viewers must not see the desktop      | Pass                                                                                                                                                                                                      |
+| `tests/black.cjs`     | A window that viewers would see as black is noticed              | Pass                                                                                                                                                                                                      |
+| `tests/exclusive.cjs` | A game that takes the whole screen for itself                    | **Not steady.** Shared as a screen, or started first, it passes. Shared as a window it passed in some runs. Mostly Windows did not give the test game the screen, and one run had about a second of black |
+
+## Going live and everything around it
+
+These all pass.
+
+| Test                                                    | What it proves                                                        |
+| ------------------------------------------------------- | --------------------------------------------------------------------- |
+| `npm run smoke`                                         | Recording, protected storage and a local stream                       |
+| `npm run first-stream`                                  | A newcomer's first stream, and coming back later                      |
+| `npm run readiness`                                     | Check my setup, with a generated microphone and camera                |
+| `npm run youtube`, `twitch`, `tests/tiktok.cjs`         | Signing in, going live and ending, against stand-ins                  |
+| `npm run together`                                      | A wide and an upright stream at once                                  |
+| `npm run scenes`, `editor`, `extras`                    | Scenes, your own scenes, logo, music, chat and alerts                 |
+| `npm run report`                                        | The report after a stream                                             |
+| `npm run talk`, `tests/plans.cjs`, `assistant-live.cjs` | The assistant, both sign-ins, and that it asks before ending a stream |
+| `npm run switch`, `motion`                              | Switching windows, and smooth animations                              |
+| `tests/windows-inventory.cjs`                           | The list of Windows devices                                           |
+| `npm run packaged`                                      | The finished app opens, not only the source code                      |
+
+## Choosing a graphics card
+
+Unit tests cover a laptop with an NVIDIA T500 and Intel graphics, an NVIDIA driver that is too old, a card without an encoder, and PCs with one or no card. In the real window, the switch was tested between the two AMD chips of the test PC. Encoding was tested through AMD's own encoder, Windows Media Foundation and the processor. NVIDIA's and Intel's encoders have only been tested for how Vopicast reacts when they are missing.
+
+## Long streams
+
+```
+npm run soak                       # one hour
+npm run endurance -- 8 1080p60     # 8, 12 or 24 hours
+```
+
+Both stream and record at once, with a very busy chat, and check that nothing stops, that memory does not keep growing and that sound stays with the picture. The 8-hour run needs about 87 GB of free space, the 24-hour run about 237 GB. The files are deleted when it passes.
+
+| Run                | Result                                                                          |
+| ------------------ | ------------------------------------------------------------------------------- |
+| 6 minutes, 1080p60 | Pass. 55 to 59 fps, memory 1003 to 1029 MB, sound −2 to 13 ms after the picture |
+| 8 hours, 1080p60   | Started on 30 December 2026                                                     |
+| 24 hours           | Follows when the 8-hour run passes                                              |
+
+## On GitHub
+
+Every pull request, every change on `main` and every release is built on a clean Windows PC: code style, known security problems, unit tests, the installer, opening the finished app, and `smoke`, `first-stream`, `editor`, `tiktok`, `twitch`, `recovery`, `plans` and `crash` in the real window. That PC has no graphics card, sound card or screen for games, so the other tests run by hand before a release.
+
+## Help us test
+
+Reports from Intel and NVIDIA PCs help most. Install the newest version, press **Check my setup**, and [tell us](https://github.com/Ndeta100/vopicast/issues/new/choose) your graphics card and what it said. Never include your stream key.
