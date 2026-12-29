@@ -20,6 +20,10 @@ start(async () => {
   const contents = BrowserWindow.getAllWindows()[0].webContents
   receive('rtmp://127.0.0.1:19483/live/test', 'live.flv')
   await delay(700)
+  // Small enough for a PC without a graphics card, which has to do both on the processor.
+  await run(
+    `{const el=document.querySelector('header select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'720p30');el.dispatchEvent(new Event('change',{bubbles:true}));0}`,
+  )
   await click('Record')
   await waitFor('Recording')
   await goLive('rtmp://127.0.0.1:19483/live')

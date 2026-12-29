@@ -9,6 +9,8 @@ module.exports = function studio(name, limit = 60000) {
   const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'vopicast-' + name + '-'))
   const cleanup = []
   app.setPath('userData', tmp)
+  // Animations are part of what is tested, also on a PC that has them switched off.
+  app.commandLine.appendSwitch('force-prefers-no-reduced-motion')
   app.setPath('videos', tmp)
   dialog.showSaveDialog = async () => ({ filePath: path.join(tmp, 'sample.mp4') })
   // Tests may open more windows, so remember the studio itself.
