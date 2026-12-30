@@ -15,6 +15,7 @@ import {
   Video,
   X,
 } from 'lucide-react'
+import { backgrounds } from '../media/looks.mjs'
 import { corners } from '../studio/options.mjs'
 const chapters = [
   ['look', 'Look', Palette],
@@ -212,6 +213,21 @@ export function Settings({
                 </select>
               </label>
             ))}
+            <label>
+              Background
+              <select
+                value={options.camBackground}
+                onChange={(e) => update({ camBackground: e.target.value })}
+              >
+                {Object.entries(backgrounds)
+                  .filter(([id]) => desktop || !['blur', 'remove'].includes(id))
+                  .map(([id, { name }]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+              </select>
+            </label>
             <p>
               {active.camera
                 ? 'Camera input · ' + active.resolution

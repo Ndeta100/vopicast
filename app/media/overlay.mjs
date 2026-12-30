@@ -1,6 +1,7 @@
 import { frameOf, wrap } from './frame.mjs'
 import { findLayout } from './layouts.mjs'
-import { cards } from './slates.mjs'
+import { cards, palettes } from './slates.mjs'
+import { clock, linkAt, places, timerShows } from './widgets.mjs'
 
 // Drawn on top of every scene: the logo, recent chat and the current alert.
 const MARGIN = 32
@@ -67,7 +68,7 @@ function place(message, messages) {
   return (slots[index] = { message, top, height })
 }
 
-function paintChat(ctx, options, messages, logo, now, spot) {
+function paintChat(ctx, options, messages, logo, now, spot, taken) {
   const { tall } = options
   const frame = frameOf(options)
   const duo = options.scene === 'duo'
@@ -90,6 +91,7 @@ function paintChat(ctx, options, messages, logo, now, spot) {
     else if (options.lower && options.scene === 'mix') y = 600
     if (logo && /bottom/i.test(options.logoCorner) && /right/i.test(options.logoCorner) === right)
       y = Math.min(y, logo.y - 12)
+    y = Math.min(y, taken[right ? 'Bottom right' : 'Bottom left'] ?? y)
   }
   for (const message of messages.toReversed()) {
     const age = now - message.at
@@ -104,6 +106,137 @@ function paintChat(ctx, options, messages, logo, now, spot) {
     ctx.drawImage(sheet.canvas, ...cut, x, y, CHAT_WIDTH, height)
     y -= 8
   }
+}
+
+// Goal, countdown, newest supporter and links. Each is drawn once and copied until its words change.
+const drawn = new Map()
+function card(id, content, width, height, draw) {
+  const key = JSON.stringify(content)
+  const old = drawn.get(id)
+  if (old?.key === key) return old
+  const canvas = old?.canvas ?? new OffscreenCanvas(1, 1)
+  // A new size also clears it.
+  Object.assign(canvas, { width: Math.ceil(width * DETAIL), height: Math.ceil(height * DETAIL) })
+  const ctx = canvas.getContext('2d')
+  ctx.setTransform(DETAIL, 0, 0, DETAIL, 0, 0)
+  ctx.fillStyle = '#0a0e18e6'
+  ctx.beginPath()
+  ctx.roundRect(0, 0, width, height, 16)
+  ctx.fill()
+  draw(ctx)
+  const made = { key, canvas, width, height }
+  drawn.set(id, made)
+  return made
+}
+const ruler = () => (drawn.ruler ??= new OffscreenCanvas(1, 1).getContext('2d'))
+function long(text, style) {
+  ruler().font = style
+  return ruler().measureText(text).width
+}
+function pair(id, small, large, accent, size = 26, room = '') {
+  const [a, b] = [`600 17px ${font}`, `700 ${size}px ${font}`]
+  const width = Math.min(400, Math.max(long(small, a), long(room || large, b)) + 36)
+  return card(id, [small, large, accent, width], width, 40 + size * 1.15, (ctx) => {
+    ctx.font = a
+    ctx.fillStyle = accent
+    ctx.fillText(small, 18, 28, width - 36)
+    ctx.font = b
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(large, 18, 32 + size, width - 36)
+  })
+}
+function widgets(options, now) {
+  const accent = palettes[options.theme]?.[3] ?? palettes.Tide[3]
+  const list = []
+  // A countdown that stands still would be wrong, so it is left out of still pictures.
+  if (timerShows(options, now) && !options.still) {
+    const left = clock(options.timerEnd - now)
+    const big = Object.hasOwn(cards, options.scene)
+    // As wide as the widest digits, so it does not tremble.
+    const made = pair(
+      'timer' + big,
+      options.timerText || 'Countdown',
+      left,
+      accent,
+      big ? 64 : 40,
+      left.replace(/\d/g, '0'),
+    )
+    list.push([options.timerPlace, made])
+  }
+  if (options.goalOn) {
+    const { goalText, goalNow, goalEnd } = options
+    const count = `${goalNow} / ${goalEnd}`
+    const share = clamp(goalNow / goalEnd)
+    const made = card('goal', [goalText, count, accent], 380, 76, (ctx) => {
+      ctx.font = `700 21px ${font}`
+      ctx.fillStyle = '#ffffff'
+      const wide = ctx.measureText(count).width
+      ctx.fillText(count, 362 - wide, 34)
+      ctx.fillText(goalText || 'Goal', 18, 34, 326 - wide)
+      ctx.fillStyle = '#ffffff2e'
+      ctx.beginPath()
+      ctx.roundRect(18, 48, 344, 12, 6)
+      ctx.fill()
+      if (!share) return
+      ctx.fillStyle = accent
+      ctx.beginPath()
+      ctx.roundRect(18, 48, Math.max(12, 344 * share), 12, 6)
+      ctx.fill()
+    })
+    list.push([options.goalPlace, made])
+  }
+  if (options.latestOn && options.latestWho)
+    list.push([options.latestPlace, pair('latest', 'Latest supporter', options.latestWho, accent)])
+  if (options.linksOn && options.links.length)
+    list.push([
+      options.linksPlace,
+      pair('links', 'Find me here', linkAt(options.links, options.still ? 0 : now), accent, 22),
+    ])
+  return list
+}
+function paintWidgets(ctx, options, logo, now) {
+  const frame = frameOf(options)
+  const mix = options.scene === 'mix'
+  // The words of a title card reach far down, so things below them stand a little lower.
+  const floor = frame.h - (Object.hasOwn(cards, options.scene) && !options.tall ? 12 : frame.bottom)
+  const next = {}
+  // A tall picture is too narrow for two side by side, so they share one stack.
+  const shared = {}
+  const list = widgets(options, now)
+  for (const place of places) {
+    const top = place.startsWith('Top')
+    const right = place.endsWith('right')
+    let y = top ? (options.tall && mix ? 412 : frame.top) : floor
+    const here = (corner) => corner.toLowerCase() === place.toLowerCase()
+    if (!place.endsWith('middle')) {
+      if (logo && here(options.logoCorner)) y = top ? logo.y + logo.h + 12 : logo.y - 12
+      // The camera and the channel label have their own corners.
+      const camera = `${options.y < 0.5 ? 'Top' : 'Bottom'} ${options.x < 0.5 ? 'left' : 'right'}`
+      const tall = options.shape === 'Wide' ? (options.size * 9) / 16 : options.size
+      if (mix && !options.tall && here(camera))
+        y = top
+          ? Math.max(y, 20 + options.y * (680 - tall) + tall + 14)
+          : Math.min(y, 20 + options.y * (680 - tall) - 14)
+      if (options.lower && !top && right === (mix && !options.tall && options.x < 0.5))
+        y = Math.min(y, options.tall ? 890 : 600)
+    }
+    if (options.tall && shared[top] !== undefined)
+      y = top ? Math.max(y, shared[top]) : Math.min(y, shared[top])
+    for (const [at, { canvas, width, height }] of list) {
+      if (at !== place) continue
+      const x = place.endsWith('left')
+        ? MARGIN
+        : right
+          ? frame.w - MARGIN - width
+          : (frame.w - width) / 2
+      if (!top) y -= height
+      ctx.drawImage(canvas, x, y, width, height)
+      y += top ? height + 10 : -10
+    }
+    if (!list.some(([at]) => at === place)) continue
+    next[place] = shared[top] = y
+  }
+  return next
 }
 
 function paintAlert(ctx, alert, now, options) {
@@ -142,10 +275,11 @@ function paintAlert(ctx, alert, now, options) {
 export function paintOverlay(ctx, options, overlay, now = performance.now()) {
   const logo = options.logoOn && overlay.logo && logoBox(options, overlay.logo)
   if (logo) ctx.drawImage(overlay.logo, logo.x, logo.y, logo.w, logo.h)
+  const taken = paintWidgets(ctx, options, logo, Date.now())
   const spot = findLayout(options, options.scene)?.pieces.find(({ kind }) => kind === 'chat')
   if ((options.chatOnStream || spot) && overlay.messages.length) {
     ctx.save()
-    paintChat(ctx, options, overlay.messages, logo, now, spot)
+    paintChat(ctx, options, overlay.messages, logo, now, spot, taken)
     ctx.restore()
   }
   if (options.alertsOnStream && overlay.alert) {

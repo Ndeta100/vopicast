@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { openMic } from '../media/microphone.mjs'
+import { applyLens } from '../media/lens.mjs'
 import { cameraSettings, micFailure, pcSound, realDevice } from '../media/devices.mjs'
 import { watchForBlack } from '../media/black.mjs'
 import { followScreen } from '../media/converted.mjs'
@@ -188,6 +189,11 @@ export function useSources({
       if (id !== 'mic') await item.play()
       if (!stream.active) throw Error('Source closed')
       if (id === 'screen') await prepareScreen(item, stream)
+      if (id === 'camera') {
+        const [track] = stream.getVideoTracks()
+        // Never holds up the picture. Some cameras take a second to answer.
+        applyLens(track, options.lenses[track.getSettings().deviceId])
+      }
       return item
     } catch (error) {
       stopTracks(stream)

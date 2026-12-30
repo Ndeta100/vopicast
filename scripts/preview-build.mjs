@@ -9,6 +9,7 @@ const styles = [
   'stage',
   'scenes',
   'panels',
+  'camera',
   'assistant',
   'dialogs',
   'golive',
@@ -57,6 +58,20 @@ async function buildWindow() {
       ('window.vopicastNoise=' + assets + ';' + code).replaceAll(/<\/script/gi, '<\\/script') +
       '</script></html>',
   )
+}
+
+// Finds people in the camera picture. Loaded only when someone hides their background.
+async function buildPerson() {
+  const code = await bundle(
+    'app/media/person-worker.mjs',
+    { platform: 'browser' },
+    { format: 'esm', codeSplitting: false },
+  )
+  fs.mkdirSync('build', { recursive: true })
+  fs.writeFileSync('build/person.js', code)
+  const runtime = 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm'
+  fs.copyFileSync(runtime, 'build/person.wasm')
+  fs.copyFileSync('assets/person.onnx', 'build/person.onnx')
 }
 
 // The Claude and OpenAI libraries are hundreds of small files, which takes seconds to load.
@@ -132,4 +147,4 @@ async function buildExtension() {
   )
 }
 
-await Promise.all([buildWindow(), buildAssistant(), buildExtension()])
+await Promise.all([buildWindow(), buildPerson(), buildAssistant(), buildExtension()])

@@ -2,6 +2,8 @@ import { audiences, clipLengths, corners, labels, profiles } from './options.mjs
 import { kinds, sceneName, sceneOrder } from './scenes.mjs'
 import { MOST_SCENES, newId, overlaps, sameName, tidyScene } from '../media/layouts.mjs'
 import { palettes } from '../media/slates.mjs'
+import { hidesRoom, lookOf, looks, tones } from '../media/looks.mjs'
+import { places } from '../media/widgets.mjs'
 
 // Carries out what the assistant asks for. Its tool list is in desktop/assistant/tools.cjs.
 export const sceneIds = {
@@ -49,6 +51,19 @@ const number = (key, min, max) => ({
   accepts: `a number from ${min} to ${max}`,
 })
 
+const whole = (key, min, max) => {
+  const made = number(key, min, max)
+  return {
+    ...made,
+    parse(value) {
+      const patch = made.parse(value)
+      return patch && { [key]: Math.round(patch[key]) }
+    },
+  }
+}
+const tone = (key) => whole(key, tones[key].min, tones[key].max)
+const rooms = { none: 'as_it_is', blur: 'blur', remove: 'remove', green: 'green_screen' }
+
 export const settings = {
   channel_name: text('brand', 28),
   opening_title: text('title', 26),
@@ -87,6 +102,60 @@ export const settings = {
     },
     accepts: 'auto, or a number from 0 to 100',
   },
+  camera_look: {
+    read: lookOf,
+    parse(value) {
+      const name = Object.keys(looks).find(
+        (item) => item.toLowerCase() === value.trim().toLowerCase(),
+      )
+      return name ? { ...looks[name] } : null
+    },
+    accepts: Object.keys(looks).join(', '),
+  },
+  camera_contrast: tone('camContrast'),
+  camera_color: tone('camColor'),
+  camera_warmth: tone('camWarmth'),
+  camera_tint: tone('camTint'),
+  camera_sharpness: tone('camSharp'),
+  camera_smooth_skin: tone('camSmooth'),
+  camera_background: {
+    read: (o) => rooms[o.camBackground],
+    parse(value) {
+      const wanted = value.trim().toLowerCase().replace(/ /g, '_')
+      const found = Object.keys(rooms).find((id) => rooms[id] === wanted)
+      return found ? { camBackground: found } : null
+    },
+    accepts: Object.values(rooms).join(', '),
+  },
+  camera_border: {
+    read: (o) => o.frameColor,
+    parse(value) {
+      const wanted = value.trim().toLowerCase()
+      return /^(theme|none|#[0-9a-f]{6})$/.test(wanted) ? { frameColor: wanted } : null
+    },
+    accepts: 'theme, none or a color such as #ff4d6d',
+  },
+  camera_shadow: toggle('frameShadow'),
+  show_goal: toggle('goalOn'),
+  goal_text: text('goalText', 30),
+  goal_now: whole('goalNow', 0, 999999),
+  goal_target: whole('goalEnd', 1, 999999),
+  goal_position: choice('goalPlace', places),
+  countdown: {
+    read: (o) => (o.timerOn && o.timerEnd > Date.now() ? 'running' : 'off'),
+    parse(value) {
+      if (/^off$/i.test(value.trim())) return { timerOn: false, timerEnd: 0 }
+      const minutes = Math.round(parseFloat(value))
+      return minutes >= 1 && minutes <= 600
+        ? { timerOn: true, timerMinutes: minutes, timerEnd: Date.now() + minutes * 60000 }
+        : null
+    },
+    accepts: 'a number of minutes from 1 to 600, which starts it, or off',
+  },
+  countdown_text: text('timerText', 30),
+  countdown_position: choice('timerPlace', places),
+  show_latest_supporter: toggle('latestOn'),
+  show_links: toggle('linksOn'),
   screen_zoom: number('screenZoom', 1, 3),
   mirror_camera: toggle('mirror'),
   fill_screen: {
@@ -322,6 +391,14 @@ export async function perform(name, input, studio) {
         setting.needs === 'logo' ? !studio.logo : setting.needs && !options.songs.length
       if (missing && String(input.value).toLowerCase() === 'on')
         return no('No file chosen yet. Open the logo_and_music panel so the person can pick one.')
+      // Never show viewers a room that someone chose to hide without asking first.
+      if (
+        live &&
+        hidesRoom(options) &&
+        patch.camBackground === 'none' &&
+        !(await studio.confirm(`${enabling}Show the room behind you?`))
+      )
+        return no('The person said no. Their room stays hidden.')
       if ('onlyApp' in patch) studio.chooseSound?.(patch.onlyApp)
       update(patch)
       return yes('Changed to ' + setting.read({ ...options, ...patch }) + '.')

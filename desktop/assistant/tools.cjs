@@ -121,6 +121,26 @@ const tools = [
           'camera_zoom',
           'camera_left_right',
           'camera_light',
+          'camera_look',
+          'camera_contrast',
+          'camera_color',
+          'camera_warmth',
+          'camera_tint',
+          'camera_sharpness',
+          'camera_smooth_skin',
+          'camera_background',
+          'camera_border',
+          'camera_shadow',
+          'show_goal',
+          'goal_text',
+          'goal_now',
+          'goal_target',
+          'goal_position',
+          'countdown',
+          'countdown_text',
+          'countdown_position',
+          'show_latest_supporter',
+          'show_links',
           'screen_zoom',
           'mirror_camera',
           'fill_screen',
@@ -237,6 +257,9 @@ const facts = `How Vopicast works:
 - On HDR screens Vopicast converts the picture so bright games are not washed out. Windows HDR can stay on.
 - fill_screen on cuts the edges of a screen that is wider than the 16:9 picture, off shows all of it with bars. automatic fills only for games on very wide screens.
 - camera_left_right shifts the person inside the camera frame when they do not sit in the middle: 50 is no shift, higher moves them right in the picture, lower moves them left. You cannot see them, so ask which side they are on.
+- camera_look is a ready-made look: Natural, Clear, Soft, Warm, Cool, Vivid, Cinema or Black & white. Contrast, color, warmth and tint go below and above 0, where 0 changes nothing. The person finds all of this under Camera in the Controls tab once the camera is on.
+- camera_background: blur softens the room, remove cuts the person out, green_screen needs a real plain cloth behind them. Finding the person happens on this PC. If Vopicast crashes while the room is hidden, viewers do not see the camera. Exposure, focus and white balance of the camera itself are under Camera, Lens; you cannot change those.
+- On screen in the Controls tab has a countdown, a goal, the latest supporter and links. countdown with a number of minutes starts it. The goal counts new and gifted Twitch subs by itself. The person types their links there.
 - camera_light is auto by default and brightens a dark camera. If a full-screen game closes while live, viewers see the break scene instead of the desktop.
 - The Chat tab shows Twitch chat after typing a channel name; no sign-in is needed. New subs, gifts, cheers and raids appear as alerts. YouTube chat opens there by itself when streaming signed in with YouTube, or after pasting the stream link. It can be read there and answered in the browser, but not shown on the stream. Follower alerts, YouTube alerts and chat from Facebook or TikTok are not available.
 - Recordings can run during a stream. Automatic copies are saved in Videos, in the Vopicast folder.

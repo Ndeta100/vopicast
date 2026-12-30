@@ -2,6 +2,7 @@ import { findLayout, fitWords } from './layouts.mjs'
 import { composite } from './d3d.mjs'
 import { frameOf } from './frame.mjs'
 import { cameraLight } from './light.mjs'
+import { dress } from './look.mjs'
 import { pictureFor } from './pictures.mjs'
 import { paintOverlay } from './overlay.mjs'
 import { cards, paintBackdrop, paintSlate, palettes } from './slates.mjs'
@@ -18,7 +19,21 @@ export function sceneAfterLoss(lost, scene, remaining, live) {
   if (scene === lost || !remaining) return live ? 'break' : 'intro'
   return scene
 }
-export function paint(ctx, media, options, overlay) {
+// A dressed picture has its light already.
+const lightOf = (camera, options) => (camera.dressed ? 0 : cameraLight(camera, options))
+export const frameLine = (options) =>
+  options.frameColor === 'none' || !(options.frameWidth ?? 7)
+    ? null
+    : {
+        color:
+          !options.frameColor || options.frameColor === 'theme'
+            ? palettes[options.theme || 'Tide'][3]
+            : options.frameColor,
+        width: options.frameWidth ?? 7,
+      }
+export function paint(ctx, source, options, overlay) {
+  const camera = source.camera && dress(source.camera, options)
+  const media = camera === source.camera ? source : { ...source, camera }
   // Previews come without an overlay, so they show where chat will be.
   paintScene(ctx, media, options, !overlay)
   if (overlay) paintOverlay(ctx, options, overlay)
@@ -103,8 +118,21 @@ function cameraRect(camera, options, w, h) {
 
 function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
   const { dw, dh, dx, dy } = cameraRect(camera, options, w, h)
+  // Someone cut out of their room stands freely, without a frame.
+  if (camera.clear) radius = 0
   ctx.save()
   ctx.translate(x + w / 2, y + h / 2)
+  if (radius && options.frameShadow) {
+    ctx.save()
+    ctx.shadowColor = '#000000b0'
+    ctx.shadowBlur = 34 * (ctx.getTransform?.().a ?? 1)
+    ctx.shadowOffsetY = 10 * (ctx.getTransform?.().a ?? 1)
+    ctx.fillStyle = '#000'
+    ctx.beginPath()
+    ctx.roundRect(-w / 2, -h / 2, w, h, radius)
+    ctx.fill()
+    ctx.restore()
+  }
   ctx.beginPath()
   if (radius) ctx.roundRect(-w / 2, -h / 2, w, h, radius)
   else ctx.rect(-w / 2, -h / 2, w, h)
@@ -115,15 +143,19 @@ function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
   ctx.drawImage(camera, -dw / 2, -dh / 2, dw, dh)
   // Laying the picture over itself lifts the dark parts and leaves the bright ones alone.
   ctx.globalCompositeOperation = 'screen'
-  for (let light = cameraLight(camera, options) / 50; light > 0.01; light--) {
+  for (let light = lightOf(camera, options) / 50; light > 0.01; light--) {
     ctx.globalAlpha = Math.min(1, light)
     ctx.drawImage(camera, -dw / 2, -dh / 2, dw, dh)
   }
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'source-over'
-  if (radius) {
-    ctx.lineWidth = 7
-    ctx.strokeStyle = palettes[options.theme || 'Tide'][3]
+  const line = radius ? frameLine(options) : null
+  if (line) {
+    ctx.beginPath()
+    ctx.translate(-dx, -dy)
+    ctx.roundRect(-w / 2, -h / 2, w, h, radius)
+    ctx.lineWidth = line.width
+    ctx.strokeStyle = line.color
     ctx.stroke()
   }
   ctx.restore()
@@ -299,7 +331,16 @@ function paintScene(ctx, media, options, designing) {
     return
   }
   if (scene === 'duo' && screen && camera) return paintDuo(ctx, screen, camera, options)
-  if (screen && camera && options.d3d && !options.lower && !designing) {
+  if (
+    screen &&
+    camera &&
+    options.d3d &&
+    !options.lower &&
+    !designing &&
+    !camera.clear &&
+    !options.frameShadow
+  ) {
+    const line = frameLine(options)
     const rect = view(screen, options)
     const { left, top, w, h } = bounds(options)
     const { dw, dh, dx, dy } = cameraRect(camera, options, w, h)
@@ -316,8 +357,9 @@ function paintScene(ctx, media, options, designing) {
         crop,
         [left, top, w, h],
         options.shape === 'Circle' ? w / 2 : 20,
-        cameraLight(camera, options) / 50,
-        palettes[options.theme || 'Tide'][3],
+        lightOf(camera, options) / 50,
+        line?.color ?? '#000000',
+        line?.width ?? 0,
       )
     ) {
       if (ctx.canvas.dataset && ctx.canvas.dataset.compositor !== 'd3d11')
@@ -337,6 +379,7 @@ function paintScene(ctx, media, options, designing) {
     ctx.fillStyle = glow
     ctx.fillRect(0, 0, width, height)
   }
+  if (camera?.clear && !screen) paintBackdrop(ctx, options.theme || 'Tide', options)
   if (camera && !screen) paintCamera(ctx, camera, options, { x: 0, y: 0, w: width, h: height }, 0)
   if (options.lower) paintLabel(ctx, options, camera && screen && options.x < 0.5, tall ? 912 : 612)
   if (camera && screen) {

@@ -1,5 +1,6 @@
 import { frameOf, heightOf } from './frame.mjs'
 import { cameraLight } from './light.mjs'
+import { hidesRoom, strengths } from './looks.mjs'
 import { isCard, paint } from './scene.mjs'
 
 // What the broadcaster needs to go on without this window. The scene is painted three times: with
@@ -55,8 +56,13 @@ export function opening(black, white, to, step, at) {
       (white[i] - black[i] + (white[i + 1] - black[i + 1]) + (white[i + 2] - black[i + 2])) / 3
 }
 
+// A room that someone hides must never appear. The broadcaster cannot hide it, so it leaves the
+// camera out until this window is back.
+const shareable = (media, options) => (hidesRoom(options) ? { ...media, camera: null } : media)
+
 // Pauses between the steps, so the stream that is running now keeps its rhythm.
-export async function pictureScene({ width, media, options, logo }) {
+export async function pictureScene({ width, media: all, options, logo }) {
+  const media = shareable(all, options)
   const size = { width, height: heightOf(width) }
   const plain = shoot(size, media, options, logo)
   await rest()
@@ -88,10 +94,12 @@ export const windowsName = (label = '') =>
 export function factsOf({ media, options, active, volume, place, micName }) {
   const card = isCard(options.scene)
   const camera = media.camera?.srcObject?.getVideoTracks()[0]
+  const { contrast, colour, warmth, tint } = strengths(options)
   return {
     place,
     screen: !!active.screen && !card,
-    camera: active.camera && !card ? windowsName(camera?.label) : '',
+    camera: active.camera && !card && !hidesRoom(options) ? windowsName(camera?.label) : '',
+    look: { contrast, colour, warmth, tint },
     light: media.camera ? cameraLight(media.camera, options) / 50 : 0,
     mic: active.mic ? { gain: volume('mic') / 100, name: micName } : null,
     sound: active.sound ? { gain: volume('screen') / 100, all: active.sound === 'all' } : null,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { connectChat } from '../chat/twitch.mjs'
 import { ALERT_LIFE, CHAT_SLOTS } from '../media/overlay.mjs'
+import { afterAlert } from '../media/widgets.mjs'
 
 const KEEP = 150
 const demo = [
@@ -10,7 +11,7 @@ const demo = [
 ]
 
 // Twitch chat for the side panel, and the messages and alerts drawn on the stream.
-export function useChat({ options, overlay, chime, reading }) {
+export function useChat({ options, update, overlay, chime, reading }) {
   const [state, setState] = useState('off')
   const [feed, setFeed] = useState([])
   const [unread, setUnread] = useState(0)
@@ -62,6 +63,7 @@ export function useChat({ options, overlay, chime, reading }) {
       },
       onAlert(alert) {
         add({ alert })
+        update((prev) => afterAlert(prev, alert))
         announce(alert)
       },
       // Removed by a moderator, so it must leave the stream as well.

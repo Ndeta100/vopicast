@@ -15,6 +15,7 @@ cbuffer Settings : register(b0) {
   float4 screenAt, cameraAt; // Left, top, width and height, where 1 is the whole picture.
   float white, peak, hdr, light;
   float hasScreen, hasCamera, spareA, spareB;
+  float contrast, colour, warmth, tint; // The same numbers as in app/media/look.mjs.
 };
 struct Point { float4 position : SV_Position; float2 uv : TEXCOORD0; };
 Point corner(uint id : SV_VertexID) {
@@ -51,6 +52,10 @@ float4 program(Point p) : SV_Target {
   if (hasCamera > 0) {
     c = look(cameraImage, (p.uv - cameraAt.xy) / cameraAt.zw, dx / cameraAt.zw, dy / cameraAt.zw);
     c = 1 - (1 - c) * (1 - c * min(1, light)) * (1 - c * max(0, light - 1));
+    c *= float3(1 + 0.16 * warmth + 0.06 * tint, 1 - 0.1 * tint, 1 - 0.16 * warmth + 0.06 * tint);
+    c = (c - 0.5) * contrast + 0.5;
+    float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c = saturate(lerp(float3(grey, grey, grey), c, colour));
   }
   return float4(saturate(made.rgb + s * made.a + c * opening), 1);
 }
@@ -59,11 +64,15 @@ float4 program(Point p) : SV_Target {
 struct Place {
     float x = 0, y = 0, w = 1, h = 1;
 };
+struct Look {
+    float contrast = 1, colour = 1, warmth = 0, tint = 0;
+};
 
 class Picture {
     struct Settings {
         Place screen, camera;
         float white, peak, hdr, light, hasScreen, hasCamera, spare[2];
+        Look look;
     };
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
@@ -95,6 +104,7 @@ class Picture {
 public:
     Place screenAt, cameraAt;
     float white = 1, light = 0;
+    Look look;
     bool hdr = false;
 
     ComPtr<ID3D11ShaderResourceView> texture(const void* data, int w, int h, DXGI_FORMAT kind, UINT pixelBytes) {
@@ -186,7 +196,7 @@ public:
     }
     ID3D11Texture2D* draw(ID3D11ShaderResourceView* screen, ID3D11ShaderResourceView* camera) {
         const Settings values{screenAt, cameraAt, white, std::max(2.0f, 12.5f / white), hdr ? 1.0f : 0.0f, light,
-                              screen ? 1.0f : 0.0f, camera ? 1.0f : 0.0f, {0, 0}};
+                              screen ? 1.0f : 0.0f, camera ? 1.0f : 0.0f, {0, 0}, look};
         context->UpdateSubresource(constants.Get(), 0, nullptr, &values, 0, 0);
         const D3D11_VIEWPORT area{0, 0, static_cast<float>(format.width), static_cast<float>(format.height), 0, 1};
         ID3D11ShaderResourceView* views[] = {base.Get(), hole.Get(), screen, camera};

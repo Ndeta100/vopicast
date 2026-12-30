@@ -220,7 +220,8 @@ static int serve(const std::string& prefer) {
             if (kind == "screen") session.picture.screenAt = p;
             else {
                 session.picture.cameraAt = p;
-                words >> session.picture.light;
+                auto& look = session.picture.look;
+                words >> session.picture.light >> look.contrast >> look.colour >> look.warmth >> look.tint;
             }
         } else if (what == "mic") {
             float gain = 0;

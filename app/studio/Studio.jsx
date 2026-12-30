@@ -6,12 +6,14 @@ import { findLayout, fitting, sourcesOf } from '../media/layouts.mjs'
 import { setups } from '../media/platforms.mjs'
 import { isCard } from '../media/scene.mjs'
 import { AssistantPanel } from '../components/AssistantPanel'
+import { CameraPanel } from '../components/CameraPanel'
 import { ChatPanel } from '../components/ChatPanel'
 import { ClipsDialog, ClipsPanel } from '../components/Clips'
 import { Extras } from '../components/Extras'
 import { HeardNote } from '../components/HeardNote'
 import { Header } from '../components/Header'
 import { Mixer } from '../components/Mixer'
+import { OnScreen } from '../components/OnScreen'
 import { QuickStart } from '../components/QuickStart'
 import { Readiness } from '../components/Readiness'
 import { SceneDesigner } from '../components/SceneDesigner'
@@ -155,6 +157,7 @@ export default function Studio() {
   const openDetails = () => details.current.open()
   const chat = useChat({
     options,
+    update,
     overlay,
     reading: tab === 'chat',
     chime: () => audio().chime(!fromSpeakers),
@@ -472,6 +475,7 @@ export default function Studio() {
                   {...{ sources, options, update }}
                   openSettings={() => settings.current.showModal()}
                 />
+                {active.camera && <CameraPanel {...{ options, update, desktop, media, active }} />}
                 <Visible value={visible}>
                   <Mixer {...{ active, card, muted, setMuted, options, update, mixer }} />
                 </Visible>
@@ -480,6 +484,7 @@ export default function Studio() {
                   {...{ clips, options, update }}
                   open={() => clipList.current.showModal()}
                 />
+                <OnScreen {...{ options, update }} chat={chat.state} />
                 <Extras
                   {...{ extras, music, options, update, phase }}
                   openPage={desktop?.platformPage}

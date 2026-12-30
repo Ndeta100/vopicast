@@ -122,6 +122,25 @@ Press New scene above the scenes. Start from a ready layout, then drag pieces an
 
 The assistant makes and changes the same scenes. Ask for example for "me big on the left and chat on the right", or "make the text in Interview larger". It asks before changing a scene viewers can see, and before deleting one.
 
+## How you look on camera
+
+Turn the camera on and the **Camera** panel appears under Sources. The big picture is the preview.
+
+- **Look**: eight ready-made looks. Fine tune has contrast, color, warmth, tint, sharpness and smooth skin. Camera light brightens a dark picture by itself.
+- **Background**: Blur softens your room and Remove cuts you out, so you stand in front of your game. Green screen is for a real cloth; Match my cloth reads its color from the two top corners.
+- **Frame**: zoom, position, mirror, size, shape, border color and width, and a soft shadow.
+- **Lens**: exposure, white balance and focus of the camera itself. Only what your camera offers is shown, and it is remembered for each camera. Many built-in laptop cameras offer nothing here.
+
+Finding you in the picture happens on your PC with a small model that comes with the app. Nothing is downloaded or sent. Until it knows where you are, Blur softens everything and Remove shows nothing. Very fast moves can show a little of the room at your edges, so do not rely on it for real secrets.
+
+If the window crashes while your room is hidden, viewers see your screen but **not your camera**, because the program that takes over cannot hide a room. With a look and no hidden room, the camera stays and keeps its colors; sharpness and smooth skin pause.
+
+The drawing is in `app/media/look.mjs`, the values in `looks.mjs`, and the detector in `person.mjs` and `person-worker.mjs`.
+
+## Things on the screen
+
+**On screen** in the Controls tab has a countdown, a goal, your latest supporter and your links. They show in every scene. With your Twitch channel connected in Chat, the goal counts new and gifted subs by itself, and the latest supporter changes with each sub, gift, cheer or raid. Renewals do not count towards the goal. On YouTube, Facebook and TikTok you change the numbers yourself. If the window crashes, the countdown disappears and the rest stays as it was until the window is back.
+
 ## Logo, music, chat and alerts
 
 - **Logo**: press Logo under Extras and pick a picture. It appears on every scene. Choose a corner and drag the slider for its size.

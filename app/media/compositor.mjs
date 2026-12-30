@@ -1,6 +1,7 @@
 import { frameOf } from './frame.mjs'
 import { findLayout, sourcesOf } from './layouts.mjs'
 import { isCard, paint } from './scene.mjs'
+import { widgetsMove } from './widgets.mjs'
 
 // Scenes melt into each other. The last picture is kept once, on the graphics card.
 const FADE = 260
@@ -65,7 +66,7 @@ export function renderProgram(canvas, media, options, width, fps, output, drawn,
     last = performance.now()
   }
   draw()
-  if (!output && !source && !overlay?.moving) {
+  if (!output && !source && !overlay?.moving && !widgetsMove(options)) {
     // A still card only needs drawing until the change has finished.
     if (performance.now() - fade.from >= FADE) return
     const melt = setInterval(() => {

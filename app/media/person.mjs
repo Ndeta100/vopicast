@@ -1,0 +1,89 @@
+// Where the person is in the camera picture, for hiding the room behind them.
+export const MASK = { width: 256, height: 144 }
+const EVERY = 40 // at most 25 times a second
+const STALE = 1000
+const REST = 15000
+
+let worker = null,
+  state = 'off',
+  busy = false,
+  sent = -Infinity,
+  used = 0,
+  found = null,
+  whose = null,
+  resting,
+  version = 0,
+  round = 0
+const listeners = new Set()
+export const personState = () => state
+export function onPerson(fn) {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+function turn(next) {
+  if (state === next) return
+  state = next
+  listeners.forEach((fn) => fn(next))
+}
+function stop(next = 'off') {
+  worker?.terminate()
+  clearInterval(resting)
+  worker = found = whose = null
+  busy = false
+  turn(next)
+}
+// After a failure nothing starts again by itself, so a broken PC is not kept busy.
+export const tryAgain = () => state === 'failed' && turn('off')
+
+async function begin() {
+  turn('starting')
+  try {
+    const files = await window.studio?.person?.()
+    if (!files) throw Error('Only in the desktop app')
+    const address = URL.createObjectURL(new Blob([files.code], { type: 'text/javascript' }))
+    const mine = (worker = new Worker(address, { type: 'module' }))
+    mine.onerror = () => worker === mine && stop('failed')
+    mine.onmessage = ({ data }) => {
+      if (worker !== mine) return
+      if (data.error) return stop('failed')
+      if (data.ready) {
+        URL.revokeObjectURL(address)
+        return turn('on')
+      }
+      busy = false
+      // An outline from another camera says nothing about this one.
+      if (data.turn !== round) return
+      found = { mask: data.mask, at: performance.now(), version: ++version }
+    }
+    mine.postMessage({ wasm: files.wasm, model: files.model })
+    // Frees its memory when no scene has needed it for a while.
+    resting = setInterval(() => performance.now() - used > REST && stop(), 5000)
+  } catch {
+    stop('failed')
+  }
+}
+
+// Asks about this picture when there is time, and returns the newest answer. Null means that nobody
+// knows where the person is, and then the whole room has to stay hidden.
+export function personIn(camera, now = performance.now()) {
+  used = now
+  if (whose !== camera) {
+    whose = camera
+    found = null
+    round++
+  }
+  if (state === 'off') begin()
+  if (state === 'on' && !busy && now - sent >= EVERY && camera.readyState >= 2) {
+    busy = true
+    sent = now
+    const mine = worker,
+      turn = round
+    createImageBitmap(camera, { resizeWidth: MASK.width, resizeHeight: MASK.height })
+      .then((picture) => {
+        if (worker !== mine) return picture.close()
+        mine.postMessage({ picture, turn }, [picture])
+      })
+      .catch(() => (busy = false))
+  }
+  return found && now - found.at < STALE ? found : null
+}

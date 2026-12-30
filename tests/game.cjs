@@ -93,6 +93,7 @@ async function gameTest() {
   await delay(1500)
   await click('Camera · Off')
   await click('Mic · Off')
+  await click('Frame')
   await run(
     `const z=document.querySelector('#zoom');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(z,'1.5');z.dispatchEvent(new Event('input',{bubbles:true}))`,
   )
@@ -101,7 +102,11 @@ async function gameTest() {
     `[...document.querySelectorAll('label')].find(l=>l.innerText.includes('Lower game audio')).querySelector('input').click()`,
   )
   await click('Done')
-  if (!(await run("document.querySelector('.cameraZoom button').innerText.includes('1.5')")))
+  if (
+    !(await run(
+      "document.querySelector('.cameraZoom:has(#zoom) button').innerText.includes('1.5')",
+    ))
+  )
     throw Error('Zoom did not update')
   receiver = spawn(
     require('ffmpeg-static'),

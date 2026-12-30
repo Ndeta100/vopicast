@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { nativeName } from '../media/devices.mjs'
+import { hidesRoom } from '../media/looks.mjs'
 import { factsOf, pictureScene, windowsName } from '../media/handover.mjs'
 
 // Keeps the broadcaster informed while live, so it can take over from one picture to the next.
@@ -58,7 +59,9 @@ export function useHandover({
       clearTimeout(timer)
     }
   }, [on, desktop, looks, logo])
-  const loud = JSON.stringify([volume('mic'), volume('screen'), active, options.duck])
+  // Hiding the room is passed on at once, so a crash in the next second cannot show it.
+  const hidden = hidesRoom(options)
+  const loud = JSON.stringify([volume('mic'), volume('screen'), active, options.duck, hidden])
   useEffect(() => {
     if (on && desktop?.handover) tell()
   }, [on, desktop, loud, mic])

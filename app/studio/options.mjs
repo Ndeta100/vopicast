@@ -1,7 +1,10 @@
 import { tidyScenes } from '../media/layouts.mjs'
+import { tidyLens } from '../media/lens.mjs'
+import { lookDefaults, tidyLook } from '../media/looks.mjs'
 import { MOST_PICTURES } from '../media/pictures.mjs'
 import { kinds } from './scenes.mjs'
 import { tidyFiles, tidySongs } from './songs.mjs'
+import { tidyWidgets, widgetDefaults } from '../media/widgets.mjs'
 
 // Everything the studio remembers, with names shared by the window and the assistant.
 export const defaults = {
@@ -51,6 +54,10 @@ export const defaults = {
   mic: 90,
   screen: 65,
   zoom: 1,
+  ...lookDefaults,
+  // What each camera's own controls were set to, by device.
+  lenses: {},
+  ...widgetDefaults,
   cameraX: 0.5,
   cameraY: 0.5,
   cameraHeight: 1080,
@@ -129,6 +136,9 @@ export function restore(saved) {
     ...defaults,
     ...saved,
     ...updated(saved),
+    ...tidyLook(saved),
+    ...tidyWidgets(saved),
+    lenses: tidyLens(saved.lenses),
     custom: tidyScenes(saved.custom),
     songs: tidySongs(saved.songs),
     pictures: tidyFiles(saved.pictures, MOST_PICTURES),
