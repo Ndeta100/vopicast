@@ -6,15 +6,16 @@ Results below are from 29 and 30 December 2026, for version 0.4.0, on one PC: Ry
 
 ## In short
 
-| What                             | Result                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| Unit tests                       | 138 of 138 pass                                                          |
-| Tests in the real window         | All pass, except the exclusive full-screen game, which is not steady yet |
-| Build and tests on a clean PC    | Pass on GitHub, with Microsoft's compiler                                |
-| Six-minute 1080p60 stream        | Passes. Sound stayed within −2 to 13 ms of the picture                   |
-| 8-hour and 24-hour streams       | Not finished yet                                                         |
-| Intel and NVIDIA graphics        | **Not tested yet**                                                       |
-| A real camera or mic in takeover | **Not tested yet**                                                       |
+| What                             | Result                                                                                  |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| Unit tests                       | 138 of 138 pass in 0.4.0, and 139 of 139 with the sound fix                             |
+| Tests in the real window         | All pass, except the exclusive full-screen game, which is not steady yet                |
+| Build and tests on a clean PC    | Pass on GitHub, with Microsoft's compiler                                               |
+| Six-minute 1080p60 stream        | Passes. Sound stayed within −2 to 13 ms of the picture                                  |
+| 8-hour 1080p60 stream            | **Failed the sound check.** The stream never dropped. [The full report](8-hour-test.md) |
+| 24-hour stream                   | Not run yet                                                                             |
+| Intel and NVIDIA graphics        | **Not tested yet**                                                                      |
+| A real camera or mic in takeover | **Not tested yet**                                                                      |
 
 ## Running the tests
 
@@ -41,22 +42,23 @@ Close other heavy programs first, and do not run two tests that need the full sc
 | `npm run recovery`    | The receiver disappears and comes back                                                     | Pass                                                                                                     |
 | `npm run independent` | A recording survives a stream that breaks                                                  | Pass                                                                                                     |
 | `npm run one-drops`   | One of two platforms drops. The other must not pause                                       | Pass                                                                                                     |
-| `npm run congestion`  | A slow upload lowers the quality instead of ending the stream                              | Pass                                                                                                     |
+| `npm run congestion`  | A slow upload lowers the quality instead of ending the stream                              | Pass. Needs a quiet PC: on a busy one the stream never reached the bitrate the test starts from          |
 | `npm run fallback`    | The graphics encoder fails during a stream, and the processor takes over                   | Pass                                                                                                     |
 
 The takeover needs a graphics card that encodes video. A frozen window is noticed after five seconds, so the picture stands still for that long.
 
 ## Sound
 
-| Test                     | What it proves                                       | Last result                             |
-| ------------------------ | ---------------------------------------------------- | --------------------------------------- |
-| `npm run tracks`         | Each separate track holds only its own sound         | Pass                                    |
-| `npm run game-sound`     | Two programs play. Viewers hear only the shared one  | Pass, after a fix. It was far too quiet |
-| `npm run sync`           | Sound and picture stay together in a recording       | Pass, within 34 ms                      |
-| `npm run echo`           | A mic that hears its own stream is muted             | Pass, muted after 11 seconds            |
-| `npm run headset`        | A Bluetooth headset drops out and returns            | Pass                                    |
-| `npm run music`          | Music plays softly and drops while someone talks     | Pass                                    |
-| `tests/mic-pipeline.cjs` | The Windows microphone path, with a generated signal | Pass                                    |
+| Test                     | What it proves                                                                  | Last result                                                         |
+| ------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `npm run tracks`         | Each separate track holds only its own sound                                    | Pass                                                                |
+| `npm run game-sound`     | Two programs play. Viewers hear only the shared one                             | Pass, after a fix. It was far too quiet                             |
+| `npm run sync`           | Sound and picture stay together in a recording                                  | Pass, within 37 ms                                                  |
+| `npm run stall`          | The window is held up for a moment while live. Sound must stay with the picture | 0.4.0 fails. Passes with the fix for the next version, within 26 ms |
+| `npm run echo`           | A mic that hears its own stream is muted                                        | Pass, muted after 11 seconds                                        |
+| `npm run headset`        | A Bluetooth headset drops out and returns                                       | Pass                                                                |
+| `npm run music`          | Music plays softly and drops while someone talks                                | Pass                                                                |
+| `tests/mic-pipeline.cjs` | The Windows microphone path, with a generated signal                            | Pass                                                                |
 
 ## Picture
 
@@ -102,11 +104,13 @@ npm run endurance -- 8 1080p60     # 8, 12 or 24 hours
 
 Both stream and record at once, with a very busy chat, and check that nothing stops, that memory does not keep growing and that sound stays with the picture. The 8-hour run needs about 87 GB of free space, the 24-hour run about 237 GB. The files are deleted when it passes.
 
-| Run                | Result                                                                          |
-| ------------------ | ------------------------------------------------------------------------------- |
-| 6 minutes, 1080p60 | Pass. 55 to 59 fps, memory 1003 to 1029 MB, sound −2 to 13 ms after the picture |
-| 8 hours, 1080p60   | Started on 30 December 2026                                                     |
-| 24 hours           | Follows when the 8-hour run passes                                              |
+| Run                | Result                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| 6 minutes, 1080p60 | Pass. 55 to 59 fps, memory 1003 to 1029 MB, sound −2 to 13 ms after the picture                            |
+| 8 hours, 1080p60   | **Failed.** Never dropped, 49 to 59 fps, memory 982 to 1042 MB. Sound drifted 21.9 ms, and the limit is 20 |
+| 24 hours           | Not run yet. It follows with the sound fix                                                                 |
+
+[The 8-hour stream test](8-hour-test.md) explains how it was done, the bug it found and the fix.
 
 ## On GitHub
 

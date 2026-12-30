@@ -16,6 +16,7 @@
     "recovery": "electron tests/recovery.cjs",
     "independent": "electron tests/independent.cjs",
     "sync": "electron tests/sync.cjs",
+    "stall": "electron tests/stall.cjs",
     "headset": "electron tests/headset.cjs",
     "colour": "electron tests/colour.cjs",
     "hdr": "electron tests/hdr.cjs",
