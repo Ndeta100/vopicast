@@ -45,7 +45,10 @@ module.exports = function bindOutput(win, bridge, log) {
     console.warn('Vopicast output failed', reason)
     log.write('Output failed', `${job.kind}: ${reason}`)
     job.failed = true
-    if (job.slate) setImmediate(() => finish(job.kind))
+    if (job.slate || job.continued)
+      setImmediate(() => {
+        if (jobs[job.kind] === job) finish(job.kind)
+      })
     job.child?.kill()
     job.stream.destroy()
     status({ type: 'failed', kind: job.kind, reason })
@@ -268,6 +271,10 @@ module.exports = function bindOutput(win, bridge, log) {
   }
   async function complete(kind, job) {
     job.ending = true
+    if (job.continued) {
+      job.continued.unpipe(job.stream)
+      job.continued.destroy()
+    }
     clearTimeout(job.deadline)
     job.slate?.()
     job.slate = null
@@ -281,6 +288,7 @@ module.exports = function bindOutput(win, bridge, log) {
     if (job.file && !job.failed) await indexRecording(job.file)
     if (jobs[kind] === job) jobs[kind] = null
     status({ type: 'finished', kind })
+    if (job.continued && jobs.live?.slate) status({ type: 'hold', hold: held(jobs.live) })
     if (closing === 'stopping' && !busy()) setImmediate(() => win.isDestroyed() || win.destroy())
     return !job.failed
   }
@@ -349,10 +357,21 @@ module.exports = function bindOutput(win, bridge, log) {
   }
   // Keeps recording while the window restarts, as a second file. The first one is finished safely.
   async function goOnRecording(source) {
+    if (source.destroyed || !broadcaster.onAir()) {
+      log.write('Recording', 'Could not continue after takeover')
+      return
+    }
     const result = await open('record', { encoded: true, auto: true }).catch(() => null)
     const job = jobs.record
-    if (!result?.ok || !job) return source.resume()
-    job.continued = true
+    if (!result?.ok || !job) return source.destroy()
+    job.continued = source
+    const stalled = () => {
+      if (job.ending || jobs.record !== job) return
+      log.write('Recording', 'Stopped the takeover recording because the disk fell behind')
+      finish('record')
+    }
+    if (source.destroyed) return stalled()
+    source.once('overflow', stalled)
     source.pipe(job.stream)
   }
   return {
@@ -378,7 +397,7 @@ module.exports = function bindOutput(win, bridge, log) {
         } else stand(job)
         await Promise.all(['record', 'live2'].map(finish))
         if (taken && recording && job.slate) await goOnRecording(taken.copy)
-        else taken?.copy.resume()
+        else taken?.copy.destroy()
         if (job.slate) return held(job)
       }
       await Promise.all(Object.keys(jobs).map(finish))

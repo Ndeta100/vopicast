@@ -6,7 +6,8 @@ const processor = `
 const RATE=${RATE},TARGET=RATE*.06,SLACK=RATE*.02,MOST=RATE
 registerProcessor('program-sound',class extends AudioWorkletProcessor{
   constructor(options){
-    super();this.target=options.processorOptions?.microphone?RATE*.025:TARGET
+    super();this.mic=!!options.processorOptions?.microphone
+    this.target=this.mic?RATE*.045:TARGET
     this.left=new Float32Array(MOST);this.right=new Float32Array(MOST)
     this.at=0;this.fill=0;this.usual=this.target;this.ready=false;this.settled=0
     this.port.onmessage=({data})=>{
@@ -20,7 +21,12 @@ registerProcessor('program-sound',class extends AudioWorkletProcessor{
   process(_,[out]){
     const [l,r]=out,n=l.length
     if(!this.ready){if(this.fill<this.target)return true;this.ready=true;this.usual=this.fill}
-    if(this.fill<=n){this.ready=false;return true}
+    if(this.fill<=n){
+      // A late packet creates a gap that also disrupts the neural filter. On
+      // busy PCs reserve another 10 ms after a dropout, up to 65 ms per mic.
+      if(this.mic)this.target=Math.min(RATE*.065,this.target+RATE*.01)
+      this.ready=false;return true
+    }
     this.usual+=(this.fill-this.usual)*.004
     // Sound that piled up while starting would play late and too fast for many seconds. Skip it.
     // Later on, only a pile so large that viewers would notice the delay.
@@ -73,7 +79,7 @@ export async function programSound(desktop, ctx, onState) {
       const samples = new Float32Array(bytes.slice().buffer)
       node.port.postMessage(samples, [samples.buffer])
     }),
-    desktop.onSoundState((state) => current === mine && onState(state)),
+    desktop.onSoundState(({ state }) => current === mine && onState(state)),
   ]
   function stop() {
     forget.forEach((fn) => fn())

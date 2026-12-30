@@ -65,11 +65,31 @@ function likeness(now, list, from) {
   return now.power < least || power < least ? 0 : both / Math.sqrt(now.power * power)
 }
 
+// A repeating beep can line up with a delayed copy by chance. Require some
+// broadband sound before muting. Include adjacent FFT bins for window leakage.
+export function broadband(spectrum, rate) {
+  const width = rate / 2 / spectrum.length
+  const start = Math.ceil(EDGES[0] / width)
+  const end = Math.min(spectrum.length, Math.ceil(EDGES.at(-1) / width))
+  let peak = start
+  let total = 0
+  for (let i = start; i < end; i++) {
+    if (spectrum[i] > spectrum[peak]) peak = i
+    total += 10 ** (spectrum[i] / 10)
+  }
+  if (spectrum[peak] < QUIET) return false
+  let tone = 0
+  for (let i = Math.max(start, peak - 2); i < Math.min(end, peak + 3); i++)
+    tone += 10 ** (spectrum[i] / 10)
+  return tone < total * 0.9
+}
+
 // Feed it the bands heard and the bands sent every STEP ms. Returns true once when it is a loop.
 // With game sound on, also give what the PC plays: crowds in games sing the same chant again and
 // again, and a mic near the speakers would seem to hear the stream of half a minute ago.
 export function createEchoGuard() {
   let heard = [],
+    evidence = [],
     sent = [],
     playing = [],
     count = 0,
@@ -80,7 +100,9 @@ export function createEchoGuard() {
       if (likeness(latest, playing, from) > best * 0.6) return true
     return false
   }
-  return function hear(now, out, pc) {
+  return function hear(now, out, pc, diverse = true) {
+    evidence.push(diverse)
+    if (evidence.length > WINDOW) evidence.shift()
     if (pc) playing.push(pc)
     else playing = []
     if (playing.length > WINDOW + NEAR) playing.shift()
@@ -89,6 +111,11 @@ export function createEchoGuard() {
     if (heard.length > WINDOW) heard.shift()
     if (sent.length > LONGEST + WINDOW) sent.shift()
     if (++count % 10 || heard.length < WINDOW) return false
+    // Half a second in the last six. Isolated clicks at tone boundaries do not count.
+    if (evidence.filter(Boolean).length < 500 / STEP) {
+      seen = 0
+      return false
+    }
     const latest = shape(heard, 0)
     let best = 0,
       found = 0,

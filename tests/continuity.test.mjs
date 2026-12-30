@@ -22,3 +22,38 @@ test('rejects invalid producer headers', async () => {
   stream.end(Buffer.alloc(13))
   assert.match((await failed).message, /header/)
 })
+
+import { PassThrough } from 'node:stream'
+import { recordingBranch } from '../desktop/output/broadcaster.cjs'
+
+test('a stalled takeover recording releases its queue without pausing the publisher', async () => {
+  const source = new PassThrough()
+  const recording = recordingBranch(source, 64)
+  let overflows = 0,
+    delivered = 0
+  recording.on('overflow', () => overflows++)
+  source.on('data', (data) => {
+    delivered += data.length
+  })
+  const closed = new Promise((resolve) => recording.once('close', resolve))
+  for (let i = 0; i < 100; i++) source.write(Buffer.alloc(16))
+  await closed
+  assert.equal(overflows, 1)
+  assert.equal(delivered, 1600)
+  assert.equal(source.listenerCount('data'), 1)
+  assert.equal(source.isPaused(), false)
+  source.end()
+})
+
+test('takeover can buffer the beginning until the second file opens', async () => {
+  const source = new PassThrough()
+  const copy = recordingBranch(source, 64)
+  source.write('first')
+  const chunks = []
+  copy.on('data', (chunk) => chunks.push(chunk))
+  source.write('second')
+  copy.end()
+  await new Promise((resolve) => copy.once('end', resolve))
+  assert.equal(Buffer.concat(chunks).toString(), 'firstsecond')
+  source.end()
+})

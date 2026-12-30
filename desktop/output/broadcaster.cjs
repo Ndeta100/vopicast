@@ -43,6 +43,24 @@ function instructions(facts, { picture, program }) {
   return lines
 }
 
+// The network publisher owns the pace. The recording may lag briefly while the
+// previous file is finalized. Stop only that branch if its consumer stalls.
+function recordingBranch(source, limit = 32 * 1024 * 1024) {
+  const copy = new PassThrough()
+  function forward(data) {
+    if (copy.destroyed || !copy.writable) return
+    if (copy.readableLength + copy.writableLength + data.length > limit) {
+      copy.destroy()
+      copy.emit('overflow')
+      return
+    }
+    copy.write(data)
+  }
+  source.on('data', forward)
+  copy.once('close', () => source.off('data', forward))
+  return copy
+}
+
 // Starts broadcaster.exe beside a stream. It opens nothing until the window fails. Then it takes over
 // the same connection with the real screen, camera, microphone and game sound.
 function createBroadcaster(log) {
@@ -119,12 +137,9 @@ function createBroadcaster(log) {
       if (!ready || !facts || air) return null
       const lines = instructions(facts, shared)
       timeline.switchSource()
-      const copy = new PassThrough({ highWaterMark: 256e6 })
       const mine = child
       air = { lost }
-      mine.stdout.on('data', (data) => {
-        if (!copy.destroyed && copy.writable) copy.write(data)
-      })
+      const copy = recordingBranch(mine.stdout)
       mine.stdout.pipe(timeline, { end: false })
       send([...lines, 'go'].join('\n') + '\n')
       return {
@@ -139,4 +154,4 @@ function createBroadcaster(log) {
     },
   }
 }
-module.exports = { createBroadcaster, instructions }
+module.exports = { createBroadcaster, instructions, recordingBranch }

@@ -1,4 +1,4 @@
-import { bandsOf, createEchoGuard, EDGES, STEP } from './echo.mjs'
+import { bandsOf, broadband, createEchoGuard, EDGES, STEP } from './echo.mjs'
 
 export function createMixer() {
   const ctx = new AudioContext({ sampleRate: 48000 })
@@ -96,7 +96,9 @@ export function createMixer() {
     guard = setInterval(() => {
       const { mic, screen } = channels
       const heard = mic ? bands(mic.meter, spectrum) : silence
-      if (hear(heard, bands(sent, spectrum), screen && bands(screen.meter, spectrum))) onEcho()
+      const diverse = !!mic && broadband(spectrum, ctx.sampleRate)
+      const out = bands(sent, spectrum)
+      if (hear(heard, out, screen && bands(screen.meter, spectrum), diverse)) onEcho()
     }, STEP)
   }
   function duck(enabled) {

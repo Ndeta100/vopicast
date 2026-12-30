@@ -23,7 +23,9 @@ const helpers = require('./studio.cjs')(
   (minutes * 60 + (minutes >= 480 ? 1800 : 240)) * 1000,
 )
 const { start, run, state, click, waitFor, delay, receive, goLive, tmp } = helpers
-const ADDRESS = 'rtmp://127.0.0.1:19486/live'
+const port = Number(process.env.SOAK_PORT || 19486)
+assert(Number.isInteger(port) && port > 1023 && port <= 65535)
+const ADDRESS = `rtmp://127.0.0.1:${port}/live`
 const SECOND = 'rtmp://127.0.0.1:19489/live'
 
 const memory = () =>
@@ -108,7 +110,13 @@ start(async () => {
   let previous
   const every = Math.min(60, minutes * 15)
   while (Date.now() - began < minutes * 60000) {
-    await delay(every * 1000)
+    for (let left = every; left > 0; left -= 5) {
+      await delay(Math.min(left, 5) * 1000)
+      if (generated) {
+        const warning = await run("document.querySelector('.heard')?.textContent")
+        assert(!warning, `Mic interrupted at ${Date.now() - began} ms: ${warning}`)
+      }
+    }
     assert.equal(await state(), 'Sending + recording', 'Output was interrupted')
     assert(free() > 8e9, 'Disk reserve reached')
     if (!generated)

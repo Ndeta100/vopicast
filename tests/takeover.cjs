@@ -106,6 +106,10 @@ start(async () => {
     tones.push(Math.hypot(a, b) / 2000)
   }
   console.log('Tone by half second', tones.map((v) => (v * 1000).toFixed(1)).join(' '))
+  assert(
+    tones.slice(2, 8).some((v) => v > 0.001),
+    'No game tone before the crash. Check the Windows playback endpoint and app capture.',
+  )
   const heard = tones.slice(2, Math.floor(last / 2) - 1)
   assert(heard.filter((v) => v > 0.001).length >= heard.length - 3, 'Viewers lost the sound')
 

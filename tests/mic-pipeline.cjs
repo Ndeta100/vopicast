@@ -14,10 +14,9 @@ processes.spawn = (executable, args, options) => {
       '-v',
       'error',
       '-re',
-      '-f',
-      'lavfi',
-      '-i',
-      signal,
+      ...(signal ? ['-f', 'lavfi', '-i', signal] : ['-i', process.env.SPEECH_WAV]),
+      '-ar',
+      '48000',
       '-ac',
       '2',
       '-f',
@@ -56,4 +55,12 @@ start(async () => {
   const after = await read()
   console.log('Tone, white noise and processed white noise RMS in dBFS', tone, before, after)
   assert(after < before - 3)
+  if (process.env.SPEECH_WAV) {
+    signal = null
+    const cleaned = await read()
+    await toggle('AI noise suppression')
+    const original = await read()
+    console.log('Original and processed speech RMS in dBFS', original, cleaned)
+    assert(cleaned > -50 && cleaned > original - 10, 'Speech attenuated too much')
+  }
 })
