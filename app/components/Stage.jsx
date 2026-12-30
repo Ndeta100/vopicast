@@ -223,7 +223,7 @@ export function Stage({
             </button>
           )}
           {!card && active.screen && scene !== 'camera' && showsScreen && (
-            <button onClick={() => update({ fill: !filled })}>
+            <button onClick={() => update({ fill: !filled, screenSides: null })}>
               <Scan />
               {filled ? 'Show whole screen' : 'Fill the picture'}
             </button>

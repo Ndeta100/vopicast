@@ -142,6 +142,7 @@ const tools = [
           'show_latest_supporter',
           'show_links',
           'screen_zoom',
+          'screen_edges',
           'mirror_camera',
           'fill_screen',
           'channel_label',
@@ -256,7 +257,8 @@ const facts = `How Vopicast works:
 - Clips: while a screen is shared, or during a stream or recording, Vopicast keeps the last 15, 30 or 60 seconds ready in memory. Pressing Clip saves them as a video on this PC, in Videos, Vopicast, Clips. With upright_clips on, it also makes an upright copy for TikTok and Shorts, with the camera above the game. Nothing is uploaded; the person posts it themselves.
 - Game sound is a tick box under Sources. It is on for games, can be changed while live, and has its own volume in the audio mixer. You cannot tick it for the person. sound_viewers_hear is only_game by default, so notifications and voice calls stay private: with a whole screen shared, viewers hear the game once it fills the screen. everything carries all sound from the PC, which is what someone needs for friends in a voice call to be heard.
 - On HDR screens Vopicast converts the picture so bright games are not washed out. Windows HDR can stay on.
-- fill_screen on cuts the edges of a screen that is wider than the 16:9 picture, off shows all of it with bars. automatic fills only for games on very wide screens.
+- fill_screen on cuts the edges of a screen that is wider than the 16:9 picture, off shows all of it with bars. automatic fills on very wide screens and laptop screens.
+- screen_edges works while the screen fills the picture. automatic shows a little more when a game keeps a score or button at an edge that would be cut. 0 always cuts the edges, 100 shows all of the screen with soft bands, and numbers between are a balance.
 - camera_left_right shifts the person inside the camera frame when they do not sit in the middle: 50 is no shift, higher moves them right in the picture, lower moves them left. You cannot see them, so ask which side they are on.
 - camera_look is a ready-made look: Natural, Clear, Soft, Warm, Cool, Vivid, Cinema or Black & white. Contrast, color, warmth and tint go below and above 0, where 0 changes nothing. The person finds all of this under Camera in the Controls tab once the camera is on.
 - camera_background: blur softens the room, remove cuts the person out, green_screen needs a real plain cloth behind them. Finding the person happens on this PC. If Vopicast crashes while the room is hidden, viewers do not see the camera. Exposure, focus and white balance of the camera itself are under Camera, Lens; you cannot change those.

@@ -34,6 +34,8 @@ export const defaults = {
   endTheme: 'Ember',
   // null decides by itself: a very wide screen fills the picture.
   fill: null,
+  // How much of the cut edges still shows, in percent. null follows what the game draws there.
+  screenSides: null,
   screenZoom: 1,
   screenX: 0.5,
   screenY: 0.5,
@@ -155,6 +157,9 @@ export function restore(saved) {
     songs: tidySongs(saved.songs),
     pictures: tidyFiles(saved.pictures, MOST_PICTURES),
     clipSeconds: clipLengths.includes(saved.clipSeconds) ? saved.clipSeconds : 30,
+    screenSides: Number.isFinite(saved.screenSides)
+      ? Math.min(100, Math.max(0, saved.screenSides))
+      : null,
     tall: saved.tall === true,
     kind: Object.hasOwn(kinds, saved.kind) ? saved.kind : defaults.kind,
     appearance: saved.appearance === 'day' ? 'day' : 'night',

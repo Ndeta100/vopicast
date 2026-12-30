@@ -218,7 +218,8 @@ function createPainter() {
       const background = ['none', 'blur', 'remove', 'green'].indexOf(options.camBackground)
       if (background === 1) {
         pass(programs.room, first, { image, mask }, { known, part })
-        const step = 0.5 + options.camBlur / 45
+        // Even the lowest setting has to look like a choice.
+        const step = 1.1 + options.camBlur / 62
         for (const reach of [step, step * 0.6]) {
           pass(programs.spread, second, { image: first }, { way: [reach / SOFT.width, 0] })
           pass(programs.spread, first, { image: second }, { way: [0, reach / SOFT.height] })

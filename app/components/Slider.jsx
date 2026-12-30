@@ -25,8 +25,8 @@ export function Slider({
         min={min}
         max={max}
         step={step}
-        value={value}
-        style={{ '--level': ((value - min) / (max - min)) * 100 + '%' }}
+        value={value ?? min}
+        style={{ '--level': (((value ?? min) - min) / (max - min)) * 100 + '%' }}
         onChange={(e) => update({ [name]: +e.target.value })}
       />
     </div>
