@@ -62,7 +62,8 @@ function recordingBranch(source, limit = 32 * 1024 * 1024) {
       copy.emit('overflow')
       return
     }
-    copy.write(data)
+    // Its own bytes: the live side writes new times into the ones it was given.
+    copy.write(Buffer.from(data))
   }
   source.on('data', forward)
   copy.once('close', () => source.off('data', forward))

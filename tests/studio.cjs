@@ -4,6 +4,7 @@ const { spawn } = require('node:child_process')
 const path = require('node:path')
 const fs = require('node:fs')
 const ffmpeg = require('ffmpeg-static')
+const unseen = require('./unseen.cjs')
 const delay = (n) => new Promise((resolve) => setTimeout(resolve, n))
 module.exports = function studio(name, limit = 60000) {
   const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'vopicast-' + name + '-'))
@@ -19,20 +20,7 @@ module.exports = function studio(name, limit = 60000) {
   let studioWindow
   app.once('browser-window-created', (_, win) => {
     studioWindow = win
-    // Do not take the keyboard from whoever is using this PC.
-    // Nor their screen: the window is see-through, unless someone wants to watch the test.
-    if (process.env.VOPICAST_WATCH) win.show = win.showInactive
-    else {
-      win.setOpacity(0)
-      win.setIgnoreMouseEvents(true)
-      win.setSkipTaskbar(true)
-      win.show = win.showInactive
-      const restore = win.restore.bind(win)
-      win.restore = () => {
-        restore()
-        win.setOpacity(0)
-      }
-    }
+    unseen(win)
   })
   const run = (s) => studioWindow.webContents.executeJavaScript(s, true)
   require('../desktop/main.cjs')

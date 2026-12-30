@@ -385,10 +385,12 @@ export function useSources({
     const cut = 'Your camera sends broken pictures. The broken part is cut off. ' + hint
     if (item.calm?.last) return
     const { cameraHeight, cameraFps } = latest.current.options
+    // The same camera again. Without its name, one that was plugged in later could take its place.
+    const { deviceId } = track.getSettings()
     const calm = nextTry({ height: item.videoHeight, fps, first: item.calm?.first })
     if (!calm) return say(cut)
     if (!calm.last) calm.first = { cameraHeight, cameraFps }
-    if (!(await latest.current.toggle('camera', { replace: true, calm }))) {
+    if (!(await latest.current.toggle('camera', { replace: true, calm, deviceId }))) {
       if (media.current.camera === item) disable('camera')
       return say('Your camera stopped. Turn it on again in Sources.')
     }

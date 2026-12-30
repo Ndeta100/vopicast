@@ -53,7 +53,7 @@ What changed in each version is on the [Releases](https://github.com/Ndeta100/vo
 
 ## How it is tested
 
-Version 0.4.0 passed all 138 unit tests, and every release is built and opened on a clean Windows PC by GitHub before it goes out. More than 40 tests drive the real window: they crash it during a stream, cut the connection, slow down the upload, unplug a headset, and compare colors, sound and timing in the finished video.
+Version 0.5.0 passed all 162 unit tests, and every release is built and opened on a clean Windows PC by GitHub before it goes out. More than 40 tests drive the real window: they crash it during a stream, cut the connection, slow down the upload, unplug a headset, and compare colors, sound and timing in the finished video.
 
 | Tested                                          | Result                                                                                    |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------- |

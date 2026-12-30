@@ -19,6 +19,9 @@ const keys = {}
 globalShortcut.register = (key, fn) => ((keys[key] = fn), true)
 app.on('window-all-closed', () => {}) // Stay alive to inspect the files.
 app.quit = () => {}
+app.once('browser-window-created', (_, win) => require('./unseen.cjs')(win))
+// A window that nobody can see must still be drawn.
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 require('../desktop/main.cjs')
 const delay = (n) => new Promise((resolve) => setTimeout(resolve, n))
 const address = 'rtmp://127.0.0.1:19479/live'

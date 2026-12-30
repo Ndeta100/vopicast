@@ -2,13 +2,13 @@
 
 How Vopicast is tested, what the last results were, and what nobody has tested yet.
 
-Results below are from 29 and 30 December 2026, for version 0.4.0, on one PC: Ryzen 7 7800X3D, Radeon RX 7800 XT and AMD integrated graphics, Windows 11 with a 175 Hz HDR monitor.
+Results below are from 29 and 30 December 2026, for versions 0.4.0 and 0.5.0, on one PC: Ryzen 7 7800X3D, Radeon RX 7800 XT and AMD integrated graphics, Windows 11 with a 175 Hz HDR monitor.
 
 ## In short
 
 | What                                               | Result                                                                                  |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Unit tests                                         | 138 of 138 pass in 0.4.0, and 161 of 161 in the code for the next version               |
+| Unit tests                                         | 162 of 162 pass in 0.5.0                                                                |
 | Tests in the real window                           | All pass, except the exclusive full-screen game, which is not steady yet                |
 | Build and tests on a clean PC                      | Pass on GitHub, with Microsoft's compiler                                               |
 | Six-minute 1080p60 stream                          | Passes. Sound stayed within −2 to 13 ms of the picture                                  |
@@ -53,17 +53,17 @@ The takeover needs a graphics card that encodes video. A frozen window is notice
 
 ## Sound
 
-| Test                     | What it proves                                                                        | Last result                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `npm run tracks`         | Each separate track holds only its own sound                                          | Pass                                                                |
-| `npm run game-sound`     | Two programs play. Viewers hear only the shared one                                   | Pass, after a fix. It was far too quiet                             |
-| `npm run sync`           | Sound and picture stay together in a recording                                        | Pass, within 37 ms                                                  |
-| `npm run stall`          | The window is held up for a moment while live. Sound must stay with the picture       | 0.4.0 fails. Passes with the fix for the next version, within 26 ms |
-| `npm run echo`           | A mic that hears its own stream is muted                                              | Pass, muted after 11 seconds                                        |
-| `npm run silent-game`    | A shared game is silent and Windows has no speakers or headphones. The studio says so | Pass                                                                |
-| `npm run headset`        | A Bluetooth headset drops out and returns                                             | Pass                                                                |
-| `npm run music`          | Music plays softly and drops while someone talks                                      | Pass                                                                |
-| `tests/mic-pipeline.cjs` | The Windows microphone path, with a generated signal                                  | Pass                                                                |
+| Test                     | What it proves                                                                        | Last result                             |
+| ------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------- |
+| `npm run tracks`         | Each separate track holds only its own sound                                          | Pass                                    |
+| `npm run game-sound`     | Two programs play. Viewers hear only the shared one                                   | Pass, after a fix. It was far too quiet |
+| `npm run sync`           | Sound and picture stay together in a recording                                        | Pass, within 37 ms                      |
+| `npm run stall`          | The window is held up for a moment while live. Sound must stay with the picture       | 0.4.0 fails. 0.5.0 passes, within 26 ms |
+| `npm run echo`           | A mic that hears its own stream is muted                                              | Pass, muted after 11 seconds            |
+| `npm run silent-game`    | A shared game is silent and Windows has no speakers or headphones. The studio says so | Pass                                    |
+| `npm run headset`        | A Bluetooth headset drops out and returns                                             | Pass                                    |
+| `npm run music`          | Music plays softly and drops while someone talks                                      | Pass                                    |
+| `tests/mic-pipeline.cjs` | The Windows microphone path, with a generated signal                                  | Pass                                    |
 
 ## Picture
 
@@ -115,19 +115,19 @@ npm run endurance -- 8 1080p60     # 8, 12 or 24 hours
 
 Both stream and record at once, with a very busy chat, and check that nothing stops, that memory does not keep growing and that sound stays with the picture. The 8-hour run needs about 87 GB of free space, the 24-hour run about 237 GB. The files are deleted when it passes.
 
-| Run                | Result                                                                                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 6 minutes, 1080p60 | Pass. 55 to 59 fps, memory 1003 to 1029 MB, sound −2 to 13 ms after the picture                                                                                    |
-| 1 minute, 1080p60  | Two of three runs pass with the changes for the next version. In the third, sound moved from 4 to 15 ms after the picture, which this strict check counts as drift |
-| 8 hours, 1080p60   | **Failed.** Never dropped, 49 to 59 fps, memory 982 to 1042 MB. Sound drifted 21.9 ms, and the limit is 20                                                         |
-| 8 hours, 1080p30   | Not done. Stopped by us after 3 hours 32 minutes, healthy until then                                                                                               |
-| 24 hours, 1080p30  | Not done. Stopped by us after 54 minutes, healthy until then                                                                                                       |
+| Run                | Result                                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 6 minutes, 1080p60 | Pass. 55 to 59 fps, memory 1003 to 1029 MB, sound −2 to 13 ms after the picture                                                         |
+| 1 minute, 1080p60  | Two of three runs pass with 0.5.0. In the third, sound moved from 4 to 15 ms after the picture, which this strict check counts as drift |
+| 8 hours, 1080p60   | **Failed.** Never dropped, 49 to 59 fps, memory 982 to 1042 MB. Sound drifted 21.9 ms, and the limit is 20                              |
+| 8 hours, 1080p30   | Not done. Stopped by us after 3 hours 32 minutes, healthy until then                                                                    |
+| 24 hours, 1080p30  | Not done. Stopped by us after 54 minutes, healthy until then                                                                            |
 
 [The 8-hour stream test](8-hour-test.md) explains how it was done, the bug it found and the fix.
 
 ## On GitHub
 
-Every pull request, every change on `main` and every release is built on a clean Windows PC: code style, known security problems, unit tests, the installer, opening the finished app, and `smoke`, `first-stream`, `editor`, `tiktok`, `twitch`, `recovery`, `plans` and `crash` in the real window. That PC has no graphics card, sound card or screen for games, so the other tests run by hand before a release.
+Every pull request, every change on `main` and every release is built on a clean Windows PC: code style, known security problems, unit tests, the installer, opening the finished app, and `smoke`, `first-stream`, `editor`, `touch`, `tiktok`, `twitch`, `recovery`, `plans` and `crash` in the real window. That PC has no graphics card, sound card or screen for games, so the other tests run by hand before a release.
 
 ## Help us test
 
