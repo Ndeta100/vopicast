@@ -13,11 +13,12 @@ import {
 } from '../media/devices.mjs'
 import { watchPulse } from '../media/health.mjs'
 import { watchForBlack } from '../media/black.mjs'
+import { watchEdges } from '../media/edges.mjs'
 import { nextTry, watchForTears } from '../media/torn.mjs'
 import { followScreen } from '../media/converted.mjs'
 import { programSound } from '../media/program-sound.mjs'
 import { findLayout, sourcesOf } from '../media/layouts.mjs'
-import { cropped, fills, isWide, sceneAfterLoss } from '../media/scene.mjs'
+import { adapts, cropped, fills, isWide, sceneAfterLoss } from '../media/scene.mjs'
 import { labels } from './options.mjs'
 
 // Wireless headsets drop out for a moment. Wait this long for the same one to come back.
@@ -70,6 +71,8 @@ export function useSources({
   const [items, setItems] = useState(null)
   const [sourceName, setSourceName] = useState('')
   // For sound of only the game: waiting until one opens, on, or failed.
+  // Counts how often more or less of the screen's edges came into view.
+  const [edges, setEdges] = useState(0)
   const [soundState, setSoundState] = useState('')
 
   const refresh = () =>
@@ -285,7 +288,8 @@ export function useSources({
       item.unwatch = () => stops.forEach((stop) => stop())
     }
     if (id !== 'screen') return
-    item.unwatch = watchForBlack(item, () => {
+    let told = false
+    const unblack = watchForBlack(item, () => {
       if (!current()) return
       if (item.whole)
         say('Your screen looks black to viewers. Set the game to borderless window mode.')
@@ -295,6 +299,23 @@ export function useSources({
           run: () => latest.current.shareDisplay(),
         })
     })
+    const unedge = watchEdges(item, {
+      wanted: () => current() && adapts(latest.current.options, item),
+      changed(need) {
+        if (!current()) return
+        setEdges((n) => n + 1)
+        if (told || !need) return
+        told = true
+        say('Your game shows something at the edge, so viewers now see more of your screen.', {
+          label: 'Keep it filled',
+          run: () => update({ screenSides: 0 }),
+        })
+      },
+    })
+    item.unwatch = () => {
+      unblack()
+      unedge()
+    }
     hearScreen(item, mix)
   }
 
@@ -511,10 +532,13 @@ export function useSources({
             run: () => fit(true),
           })
         else if (options.fill === null)
-          say('Your screen is wider than a stream, so its sides are cut to fill the picture.', {
-            label: 'Show whole screen',
-            run: () => fit(false),
-          })
+          say(
+            'Your screen is wider than a stream, so viewers do not see its left and right edges.',
+            {
+              label: 'Show whole screen',
+              run: () => fit(false),
+            },
+          )
       }
       return true
     } catch (error) {
@@ -551,6 +575,7 @@ export function useSources({
     setSound,
     chooseSound,
     soundState: active.sound === 'app' ? soundState : '',
+    edges,
     canHearApp: !!desktop?.soundStart,
     gameOpen,
     sourceName,

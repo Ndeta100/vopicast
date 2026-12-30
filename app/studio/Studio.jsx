@@ -118,7 +118,7 @@ export default function Studio() {
     say,
     scene,
     setScene,
-    fit: (fill) => update({ fill }),
+    fit: (fill) => update({ fill, screenSides: null }),
     busy: outputs.busy,
     // A closed game leaves the desktop on air, with whatever is open on it.
     onGame(open) {
@@ -181,7 +181,7 @@ export default function Studio() {
     on: outputs.streams.some(({ slot, protected: safe }) => slot === 'live' && safe),
     devices: sources.devices,
     logo: extras.logo,
-    version: pictures.version,
+    version: pictures.version + ':' + sources.edges,
   })
   // A second platform with another shape gets a picture of its own from the same sources.
   const { second } = outputs

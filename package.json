@@ -26,6 +26,7 @@
     "lens": "electron tests/lens.cjs",
     "touch": "electron tests/touch.cjs",
     "cameras": "electron tests/cameras.cjs",
+    "edges": "electron tests/edges.cjs",
     "sizes": "electron tests/sizes.cjs",
     "monitors": "electron tests/monitors.cjs",
     "media-paths": "electron tests/media-paths.cjs",

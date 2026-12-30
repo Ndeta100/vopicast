@@ -158,6 +158,15 @@ export const settings = {
   show_latest_supporter: toggle('latestOn'),
   show_links: toggle('linksOn'),
   screen_zoom: number('screenZoom', 1, 3),
+  screen_edges: {
+    read: (o) => (o.screenSides === null ? 'automatic' : String(o.screenSides)),
+    parse(value) {
+      if (value.trim().toLowerCase() === 'automatic') return { screenSides: null }
+      const n = parseFloat(value)
+      return Number.isFinite(n) ? { screenSides: Math.min(100, Math.max(0, Math.round(n))) } : null
+    },
+    accepts: 'automatic or a number from 0 to 100',
+  },
   mirror_camera: toggle('mirror'),
   fill_screen: {
     read: (o) => (o.fill === null ? 'automatic' : o.fill ? 'on' : 'off'),

@@ -17,6 +17,7 @@ const stand = (source, colour) => {
     videoHeight: source.videoHeight,
     cut: source.cut,
     whole: source.whole,
+    need: source.need && { ...source.need, at: -Infinity },
   })
 }
 const rest = () => new Promise((resolve) => setTimeout(resolve, 30))

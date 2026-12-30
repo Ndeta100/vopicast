@@ -97,7 +97,7 @@ export function StreamDialog({
     mic: ['Turn on', () => toggle('mic')],
     sound: ['Turn on', () => sources.setSound(true)],
     allSound: ['Share all sound', () => sources.chooseSound(false)],
-    fill: ['Fill', () => update({ fill: true })],
+    fill: ['Fill', () => update({ fill: true, screenSides: null })],
     intro: ['Start with “' + scenes.intro + '”', () => setScene('intro')],
   }
   async function forget(server) {

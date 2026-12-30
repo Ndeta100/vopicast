@@ -1,5 +1,6 @@
 import { findLayout, fitWords } from './layouts.mjs'
 import { composite } from './d3d.mjs'
+import { needNow } from './edges.mjs'
 import { frameOf, splitOf } from './frame.mjs'
 import { beginBoxes, endBoxes, noteBox, placed } from './spots.mjs'
 import { cameraLight } from './light.mjs'
@@ -94,12 +95,40 @@ export const fills = (options, screen) =>
   options.fill ??
   (options.tall ? options.kind === 'game' : isWide(screen) || cropped(options, screen))
 
+// A filled picture follows what the game draws at its edges, until someone chooses the part or the
+// size themselves.
+export const adapts = (options, screen) =>
+  !!screen?.videoWidth &&
+  !options.tall &&
+  options.screenSides == null &&
+  fills(options, screen) &&
+  !(options.screenZoom > 1) &&
+  Math.abs((options.screenX ?? 0.5) - 0.5) < 0.1 &&
+  Math.abs((options.screenY ?? 0.5) - 0.5) < 0.1
+// How much of one direction has to show, so that everything between two places is in view.
+const span = (from, to, at) => Math.max(1 - from / at, (to - at) / (1 - at))
+function filledScale(screen, options, box) {
+  const [across, down] = [box.w / screen.videoWidth, box.h / screen.videoHeight]
+  const [least, most] = [Math.min(across, down), Math.max(across, down)]
+  if (options.tall) return most
+  if (options.screenSides != null)
+    return most / (1 + ((most / least - 1) * options.screenSides) / 100)
+  const need = adapts(options, screen) && needNow(screen.need)
+  if (!need) return most
+  const wide = span(need.left, need.right, options.screenX ?? 0.5)
+  const high = span(need.top, need.bottom, options.screenY ?? 0.5)
+  return Math.max(least, Math.min(most, across / Math.max(wide, 0.01), down / Math.max(high, 0.01)))
+}
+
 // Where the screen lands inside a box, and how much of it hangs over the edge to be dragged.
 export function view(screen, options, box = screenBox(options)) {
   const { videoWidth, videoHeight } = screen
-  const fit = fills(options, screen) ? Math.max : Math.min
   const zoom = Math.min(3, Math.max(1, Number(options.screenZoom) || 1))
-  const s = fit(box.w / videoWidth, box.h / videoHeight) * zoom
+  const s =
+    zoom *
+    (fills(options, screen)
+      ? filledScale(screen, options, box)
+      : Math.min(box.w / videoWidth, box.h / videoHeight))
   const w = videoWidth * s,
     h = videoHeight * s
   const place = (room, size, at = 0.5) => (room - size) * (size > room ? at : 0.5)
@@ -424,7 +453,7 @@ function paintScene(ctx, media, options, designing) {
   if (ctx.canvas?.dataset?.compositor) delete ctx.canvas.dataset.compositor
   if (screen) {
     const { x, y, w, h } = view(screen, options)
-    if (w < 1270 || h < 710) paintHaze(ctx, screen, { w: width, h: height }, options.still)
+    if (w < 1279 || h < 719) paintHaze(ctx, screen, { w: width, h: height }, options.still)
     ctx.drawImage(screen, x, y, w, h)
   } else if (!camera) {
     const glow = ctx.createRadialGradient(640, 680, 20, 640, 520, 760)

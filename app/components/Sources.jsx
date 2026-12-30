@@ -1,9 +1,14 @@
 import { Segments } from './Segments'
 import { Slider } from './Slider'
 import { ArrowLeftRight, ChevronRight, Mic, Monitor, SlidersHorizontal, Video } from 'lucide-react'
+import { fills } from '../media/scene.mjs'
 import { labels } from '../studio/options.mjs'
 
 const zoom = { min: 1, max: 3, step: 0.1, reset: 1, show: (n) => n.toFixed(1) + '×' }
+const edges = {
+  ...{ min: 0, max: 100, step: 5, reset: null },
+  show: (n) => (n === null ? 'Automatic' : n + '%'),
+}
 const hearing = {
   waiting: 'Viewers hear your game as soon as it fills your screen.',
   failed: 'Windows cannot pick out the sound of this one. Choose Everything.',
@@ -12,6 +17,11 @@ const icons = { screen: Monitor, camera: Video, mic: Mic }
 export function Sources({ sources, options, update, openSettings }) {
   const { active, pending, toggle, sourceName, sound, setSound, soundState } = sources
   const game = options.kind === 'game'
+  const screen = active.screen && sources.media.current.screen
+  // Only a screen of another shape than the picture has something to cut.
+  const uneven =
+    screen && !options.tall && Math.abs(screen.videoWidth / screen.videoHeight - 16 / 9) > 0.02
+  const filled = uneven && fills(options, screen)
   return (
     <div className="panel">
       <div className="line">
@@ -48,6 +58,22 @@ export function Sources({ sources, options, update, openSettings }) {
           {...zoom}
           update={update}
         />
+      )}
+      {filled && (
+        <>
+          <Slider
+            label="Show the edges"
+            name="screenSides"
+            value={options.screenSides}
+            {...edges}
+            update={update}
+          />
+          <small>
+            {options.screenSides === null
+              ? 'Your screen has another shape than a stream, so its edges are cut. When a game keeps a score or button there, viewers see more by themselves.'
+              : 'Click the number to let Vopicast decide.'}
+          </small>
+        </>
       )}
       {active.screen && (
         <button
