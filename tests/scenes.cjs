@@ -131,6 +131,11 @@ start(async () => {
       if (data[i] > 200 && data[i + 1] < 60 && data[i + 2] > 200) pink++
     return pink / (data.length / 4)
   }
+  // The last part photographs the real screen, so it needs a window that can be seen.
+  if (!process.env.VOPICAST_WATCH) {
+    game.destroy()
+    return console.log('Scenes passed, without the photo of the screen: set VOPICAST_WATCH=1')
+  }
   await run(
     `document.body.insertAdjacentHTML('beforeend','<i id=mark style="position:fixed;inset:56px 0 auto;height:60px;background:#f0f;z-index:99"></i>');0`,
   )

@@ -3,7 +3,7 @@
 import * as ort from 'onnxruntime-web/wasm'
 
 const W = 256
-const H = 144
+const H = 256
 let session, sheet, steady, before
 const input = new Float32Array(3 * W * H)
 
@@ -26,7 +26,10 @@ async function find(picture, turn) {
     steady[i] += change * (Math.abs(change) > 0.3 ? 0.95 : 0.5)
     mask[i] = steady[i] * 255
   }
-  return mask
+  // Whether anyone is in the picture at all. The person hears about it if not.
+  let sure = 0
+  for (const value of mask) if (value > 216) sure++
+  return { mask, share: sure / mask.length }
 }
 
 self.onmessage = async ({ data }) => {
@@ -39,8 +42,8 @@ self.onmessage = async ({ data }) => {
       })
       return self.postMessage({ ready: true })
     }
-    const mask = await find(data.picture, data.turn)
-    self.postMessage({ mask, turn: data.turn }, [mask.buffer])
+    const { mask, share } = await find(data.picture, data.turn)
+    self.postMessage({ mask, share, turn: data.turn }, [mask.buffer])
   } catch (error) {
     self.postMessage({ error: String(error?.message || error) })
   }

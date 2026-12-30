@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ExternalLink, Plus, Radio, TriangleAlert, X } from 'lucide-react'
 import { hardwareReady } from '../media/engine.mjs'
 import { findLayout } from '../media/layouts.mjs'
-import { platforms, platformFor, preflight, upload } from '../media/platforms.mjs'
+import { platforms, platformFor, preflight, tallOn, upload } from '../media/platforms.mjs'
 import { fills, isWide } from '../media/scene.mjs'
 import { pictureOf } from '../studio/options.mjs'
 import { blank, Destination, serverOf, wayOf } from './Destination'
@@ -46,7 +46,7 @@ export function StreamDialog({
         setServers(known)
         const [last = ''] = known
         const platform = options.tall ? 'tiktok' : platformFor(last)
-        setFirst({ ...blank, platform, address: platform === 'custom' ? last : '' })
+        setFirst({ ...blank, platform, address: ['custom', 'kick'].includes(platform) ? last : '' })
       })
       .catch(() => setError('Your saved keys could not be read.'))
   }, [desktop])
@@ -59,8 +59,7 @@ export function StreamDialog({
   const places = second.platform ? [first, second] : [first]
   const wanted = names.filter(({ id }) => id !== first.platform)
   // Anything else than a known platform takes the picture as it is.
-  const tallFor = ({ platform }) =>
-    platform === 'custom' ? options.tall : !!platforms[platform].tall
+  const tallFor = (place) => tallOn(place.platform, options, place === first)
   const split = !!second.platform && tallFor(second) !== options.tall
   const { screen } = sources.media.current
   const checks = preflight({
@@ -83,12 +82,14 @@ export function StreamDialog({
     if (!setTall(tall)) setError('Stop your recording first. Then the picture can change shape.')
   }
   const known = (id) =>
-    id === 'custom' ? (servers.find((server) => platformFor(server) === 'custom') ?? '') : ''
+    ['custom', 'kick'].includes(id)
+      ? (servers.find((server) => platformFor(server) === id) ?? '')
+      : ''
   function choose(id) {
     setError('')
     setFirst({ ...blank, platform: id, address: known(id) })
     if (second.platform === id) setSecond(blank)
-    if (id !== 'custom') reshape(!!platforms[id].tall)
+    if (id !== 'custom' && !platforms[id].either) reshape(!!platforms[id].tall)
   }
   const fixes = {
     tall: ['Make it tall', () => reshape(true)],

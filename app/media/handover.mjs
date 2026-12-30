@@ -12,7 +12,11 @@ const stand = (source, colour) => {
   const ctx = image.getContext('2d')
   ctx.fillStyle = colour
   ctx.fillRect(0, 0, 4, 4)
-  return Object.assign(image, { videoWidth: source.videoWidth, videoHeight: source.videoHeight })
+  return Object.assign(image, {
+    videoWidth: source.videoWidth,
+    videoHeight: source.videoHeight,
+    cut: source.cut,
+  })
 }
 const rest = () => new Promise((resolve) => setTimeout(resolve, 30))
 

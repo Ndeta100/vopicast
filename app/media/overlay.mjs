@@ -1,6 +1,7 @@
-import { frameOf, wrap } from './frame.mjs'
+import { frameOf, splitOf, wrap } from './frame.mjs'
 import { findLayout } from './layouts.mjs'
 import { cards, palettes } from './slates.mjs'
+import { noteBox, placed, spotOf } from './spots.mjs'
 import { clock, linkAt, places, timerShows } from './widgets.mjs'
 
 // Drawn on top of every scene: the logo, recent chat and the current alert.
@@ -20,12 +21,14 @@ export function logoBox(options, { width, height }) {
   const scale = logoSize / Math.max(width, height)
   const w = width * scale,
     h = height * scale
-  return {
-    x: /left/i.test(logoCorner) ? MARGIN : frame.w - MARGIN - w,
-    y: /top/i.test(logoCorner) ? frame.top : frame.h - frame.bottom - h,
-    w,
-    h,
-  }
+  return (
+    placed(options, 'logo', w, h) ?? {
+      x: /left/i.test(logoCorner) ? MARGIN : frame.w - MARGIN - w,
+      y: /top/i.test(logoCorner) ? frame.top : frame.h - frame.bottom - h,
+      w,
+      h,
+    }
+  )
 }
 
 // Text is slow to draw, so each message is drawn once onto a sheet and copied from there.
@@ -35,6 +38,8 @@ export const CHAT_SLOTS = 6
 const SLOT = 120
 const LINES = 3
 const DETAIL = 1.5
+// Goals and countdowns can be made larger, and are drawn anew only when their words change.
+const FINE = 3
 let sheet
 const slots = Array(CHAT_SLOTS).fill(null)
 
@@ -87,11 +92,18 @@ function paintChat(ctx, options, messages, logo, now, spot, taken) {
     top = (spot.y * py) / scale
   } else {
     // Leave room for anything already in this corner.
-    if (options.lower && tall) y = 900
-    else if (options.lower && options.scene === 'mix') y = 600
-    if (logo && /bottom/i.test(options.logoCorner) && /right/i.test(options.logoCorner) === right)
+    const label = options.lower && !spotOf(options, 'label')
+    if (label && tall) y = 900
+    else if (label && options.scene === 'mix') y = 600
+    if (
+      logo &&
+      !spotOf(options, 'logo') &&
+      /bottom/i.test(options.logoCorner) &&
+      /right/i.test(options.logoCorner) === right
+    )
       y = Math.min(y, logo.y - 12)
     y = Math.min(y, taken[right ? 'Bottom right' : 'Bottom left'] ?? y)
+    noteBox('chat', x, y - CHAT_ROOM, CHAT_WIDTH, CHAT_ROOM)
   }
   for (const message of messages.toReversed()) {
     const age = now - message.at
@@ -116,9 +128,9 @@ function card(id, content, width, height, draw) {
   if (old?.key === key) return old
   const canvas = old?.canvas ?? new OffscreenCanvas(1, 1)
   // A new size also clears it.
-  Object.assign(canvas, { width: Math.ceil(width * DETAIL), height: Math.ceil(height * DETAIL) })
+  Object.assign(canvas, { width: Math.ceil(width * FINE), height: Math.ceil(height * FINE) })
   const ctx = canvas.getContext('2d')
-  ctx.setTransform(DETAIL, 0, 0, DETAIL, 0, 0)
+  ctx.setTransform(FINE, 0, 0, FINE, 0, 0)
   ctx.fillStyle = '#0a0e18e6'
   ctx.beginPath()
   ctx.roundRect(0, 0, width, height, 16)
@@ -161,7 +173,7 @@ function widgets(options, now) {
       big ? 64 : 40,
       left.replace(/\d/g, '0'),
     )
-    list.push([options.timerPlace, made])
+    list.push([options.timerPlace, made, 'timer'])
   }
   if (options.goalOn) {
     const { goalText, goalNow, goalEnd } = options
@@ -183,17 +195,24 @@ function widgets(options, now) {
       ctx.roundRect(18, 48, Math.max(12, 344 * share), 12, 6)
       ctx.fill()
     })
-    list.push([options.goalPlace, made])
+    list.push([options.goalPlace, made, 'goal'])
   }
   if (options.latestOn && options.latestWho)
-    list.push([options.latestPlace, pair('latest', 'Latest supporter', options.latestWho, accent)])
+    list.push([
+      options.latestPlace,
+      pair('latest', 'Latest supporter', options.latestWho, accent),
+      'latest',
+    ])
   if (options.linksOn && options.links.length)
     list.push([
       options.linksPlace,
       pair('links', 'Find me here', linkAt(options.links, options.still ? 0 : now), accent, 22),
+      'links',
     ])
   return list
 }
+// Under the face when the camera is on top of a tall picture.
+const belowFace = (options) => (options.faceTop ? splitOf(options) + 12 : frameOf(options).top)
 function paintWidgets(ctx, options, logo, now) {
   const frame = frameOf(options)
   const mix = options.scene === 'mix'
@@ -202,14 +221,22 @@ function paintWidgets(ctx, options, logo, now) {
   const next = {}
   // A tall picture is too narrow for two side by side, so they share one stack.
   const shared = {}
-  const list = widgets(options, now)
+  // The ones someone moved stand where they were put. The others keep out of each other's way.
+  const list = widgets(options, now).filter(([, { canvas, width, height }, id]) => {
+    const own = placed(options, id, width, height)
+    if (!own) return true
+    ctx.drawImage(canvas, own.x, own.y, own.w, own.h)
+    noteBox(id, own.x, own.y, own.w, own.h, own.s)
+  })
+  const label = options.lower && !spotOf(options, 'label')
   for (const place of places) {
     const top = place.startsWith('Top')
     const right = place.endsWith('right')
-    let y = top ? (options.tall && mix ? 412 : frame.top) : floor
+    let y = top ? (options.tall && mix ? belowFace(options) : frame.top) : floor
     const here = (corner) => corner.toLowerCase() === place.toLowerCase()
     if (!place.endsWith('middle')) {
-      if (logo && here(options.logoCorner)) y = top ? logo.y + logo.h + 12 : logo.y - 12
+      if (logo && !spotOf(options, 'logo') && here(options.logoCorner))
+        y = top ? logo.y + logo.h + 12 : logo.y - 12
       // The camera and the channel label have their own corners.
       const camera = `${options.y < 0.5 ? 'Top' : 'Bottom'} ${options.x < 0.5 ? 'left' : 'right'}`
       const tall = options.shape === 'Wide' ? (options.size * 9) / 16 : options.size
@@ -217,12 +244,12 @@ function paintWidgets(ctx, options, logo, now) {
         y = top
           ? Math.max(y, 20 + options.y * (680 - tall) + tall + 14)
           : Math.min(y, 20 + options.y * (680 - tall) - 14)
-      if (options.lower && !top && right === (mix && !options.tall && options.x < 0.5))
+      if (label && !top && right === (mix && !options.tall && options.x < 0.5))
         y = Math.min(y, options.tall ? 890 : 600)
     }
     if (options.tall && shared[top] !== undefined)
       y = top ? Math.max(y, shared[top]) : Math.min(y, shared[top])
-    for (const [at, { canvas, width, height }] of list) {
+    for (const [at, { canvas, width, height }, id] of list) {
       if (at !== place) continue
       const x = place.endsWith('left')
         ? MARGIN
@@ -231,6 +258,7 @@ function paintWidgets(ctx, options, logo, now) {
           : (frame.w - width) / 2
       if (!top) y -= height
       ctx.drawImage(canvas, x, y, width, height)
+      noteBox(id, x, y, width, height)
       y += top ? height + 10 : -10
     }
     if (!list.some(([at]) => at === place)) continue
@@ -242,7 +270,7 @@ function paintWidgets(ctx, options, logo, now) {
 function paintAlert(ctx, alert, now, options) {
   const frame = frameOf(options)
   // In a tall picture the face is at the top, so alerts appear where the game begins.
-  const y = options.tall && options.scene === 'mix' ? 412 : frame.top + 2
+  const y = options.tall && options.scene === 'mix' ? belowFace(options) : frame.top + 2
   const age = now - alert.at
   if (age > ALERT_LIFE) return
   const shown = Math.min(soft(age / 450), soft((ALERT_LIFE - age) / 350))
@@ -272,11 +300,27 @@ function paintAlert(ctx, alert, now, options) {
   ctx.fillText(alert.text, -width / 2 + 76, 72, width - 100)
 }
 
+// Chat that was moved, in percent of the picture like in a scene of your own.
+const CHAT_ROOM = 360
+function chatSpot(options) {
+  if (!options.chatOnStream) return
+  const { w, h } = frameOf(options)
+  const box = placed(options, 'chat', CHAT_WIDTH, CHAT_ROOM)
+  if (!box) return
+  noteBox('chat', box.x, box.y, box.w, box.h, box.s)
+  return { x: (box.x * 100) / w, y: (box.y * 100) / h, w: (box.w * 100) / w, h: (box.h * 100) / h }
+}
+
 export function paintOverlay(ctx, options, overlay, now = performance.now()) {
   const logo = options.logoOn && overlay.logo && logoBox(options, overlay.logo)
-  if (logo) ctx.drawImage(overlay.logo, logo.x, logo.y, logo.w, logo.h)
+  if (logo) {
+    ctx.drawImage(overlay.logo, logo.x, logo.y, logo.w, logo.h)
+    noteBox('logo', logo.x, logo.y, logo.w, logo.h, logo.s)
+  }
   const taken = paintWidgets(ctx, options, logo, Date.now())
-  const spot = findLayout(options, options.scene)?.pieces.find(({ kind }) => kind === 'chat')
+  const spot =
+    findLayout(options, options.scene)?.pieces.find(({ kind }) => kind === 'chat') ??
+    chatSpot(options)
   if ((options.chatOnStream || spot) && overlay.messages.length) {
     ctx.save()
     paintChat(ctx, options, overlay.messages, logo, now, spot, taken)

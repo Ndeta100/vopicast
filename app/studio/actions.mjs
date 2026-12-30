@@ -1,3 +1,4 @@
+import { settle } from '../media/spots.mjs'
 import { audiences, clipLengths, corners, labels, profiles } from './options.mjs'
 import { kinds, sceneName, sceneOrder } from './scenes.mjs'
 import { MOST_SCENES, newId, overlaps, sameName, tidyScene } from '../media/layouts.mjs'
@@ -176,6 +177,14 @@ export const settings = {
   chat_on_stream: toggle('chatOnStream'),
   alerts_on_stream: toggle('alertsOnStream'),
   tall_picture: { ...toggle('tall'), idle: true },
+  tall_layout: {
+    read: (o) => (o.tallLayout === 'float' ? 'camera_over_game' : 'camera_above_game'),
+    parse: (value) =>
+      ({ camera_over_game: { tallLayout: 'float' }, camera_above_game: { tallLayout: 'stack' } })[
+        value.trim().toLowerCase().replace(/ /g, '_')
+      ] || null,
+    accepts: 'camera_above_game or camera_over_game',
+  },
   quality: { ...choice('quality', Object.keys(profiles)), idle: true },
   sound_viewers_hear: {
     read: (o) => (o.onlyApp ? 'only_game' : 'everything'),
@@ -385,8 +394,9 @@ export async function perform(name, input, studio) {
       if (!setting) return no('There is no such setting.')
       if (setting.idle && (live || recording))
         return no('This cannot change during a stream or recording.')
-      const patch = setting.parse(String(input.value))
-      if (!patch) return no('Not accepted. Use ' + setting.accepts + '.')
+      const read = setting.parse(String(input.value))
+      if (!read) return no('Not accepted. Use ' + setting.accepts + '.')
+      const patch = settle(options, read)
       const missing =
         setting.needs === 'logo' ? !studio.logo : setting.needs && !options.songs.length
       if (missing && String(input.value).toLowerCase() === 'on')

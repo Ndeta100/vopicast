@@ -4,6 +4,11 @@ const WIDE = { w: 1280, h: 720, top: 32, bottom: 32 }
 const TALL = { w: 720, h: 1280, top: 140, bottom: 290 }
 export const frameOf = (options) => (options.tall ? TALL : WIDE)
 
+// How far down the camera reaches in a tall picture, with the game below it.
+export const SPLIT = { min: 260, max: 640, reset: 400 }
+export const splitOf = ({ tallCamera }) =>
+  Math.min(SPLIT.max, Math.max(SPLIT.min, Number(tallCamera) || SPLIT.reset))
+
 // The four sizes in use are 1280 and 1920 wide, or 720 and 1080 wide when tall.
 export const heightOf = (width) => (width > 1080 ? (width * 9) / 16 : (width * 16) / 9)
 

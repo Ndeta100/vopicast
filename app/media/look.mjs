@@ -272,13 +272,15 @@ export function dress(camera, options) {
     ...[camBackground, camBlur, camKey, camKeyRange],
   ])
   if (painter?.lost()) painter = null
-  if (painter && painted.camera === camera && painted.key === key) return painter.canvas
+  if (painter && painted.camera === camera && painted.key === key)
+    return Object.assign(painter.canvas, { cut: camera.cut })
   if (now < broken) return hidesRoom(options) ? null : camera
   try {
     painter ??= createPainter()
     painted = { camera: null, key: '' }
     const canvas = painter.draw(camera, options, light, person)
     canvas.dressed = true
+    canvas.cut = camera.cut
     canvas.clear = cutsOut(options)
     painted = { camera, key }
     return canvas

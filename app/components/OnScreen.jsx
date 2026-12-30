@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Heart, Link, Play, Square, Target, Timer } from 'lucide-react'
 import { clock, MOST_LINKS, places, tidyLinks } from '../media/widgets.mjs'
+import { movable, putBack, spotOf } from '../media/spots.mjs'
 import { Switch } from './Switch'
 
 // One thing on the stream picture: a switch, and what it needs once it is on.
@@ -22,13 +23,23 @@ function Piece({ Icon, name, on, toggle, children }) {
     </>
   )
 }
-const Place = ({ name, value, change }) => (
-  <select aria-label={name + ' position'} value={value} onChange={(e) => change(e.target.value)}>
-    {places.map((place) => (
-      <option key={place}>{place}</option>
-    ))}
-  </select>
-)
+const OWN = 'Where I put it'
+const Place = ({ id, options, update }) => {
+  const key = id + 'Place'
+  const own = !!spotOf(options, id)
+  return (
+    <select
+      aria-label={movable[id] + ' position'}
+      value={own ? OWN : options[key]}
+      onChange={(e) => update({ [key]: e.target.value, ...putBack(options, id) })}
+    >
+      {own && <option disabled>{OWN}</option>}
+      {places.map((place) => (
+        <option key={place}>{place}</option>
+      ))}
+    </select>
+  )
+}
 const Words = ({ label, value, most = 30, change }) => (
   <input
     type="text"
@@ -76,6 +87,7 @@ export function OnScreen({ options, update, chat }) {
       <div className="line">
         <h2>On screen</h2>
       </div>
+      <small>Drag them on the picture. Pull the corner to resize, double-click to put back.</small>
       <Piece Icon={Timer} name="Countdown" on={timerOn} toggle={flip('timerOn')}>
         <Words
           label="Words above the time"
@@ -102,11 +114,7 @@ export function OnScreen({ options, update, chat }) {
             </button>
           )}
         </div>
-        <Place
-          name="Countdown"
-          value={options.timerPlace}
-          change={(timerPlace) => update({ timerPlace })}
-        />
+        <Place id="timer" {...{ options, update }} />
       </Piece>
       <Piece Icon={Target} name="Goal" on={goalOn} toggle={flip('goalOn')}>
         <Words
@@ -141,11 +149,7 @@ export function OnScreen({ options, update, chat }) {
         >
           Count new Twitch subs
         </Switch>
-        <Place
-          name="Goal"
-          value={options.goalPlace}
-          change={(goalPlace) => update({ goalPlace })}
-        />
+        <Place id="goal" {...{ options, update }} />
       </Piece>
       <Piece Icon={Heart} name="Latest supporter" on={latestOn} toggle={flip('latestOn')}>
         <Words
@@ -159,20 +163,12 @@ export function OnScreen({ options, update, chat }) {
             ? 'Changes by itself with each sub, gift, cheer or raid on Twitch.'
             : 'Type a name, or connect Twitch in Chat to fill it in by itself.'}
         </small>
-        <Place
-          name="Latest supporter"
-          value={options.latestPlace}
-          change={(latestPlace) => update({ latestPlace })}
-        />
+        <Place id="latest" {...{ options, update }} />
       </Piece>
       <Piece Icon={Link} name="My links" on={linksOn} toggle={flip('linksOn')}>
         <Links value={options.links} change={(links) => update({ links })} />
         <small>One on each line, up to {MOST_LINKS}. They take turns.</small>
-        <Place
-          name="My links"
-          value={options.linksPlace}
-          change={(linksPlace) => update({ linksPlace })}
-        />
+        <Place id="links" {...{ options, update }} />
       </Piece>
     </div>
   )

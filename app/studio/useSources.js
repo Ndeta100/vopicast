@@ -3,6 +3,7 @@ import { openMic } from '../media/microphone.mjs'
 import { applyLens } from '../media/lens.mjs'
 import { cameraSettings, micFailure, pcSound, realDevice } from '../media/devices.mjs'
 import { watchForBlack } from '../media/black.mjs'
+import { calmer, watchForTears } from '../media/torn.mjs'
 import { followScreen } from '../media/converted.mjs'
 import { programSound } from '../media/program-sound.mjs'
 import { findLayout, sourcesOf } from '../media/layouts.mjs'
@@ -159,7 +160,7 @@ export function useSources({
   }
 
   // Ask for one device and wait until it really delivers a picture.
-  async function capture(id, deviceId) {
+  async function capture(id, deviceId, calm) {
     const video = {
       width: { ideal: 1920 },
       height: { ideal: 1080 },
@@ -180,7 +181,9 @@ export function useSources({
               video,
               audio: wantSound.current && !wantsProgram(sharing.current) && pcSound,
             })
-          : await navigator.mediaDevices.getUserMedia({ video: cameraSettings(options) })
+          : await navigator.mediaDevices.getUserMedia({
+              video: cameraSettings({ ...options, ...calm }),
+            })
     try {
       if (id === 'screen') stream.getVideoTracks()[0].contentHint = 'motion'
       item.muted = true
@@ -250,6 +253,7 @@ export function useSources({
         say('Mic disconnected. It turns back on if it returns within a minute.')
       } else say(labels[id] + ' disconnected. Turn it on again in Sources.')
     }
+    if (id === 'camera') item.unwatch = watchForTears(item, () => current() && calmDown(item))
     if (id !== 'screen') return
     item.unwatch = watchForBlack(item, () => {
       if (!current()) return
@@ -262,6 +266,25 @@ export function useSources({
         })
     })
     hearScreen(item, mix)
+  }
+
+  // Pictures that arrive unfinished get smaller until the camera can deliver them whole.
+  async function calmDown(item) {
+    const [track] = item.srcObject.getVideoTracks()
+    const { frameRate } = track.getSettings()
+    const calm = calmer({ height: item.videoHeight, fps: frameRate })
+    const size = `${item.videoWidth} × ${item.videoHeight} at ${Math.round(frameRate)} fps`
+    desktop?.problem?.(`The camera sends unfinished pictures at ${size}`)
+    const hint = 'Try another USB port, without a hub.'
+    if (!calm) return say('Your camera sends broken pictures. The broken part is cut off. ' + hint)
+    if (!(await latest.current.toggle('camera', { replace: true, calm }))) {
+      if (media.current.camera === item) disable('camera')
+      return say('Your camera stopped. Turn it on again in Sources.')
+    }
+    update(calm)
+    say(
+      `Your camera sent broken pictures at ${size}, so it now uses ${calm.cameraHeight}p. ${hint}`,
+    )
   }
 
   // Only the exact microphone that dropped out comes back, and only while live or recording.
@@ -313,7 +336,7 @@ export function useSources({
   // Resolves to true once the source is on.
   async function toggle(
     id,
-    { replace = false, chosen = false, nextScene = null, deviceId, returning = false } = {},
+    { replace = false, chosen = false, nextScene = null, deviceId, returning = false, calm } = {},
   ) {
     const lost = lostMic.current
     if (id === 'mic' && !returning) lostMic.current = null
@@ -325,7 +348,9 @@ export function useSources({
     let item
     try {
       const mix = audio()
-      item = await capture(id, deviceId)
+      // A camera only changes its size once nobody uses it.
+      if (calm) stopTracks(previous?.srcObject)
+      item = await capture(id, deviceId, calm)
       const stream = item.srcObject
       if (returning && (lostMic.current !== lost || !latest.current.busy())) {
         closeSource(item)
@@ -351,7 +376,7 @@ export function useSources({
       watch(id, item, mix)
       if (id === 'screen') setSourceName(item.label || 'Display')
       if (nextScene) setScene(nextScene)
-      else if (!busy() && scene === 'intro' && id !== 'mic')
+      else if (!calm && !busy() && scene === 'intro' && id !== 'mic')
         setScene(id === 'camera' && options.kind === 'talk' ? 'camera' : 'mix')
       setActive((prev) => ({
         ...prev,

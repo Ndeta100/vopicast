@@ -16,6 +16,7 @@ const bindYoutube = require('../accounts/youtube-window.cjs')
 const PAGES = {
   twitch: 'https://dashboard.twitch.tv/settings/stream',
   youtube: 'https://www.youtube.com/live_dashboard',
+  kick: 'https://dashboard.kick.com/stream',
   facebook: 'https://www.facebook.com/live/producer',
   tiktok: 'https://livecenter.tiktok.com/producer',
   'youtube-terms': 'https://www.youtube.com/t/terms',

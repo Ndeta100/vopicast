@@ -1,10 +1,11 @@
 import { ExternalLink, KeyRound } from 'lucide-react'
-import { platforms } from '../media/platforms.mjs'
+import { platforms, wholeServer } from '../media/platforms.mjs'
 import { TwitchAccount } from './TwitchAccount'
 import { YoutubeAccount } from './YoutubeAccount'
 
 export const blank = { platform: '', address: '', changing: false, byKey: false }
-export const serverOf = ({ platform, address }) => platforms[platform].server || address.trim()
+export const serverOf = ({ platform, address }) =>
+  platforms[platform].server || wholeServer(platform, address.trim())
 // How the stream reaches the platform: a sign-in, a key saved earlier, or a key pasted now.
 export function wayOf(place, { youtube, twitch, servers }) {
   const { platform, byKey, changing } = place
@@ -32,6 +33,12 @@ export function Destination({ place, set, slot, accounts, desktop, forget, optio
         <button type="button" onClick={() => desktop.platformPage(platform)}>
           <ExternalLink />
           Open {name} LIVE Center
+        </button>
+      )}
+      {!preset && !fresh && platform !== 'custom' && (
+        <button type="button" onClick={() => desktop.platformPage(platform)}>
+          <ExternalLink />
+          Open my {name} dashboard
         </button>
       )}
       {!preset && (

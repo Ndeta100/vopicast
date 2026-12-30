@@ -1,5 +1,5 @@
 // Where the person is in the camera picture, for hiding the room behind them.
-export const MASK = { width: 256, height: 144 }
+export const MASK = { width: 256, height: 256 }
 const EVERY = 40 // at most 25 times a second
 const STALE = 1000
 const REST = 15000
@@ -12,10 +12,11 @@ let worker = null,
   found = null,
   whose = null,
   resting,
+  empty = 0,
   version = 0,
   round = 0
 const listeners = new Set()
-export const personState = () => state
+export const personState = () => (state === 'on' && empty >= 25 ? 'absent' : state)
 export function onPerson(fn) {
   listeners.add(fn)
   return () => listeners.delete(fn)
@@ -29,6 +30,7 @@ function stop(next = 'off') {
   worker?.terminate()
   clearInterval(resting)
   worker = found = whose = null
+  empty = 0
   busy = false
   turn(next)
 }
@@ -53,6 +55,10 @@ async function begin() {
       busy = false
       // An outline from another camera says nothing about this one.
       if (data.turn !== round) return
+      // One look without anyone is only a turned head.
+      const before = personState()
+      empty = data.share > 0.01 ? 0 : empty + 1
+      if (personState() !== before) listeners.forEach((fn) => fn(state))
       found = { mask: data.mask, at: performance.now(), version: ++version }
     }
     mine.postMessage({ wasm: files.wasm, model: files.model })

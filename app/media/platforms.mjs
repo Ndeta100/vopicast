@@ -13,9 +13,18 @@ export const platforms = {
   youtube: {
     name: 'YouTube',
     server: 'rtmps://a.rtmps.youtube.com/live2',
+    // Takes a wide or an upright picture. Phones show the upright one full screen.
+    either: true,
     help: 'In YouTube Studio, press the copy button (two squares) beside “Key”.',
     // These can hold the picture back until someone presses a button on their page.
     confirm: 'If your picture is there but not live yet, press Go live in YouTube Studio.',
+  },
+  // Kick shows everyone the same address, but only promises it on its own page.
+  kick: {
+    name: 'Kick',
+    server: '',
+    maxKbps: 8000,
+    help: 'On that page choose Channel → Stream URL and Key, then copy both.',
   },
   facebook: {
     name: 'Facebook',
@@ -38,14 +47,26 @@ export const platforms = {
 export function platformFor(server) {
   if (!server) return 'twitch'
   if (/^rtmps?:\/\/[^/]*tiktok/i.test(server)) return 'tiktok'
+  if (/^rtmps?:\/\/[0-9a-f]{6,}\.global-contribute\.live-video\.net/i.test(server)) return 'kick'
   return Object.keys(platforms).find((id) => platforms[id].server === server) || 'custom'
 }
 
+// Kick shows its address without the part that every program has to add.
+export const wholeServer = (platform, address) =>
+  platform === 'kick' && /^rtmps?:\/\/[^/:]+\/?$/i.test(address)
+    ? address.replace(/\/?$/, ':443/app')
+    : address
+
+// Whether a platform gets the upright picture. The first one decides when it takes both.
+export function tallOn(platform, options, first) {
+  const { tall, either } = platforms[platform]
+  return platform === 'custom' || (either && first) ? !!options.tall : !!tall
+}
 // Upload speed all chosen platforms need together, with the sound.
 export function upload(places, options) {
-  const rates = places.map(({ platform }) => {
-    const { maxKbps = Infinity, tall } = platforms[platform]
-    const shape = platform === 'custom' ? options.tall : !!tall
+  const rates = places.map(({ platform }, i) => {
+    const { maxKbps = Infinity } = platforms[platform]
+    const shape = tallOn(platform, options, i === 0)
     const { rate } = pictureOf({ ...options, tall: shape })
     return { shape, rate: Math.min(rate, maxKbps / 1000) }
   })
@@ -96,13 +117,21 @@ export function preflight({
   tall,
   ...screen
 }) {
-  const upright = !!platforms[platform]?.tall
+  const { tall: upright = false, either } = platforms[platform] ?? {}
   const shape =
-    upright === !!tall || platform === 'custom'
-      ? []
-      : upright
-        ? [{ ok: false, text: 'Your picture is wide. TikTok shows upright video.', fix: 'tall' }]
-        : [{ ok: false, text: 'Your picture is upright, made for phones.', fix: 'wide' }]
+    either && tall
+      ? [
+          {
+            ok: true,
+            text: 'Your picture is upright, for phones. People on a computer see it with bars.',
+            fix: 'wide',
+          },
+        ]
+      : upright === !!tall || platform === 'custom'
+        ? []
+        : upright
+          ? [{ ok: false, text: 'Your picture is wide. TikTok shows upright video.', fix: 'tall' }]
+          : [{ ok: false, text: 'Your picture is upright, made for phones.', fix: 'wide' }]
   if (isCard(scene))
     return [
       ...shape,

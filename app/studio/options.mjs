@@ -4,6 +4,8 @@ import { lookDefaults, tidyLook } from '../media/looks.mjs'
 import { MOST_PICTURES } from '../media/pictures.mjs'
 import { kinds } from './scenes.mjs'
 import { tidyFiles, tidySongs } from './songs.mjs'
+import { splitOf } from '../media/frame.mjs'
+import { tidySpots } from '../media/spots.mjs'
 import { tidyWidgets, widgetDefaults } from '../media/widgets.mjs'
 
 // Everything the studio remembers, with names shared by the window and the assistant.
@@ -58,6 +60,11 @@ export const defaults = {
   // What each camera's own controls were set to, by device.
   lenses: {},
   ...widgetDefaults,
+  // Things dragged on the picture. See media/spots.mjs.
+  spots: {},
+  // In a tall picture: the camera above the game, or floating over it.
+  tallLayout: 'stack',
+  tallCamera: 400,
   cameraX: 0.5,
   cameraY: 0.5,
   cameraHeight: 1080,
@@ -138,6 +145,9 @@ export function restore(saved) {
     ...updated(saved),
     ...tidyLook(saved),
     ...tidyWidgets(saved),
+    spots: tidySpots(saved.spots),
+    tallLayout: saved.tallLayout === 'float' ? 'float' : 'stack',
+    tallCamera: splitOf(saved),
     lenses: tidyLens(saved.lenses),
     custom: tidyScenes(saved.custom),
     songs: tidySongs(saved.songs),

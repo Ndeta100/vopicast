@@ -1,41 +1,143 @@
-import { useRef } from 'react'
-import { Layers, Minimize, Pencil, Scan, Smartphone } from 'lucide-react'
-import { frameOf, heightOf } from '../media/frame.mjs'
-import { bounds, fills, isCard, screenBox, view } from '../media/scene.mjs'
+import { useRef, useState } from 'react'
+import { Layers, MessageSquare, Minimize, Pencil, Scan, Smartphone } from 'lucide-react'
+import { frameOf, heightOf, splitOf } from '../media/frame.mjs'
+import {
+  bounds,
+  cameraRect,
+  cameraRoom,
+  fills,
+  isCard,
+  screenBox,
+  tallBoxes,
+  view,
+} from '../media/scene.mjs'
+import { Handles, Lines, PhoneView, useDrag } from './Handles'
 
 const clamp = (n) => Math.min(1, Math.max(0, n))
 
-// An invisible handle over the camera, so it can be dragged on the picture itself.
-function CameraHandle({ canvas, options, update }) {
-  const from = useRef(null)
+const zoomed = (options, e) =>
+  Math.min(3, Math.max(1, Math.round((options.zoom - Math.sign(e.deltaY) * 0.1) * 10) / 10))
+
+// An invisible handle over the small camera: drag to move it, drag its corner to resize it.
+function CameraHandle({ canvas, options, update, hold }) {
+  const [lines, setLines] = useState([])
+  const frame = frameOf(options)
+  const room = cameraRoom(options)
   const { left, top, w, h } = bounds(options)
-  function move(e) {
-    if (!from.current) return
-    const box = canvas.current.getBoundingClientRect()
-    const { cx, cy, x, y } = from.current
-    update({
-      x: clamp(x + ((e.clientX - cx) * 1280) / box.width / (1240 - w)),
-      y: clamp(y + ((e.clientY - cy) * 720) / box.height / (680 - h)),
-    })
-  }
+  const drag = useDrag({
+    canvas,
+    frame,
+    setLines,
+    lines: { x: [room.x, frame.w / 2, room.x + room.w], y: [room.y, frame.h / 2, room.y + room.h] },
+    begin() {
+      hold(true)
+      return { x: left, y: top, w, h }
+    },
+    done: () => hold(false),
+    move({ start, sizing, dx, dy }) {
+      let { w, h } = start
+      if (sizing) {
+        const size = Math.min(480, Math.max(100, w + Math.max(dx, (dy * w) / h)))
+        h = (h * size) / w
+        w = size
+        dx = dy = 0
+      }
+      update({
+        size: Math.round(w),
+        x: clamp((start.x + dx - room.x) / (room.w - w)),
+        y: clamp((start.y + dy - room.y) / (room.h - h)),
+      })
+    },
+  })
+  return (
+    <>
+      <Lines list={lines} frame={frame} />
+      <div
+        className="drag camera"
+        title="Drag to move camera, drag the corner to resize, scroll to zoom"
+        style={{
+          left: (left / frame.w) * 100 + '%',
+          top: (top / frame.h) * 100 + '%',
+          width: (w / frame.w) * 100 + '%',
+          height: (h / frame.h) * 100 + '%',
+          borderRadius: options.shape === 'Circle' ? '50%' : '8%',
+        }}
+        onWheel={(e) => update({ zoom: zoomed(options, e) })}
+        {...drag}
+      >
+        <b data-size="1" />
+      </div>
+    </>
+  )
+}
+
+// A camera that fills its part of the picture: drag to choose what viewers see, scroll to zoom.
+function FaceHandle({ canvas, media, options, update, box }) {
+  const frame = frameOf(options)
+  const drag = useDrag({
+    canvas,
+    frame,
+    begin: () => {
+      const { camera } = media.current
+      return camera ? cameraRect(camera, options, box.w, box.h) : {}
+    },
+    move({ start, dx, dy }) {
+      const { camera } = media.current
+      if (!camera || start.dx === undefined) return
+      // Moving sideways also grows the picture a little, so the best place is looked up.
+      const nearest = (key, side, wanted) => {
+        let best = 0.5,
+          least = Infinity
+        for (let n = 0; n <= 100; n++) {
+          const rect = cameraRect(camera, { ...options, [key]: n / 100 }, box.w, box.h)
+          const off = Math.abs(rect[side] - wanted)
+          if (off < least - 0.01) [best, least] = [n / 100, off]
+        }
+        return best
+      }
+      update({
+        cameraX: nearest('cameraX', 'dx', start.dx + dx),
+        cameraY: nearest('cameraY', 'dy', start.dy + dy),
+      })
+    },
+  })
   return (
     <div
-      className="drag"
-      title="Drag to move camera"
+      className="drag whole"
+      title="Drag to move yourself, scroll to zoom"
       style={{
-        left: left / 12.8 + '%',
-        top: top / 7.2 + '%',
-        width: w / 12.8 + '%',
-        height: h / 7.2 + '%',
-        borderRadius: options.shape === 'Circle' ? '50%' : '8%',
+        inset: 'auto',
+        left: (box.x / frame.w) * 100 + '%',
+        top: (box.y / frame.h) * 100 + '%',
+        width: (box.w / frame.w) * 100 + '%',
+        height: (box.h / frame.h) * 100 + '%',
       }}
-      onPointerDown={(e) => {
-        from.current = { cx: e.clientX, cy: e.clientY, x: options.x, y: options.y }
-        e.currentTarget.setPointerCapture(e.pointerId)
-      }}
-      onPointerMove={move}
-      onLostPointerCapture={() => (from.current = null)}
+      onWheel={(e) => update({ zoom: zoomed(options, e) })}
+      {...drag}
     />
+  )
+}
+
+// The line between the camera and the game in a tall picture.
+function SplitHandle({ canvas, options, update }) {
+  const frame = frameOf(options)
+  const at = splitOf(options)
+  const drag = useDrag({
+    canvas,
+    frame,
+    begin: () => ({ at }),
+    move: ({ start, dy }) =>
+      update({ tallCamera: Math.round(splitOf({ tallCamera: start.at + dy })) }),
+  })
+  return (
+    <div
+      className="drag split"
+      title="Drag to give yourself or the game more room"
+      style={{ top: (at / frame.h) * 100 + '%' }}
+      {...drag}
+    >
+      <b />
+    </div>
   )
 }
 
@@ -91,7 +193,16 @@ export function Stage({
   const card = isCard(scene)
   const filled = fills(options, media.current.screen)
   const { tall } = options
-  const frame = screenBox(options, scene === 'mix' && active.camera)
+  const [phone, setPhone] = useState(false)
+  const [held, hold] = useState(false)
+  const { screen } = media.current
+  const both = scene === 'mix' && active.camera && active.screen
+  const frame = screenBox(options, both, screen)
+  const boxes = tall && both ? tallBoxes(options, screen) : null
+  const floats = both && (!tall || boxes.floats)
+  // The camera fills the picture, or its own part of a tall one.
+  const alone = active.camera && !own && (scene === 'camera' || (scene === 'mix' && !active.screen))
+  const face = alone ? { x: 0, y: 0, w: frameOf(options).w, h: frameOf(options).h } : null
   const showsScreen = !own || own.pieces.some(({ kind }) => kind === 'screen')
   return (
     <>
@@ -117,6 +228,16 @@ export function Stage({
               {filled ? 'Show whole screen' : 'Fill the picture'}
             </button>
           )}
+          {tall && (
+            <button
+              aria-pressed={phone}
+              title="Shows where TikTok and other apps put their buttons and comments. Only you see it."
+              onClick={() => setPhone(!phone)}
+            >
+              <MessageSquare />
+              Phone view
+            </button>
+          )}
           <button
             aria-pressed={tall}
             disabled={!!phase}
@@ -136,9 +257,13 @@ export function Stage({
             (filled || options.screenZoom > 1 || tall) && (
               <ScreenHandle {...{ canvas, media, options, update, frame }} />
             )}
-          {scene === 'mix' && !tall && active.camera && active.screen && (
-            <CameraHandle {...{ canvas, options, update }} />
+          {(face || (boxes && !floats)) && (
+            <FaceHandle {...{ canvas, media, options, update }} box={face ?? boxes.camera} />
           )}
+          {floats && <CameraHandle {...{ canvas, options, update, hold }} />}
+          {boxes?.split && <SplitHandle {...{ canvas, options, update }} />}
+          {tall && (phone || held) && <PhoneView />}
+          <Handles {...{ canvas, options, update, hold }} />
           <button
             className="expand"
             aria-label={focus ? 'Show controls' : 'Focus preview'}

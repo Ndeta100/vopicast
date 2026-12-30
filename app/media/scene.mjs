@@ -1,6 +1,7 @@
 import { findLayout, fitWords } from './layouts.mjs'
 import { composite } from './d3d.mjs'
-import { frameOf } from './frame.mjs'
+import { frameOf, splitOf } from './frame.mjs'
+import { beginBoxes, endBoxes, noteBox, placed } from './spots.mjs'
 import { cameraLight } from './light.mjs'
 import { dress } from './look.mjs'
 import { pictureFor } from './pictures.mjs'
@@ -8,10 +9,14 @@ import { paintOverlay } from './overlay.mjs'
 import { cards, paintBackdrop, paintSlate, palettes } from './slates.mjs'
 
 export const isCard = (scene) => Object.hasOwn(cards, scene)
-export function bounds({ x, y, size, shape }) {
+// The room a small camera can move in. In a tall picture it stays clear of what phones cover.
+export const cameraRoom = ({ tall }) =>
+  tall ? { x: 20, y: 140, w: 680, h: 850 } : { x: 20, y: 20, w: 1240, h: 680 }
+export function bounds({ x, y, size, shape, tall }) {
+  const room = cameraRoom({ tall })
   const w = size,
     h = shape === 'Wide' ? (w * 9) / 16 : w
-  return { left: 20 + x * (1240 - w), top: 20 + y * (680 - h), w, h }
+  return { left: room.x + x * (room.w - w), top: room.y + y * (room.h - h), w, h }
 }
 // A lost source only changes the scene when viewers would otherwise see nothing.
 export function sceneAfterLoss(lost, scene, remaining, live) {
@@ -34,18 +39,43 @@ export const frameLine = (options) =>
 export function paint(ctx, source, options, overlay) {
   const camera = source.camera && dress(source.camera, options)
   const media = camera === source.camera ? source : { ...source, camera }
+  if (overlay) beginBoxes(options)
   // Previews come without an overlay, so they show where chat will be.
   paintScene(ctx, media, options, !overlay)
-  if (overlay) paintOverlay(ctx, options, overlay)
+  if (overlay) {
+    const { screen } = media
+    const faceTop =
+      options.tall &&
+      options.scene === 'mix' &&
+      !!camera?.videoWidth &&
+      !!screen?.videoWidth &&
+      !!tallBoxes(options, screen).split
+    paintOverlay(ctx, { ...options, faceTop }, overlay)
+    endBoxes(options)
+  }
 }
-// Tall: the camera on top and the game below it. Comments cover the lowest part on a phone, so
-// nothing important goes there.
-const TALL_CAMERA = { x: 0, y: 0, w: 720, h: 400 }
-const TALL_GAME = { x: 0, y: 400, w: 720, h: 600 }
-const TALL_SCREEN = { x: 0, y: 200, w: 720, h: 800 }
-export function screenBox(options, withCamera) {
-  if (options.tall) return withCamera ? TALL_GAME : TALL_SCREEN
-  return { x: 0, y: 0, w: 1280, h: 720 }
+// Tall: the camera on top and the game below it, down to the lower edge. A screen that has to stay
+// whole is wide and low, so it goes on top and the camera gets all the rest. Or the game fills
+// everything and the camera floats over it.
+export function tallBoxes(options, screen) {
+  const all = { x: 0, y: 0, w: 720, h: 1280 }
+  if (options.tallLayout === 'float') {
+    const { left: x, top: y, w, h } = bounds(options)
+    return { game: all, camera: { x, y, w, h }, floats: true }
+  }
+  const upper = (h) => ({ ...all, h })
+  const lower = (y) => ({ ...all, y, h: 1280 - y })
+  if (!screen?.videoWidth || fills(options, screen)) {
+    const line = splitOf(options)
+    return { camera: upper(line), game: lower(line), split: true }
+  }
+  const h = Math.min(880, Math.round((720 * screen.videoHeight) / screen.videoWidth))
+  return { game: upper(h), camera: lower(h) }
+}
+export function screenBox(options, withCamera, screen) {
+  if (!options.tall) return { x: 0, y: 0, w: 1280, h: 720 }
+  if (withCamera) return tallBoxes(options, screen).game
+  return { x: 0, y: 0, w: 720, h: 1280 }
 }
 // Side by side: a large frame for the screen, and a column for the camera with chat below it.
 export const DUO = { x: 32, y: 130, w: 816, h: 459 }
@@ -102,22 +132,28 @@ function paintHaze(ctx, screen, { w, h }, still) {
   ctx.restore()
 }
 
-function cameraRect(camera, options, w, h) {
+export function cameraRect(camera, options, w, h) {
+  // The broken lower part of an unfinished picture hangs over the edge and is cut off.
+  const good = camera.videoHeight * (1 - (camera.cut || 0))
   const zoom = Math.min(3, Math.max(1, Number(options.zoom) || 1))
   // Moving sideways needs picture beyond the edge. A round frame has plenty, a full one grows a little.
   const aside = Math.abs((options.cameraX ?? 0.5) - 0.5) * 2
   const scale = Math.max(
     (w / camera.videoWidth) * Math.max(zoom, 1 + 0.5 * aside),
-    (h / camera.videoHeight) * zoom,
+    (h / good) * zoom,
   )
   const dw = camera.videoWidth * scale,
-    dh = camera.videoHeight * scale
+    dh = good * scale
   const shift = (room, at = 0.5) => Math.max(0, room) * (at - 0.5)
-  return { dw, dh, dx: shift(dw - w, options.cameraX), dy: shift(dh - h, options.cameraY) }
+  return {
+    ...{ dw, dh, full: camera.videoHeight * scale },
+    dx: shift(dw - w, options.cameraX),
+    dy: shift(dh - h, options.cameraY),
+  }
 }
 
 function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
-  const { dw, dh, dx, dy } = cameraRect(camera, options, w, h)
+  const { dw, dh, full, dx, dy } = cameraRect(camera, options, w, h)
   // Someone cut out of their room stands freely, without a frame.
   if (camera.clear) radius = 0
   ctx.save()
@@ -140,12 +176,12 @@ function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
   // What hangs over the edge can be moved, for people who do not sit in the middle.
   ctx.translate(dx, dy)
   if (options.mirror) ctx.scale(-1, 1)
-  ctx.drawImage(camera, -dw / 2, -dh / 2, dw, dh)
+  ctx.drawImage(camera, -dw / 2, -dh / 2, dw, full)
   // Laying the picture over itself lifts the dark parts and leaves the bright ones alone.
   ctx.globalCompositeOperation = 'screen'
   for (let light = lightOf(camera, options) / 50; light > 0.01; light--) {
     ctx.globalAlpha = Math.min(1, light)
-    ctx.drawImage(camera, -dw / 2, -dh / 2, dw, dh)
+    ctx.drawImage(camera, -dw / 2, -dh / 2, dw, full)
   }
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'source-over'
@@ -166,7 +202,14 @@ function paintLabel(ctx, options, right, y = 612) {
   ctx.font = '600 28px "Segoe UI", Arial'
   const label = options.brand || 'Live session'
   const width = Math.min(520, ctx.measureText(label).width + 58)
-  const x = right ? 1240 - width : 40
+  let x = right ? 1240 - width : 40
+  const own = placed(options, 'label', width, 68)
+  if (own) {
+    ctx.translate(own.x, own.y)
+    ctx.scale(own.s, own.s)
+    x = y = 0
+    noteBox('label', own.x, own.y, own.w, own.h, own.s)
+  } else noteBox('label', x, y, width, 68)
   ctx.fillStyle = '#0a111bee'
   ctx.beginPath()
   ctx.roundRect(x, y, width, 68, 12)
@@ -325,9 +368,12 @@ function paintScene(ctx, media, options, designing) {
   const camera = scene === 'screen' ? null : ready(media.camera)
   if (tall && screen) {
     paintHaze(ctx, screen, { w: width, h: height }, options.still)
-    paintScreen(ctx, screen, options, screenBox(options, !!camera), 0)
-    if (camera) paintCamera(ctx, camera, options, TALL_CAMERA, 0)
-    if (options.lower) paintLabel(ctx, options, false, camera ? 312 : 912)
+    const boxes = tallBoxes(options, screen)
+    paintScreen(ctx, screen, options, screenBox(options, !!camera, screen), 0)
+    const round = options.shape === 'Circle' ? boxes.camera.w / 2 : 20
+    if (camera) paintCamera(ctx, camera, options, boxes.camera, boxes.floats ? round : 0)
+    if (options.lower)
+      paintLabel(ctx, options, false, camera && boxes.split ? splitOf(options) - 88 : 912)
     return
   }
   if (scene === 'duo' && screen && camera) return paintDuo(ctx, screen, camera, options)
@@ -343,9 +389,9 @@ function paintScene(ctx, media, options, designing) {
     const line = frameLine(options)
     const rect = view(screen, options)
     const { left, top, w, h } = bounds(options)
-    const { dw, dh, dx, dy } = cameraRect(camera, options, w, h)
+    const { dw, dh, full, dx, dy } = cameraRect(camera, options, w, h)
     const width = options.mirror ? -dw : dw
-    const crop = [left + (w - width) / 2 + dx, top + (h - dh) / 2 + dy, width, dh]
+    const crop = [left + (w - width) / 2 + dx, top + (h - dh) / 2 + dy, width, full]
     if (
       rect.w >= 1279.99 &&
       rect.h >= 719.99 &&

@@ -174,7 +174,7 @@ export function Settings({
                 value={options.cameraHeight}
                 onChange={(e) => update({ cameraHeight: +e.target.value })}
               >
-                {[720, 1080, 2160].map((height) => (
+                {[480, 720, 1080, 2160].map((height) => (
                   <option key={height} value={height}>
                     {height}p
                   </option>
@@ -314,7 +314,7 @@ export function Settings({
           <div className="card">
             <p>
               {options.tall
-                ? 'In a tall picture, your camera sits above your screen.'
+                ? 'In a tall picture, choose where you are under Camera, Frame in the Controls.'
                 : 'With your screen and camera both on, drag the camera or pick a corner.'}
             </p>
             {!options.tall && (

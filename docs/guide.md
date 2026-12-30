@@ -21,7 +21,7 @@ Every item should make streaming simpler or safer. If it needs explaining, it ne
 
 - [x] One-click setup for games, camera and screen sharing
 - [x] Twitch, YouTube and Facebook presets with directions to the stream key
-- [x] TikTok, with an upright picture: camera on top, game below, clear of TikTok's comments
+- [x] TikTok, with an upright picture: camera on top and game below, or the camera over the game
 - [x] Continue with YouTube: title, description, thumbnail and who can watch, without a key (needs the Google file below)
 - [x] Checklist of what viewers will see and hear
 - [x] Plain-language warnings when the connection or PC falls behind
@@ -131,15 +131,35 @@ Turn the camera on and the **Camera** panel appears under Sources. The big pictu
 - **Frame**: zoom, position, mirror, size, shape, border color and width, and a soft shadow.
 - **Lens**: exposure, white balance and focus of the camera itself. Only what your camera offers is shown, and it is remembered for each camera. Many built-in laptop cameras offer nothing here.
 
+Drag the camera on the picture to move it, pull its corner to resize it, and scroll over it to zoom. When the camera fills its place, dragging chooses which part viewers see.
+
+Some cameras send more than their USB connection can carry. The bottom of the picture then turns into vertical stripes. Vopicast cuts that part off and asks the camera for a smaller picture, 720p and then 480p, and tells you. Another USB port, without a hub, often helps. You can choose the size yourself in Settings while the camera is off. The check is in `app/media/torn.mjs`.
+
 Finding you in the picture happens on your PC with a small model that comes with the app. Nothing is downloaded or sent. Until it knows where you are, Blur softens everything and Remove shows nothing. Very fast moves can show a little of the room at your edges, so do not rely on it for real secrets.
 
 If the window crashes while your room is hidden, viewers see your screen but **not your camera**, because the program that takes over cannot hide a room. With a look and no hidden room, the camera stays and keeps its colors; sharpness and smooth skin pause.
 
 The drawing is in `app/media/look.mjs`, the values in `looks.mjs`, and the detector in `person.mjs` and `person-worker.mjs`.
 
+## The right picture for each platform
+
+| Platform | Picture                     | Most video data Vopicast sends                                                                      |
+| -------- | --------------------------- | --------------------------------------------------------------------------------------------------- |
+| Twitch   | Wide                        | 6,000 kbps                                                                                          |
+| YouTube  | Wide, or upright for phones | What the chosen quality needs                                                                       |
+| Kick     | Wide                        | 8,000 kbps, [Kick's own limit](https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com) |
+| Facebook | Wide                        | What the chosen quality needs                                                                       |
+| TikTok   | Upright, 30 fps             | 4,500 kbps                                                                                          |
+
+Choosing a platform in Go live sets this. With two platforms of different shapes, each gets its own picture.
+
+In a tall picture the camera is on top and the game fills the rest, down to the lower edge. Drag the line between them. **Camera › Frame › Over the game** lets the game fill everything, with your camera floating over it. **Show whole screen** puts the screen on top and you below it. **Phone view** shows roughly where phone apps put their buttons and comments; only you see it. TikTok publishes no exact sizes for this.
+
 ## Things on the screen
 
-**On screen** in the Controls tab has a countdown, a goal, your latest supporter and your links. They show in every scene. With your Twitch channel connected in Chat, the goal counts new and gifted subs by itself, and the latest supporter changes with each sub, gift, cheer or raid. Renewals do not count towards the goal. On YouTube, Facebook and TikTok you change the numbers yourself. If the window crashes, the countdown disappears and the rest stays as it was until the window is back.
+Drag the countdown, goal, supporter, links, logo, channel label and chat anywhere on the picture. Pull the corner dot to resize. Lines appear at the middle and the edges; hold Alt to ignore them. Arrow keys move the chosen one, and a double-click puts it back. The wide and the tall picture remember their own places. The code is in `app/media/spots.mjs` and `app/components/Handles.jsx`.
+
+**On screen** in the Controls tab has a countdown, a goal, your latest supporter and your links. They show in every scene. With your Twitch channel connected in Chat, the goal counts new and gifted subs by itself, and the latest supporter changes with each sub, gift, cheer or raid. Renewals do not count towards the goal. On YouTube, Facebook, Kick and TikTok you change the numbers yourself. If the window crashes, the countdown disappears and the rest stays as it was until the window is back.
 
 ## Logo, music, chat and alerts
 

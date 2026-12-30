@@ -146,6 +146,11 @@ function Background({ options, update, desktop, media }) {
         </>
       )}
       {finds && state === 'starting' && <small role="status">Getting ready…</small>}
+      {finds && state === 'absent' && (
+        <small role="alert">
+          Vopicast does not see anyone, so everything stays hidden. More light on your face helps.
+        </small>
+      )}
       {finds && state === 'failed' && (
         <div role="alert" className="hold">
           Could not find you in the picture. Your room stays hidden.
@@ -164,10 +169,27 @@ function Background({ options, update, desktop, media }) {
   )
 }
 
-function Frame({ options, update, mixed }) {
+function Frame({ options, update, active }) {
   const cut = cutsOut(options)
+  const upright = !!active.screen && options.tall
+  const floats = options.tallLayout === 'float'
+  const mixed = !!active.screen && (!options.tall || floats)
   return (
     <>
+      {upright && (
+        <Segments
+          label="Tall picture layout"
+          items={[
+            { id: 'stack', name: 'Own part' },
+            { id: 'float', name: 'Over the game' },
+          ]}
+          value={options.tallLayout}
+          choose={(tallLayout) =>
+            update({ tallLayout, ...(tallLayout === 'float' ? { fill: null } : {}) })
+          }
+        />
+      )}
+      <small>You can also drag your camera on the picture, and scroll over it to zoom.</small>
       <Slider label="Camera zoom" name="zoom" value={options.zoom} {...zoom} update={update} />
       <Slider
         label="Move me left or right"
@@ -362,9 +384,7 @@ export function CameraPanel({ options, update, desktop, media, active }) {
       <Segments label="Camera settings" items={tabs} value={tab} choose={setTab} />
       {tab === 'look' && <Look {...{ options, update }} />}
       {tab === 'background' && <Background {...{ options, update, desktop, media }} />}
-      {tab === 'position' && (
-        <Frame {...{ options, update }} mixed={!!active.screen && !options.tall} />
-      )}
+      {tab === 'position' && <Frame {...{ options, update, active }} />}
       {tab === 'lens' && <Lens {...{ options, update, media }} active={active.camera} />}
     </div>
   )

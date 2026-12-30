@@ -24,6 +24,7 @@
     "closing": "electron tests/closing.cjs",
     "camera": "electron tests/camera.cjs",
     "lens": "electron tests/lens.cjs",
+    "touch": "electron tests/touch.cjs",
     "media-paths": "electron tests/media-paths.cjs",
     "standby": "electron tests/standby.cjs",
     "takeover": "electron tests/takeover.cjs",
