@@ -4,7 +4,7 @@ import { frameOf, heightOf } from '../app/media/frame.mjs'
 import * as layouts from '../app/media/layouts.mjs'
 import { logoBox } from '../app/media/overlay.mjs'
 import { platformFor, platforms, preflight } from '../app/media/platforms.mjs'
-import { fills, screenBox, view } from '../app/media/scene.mjs'
+import { fills, screenBox, tallBoxes, view } from '../app/media/scene.mjs'
 import { perform } from '../app/studio/actions.mjs'
 import { defaults, pictureOf, restore } from '../app/studio/options.mjs'
 import { sceneOrder } from '../app/studio/scenes.mjs'
@@ -24,14 +24,21 @@ test('Every quality has the right shape, and a tall picture never exceeds what p
 
 test('A tall picture shows the camera above the game, with the middle of the game in view', () => {
   const options = { ...defaults, tall: true }
-  const box = screenBox(options, true)
+  const box = screenBox(options, true, game)
   assert(fills(options, game))
   assert(!fills({ ...options, kind: 'show' }, game), 'Text at the side of a screen matters')
   const { x, y, w, h } = view(game, options, box)
   assert(w >= box.w && h >= box.h, 'No gaps')
   assert.equal(x + w / 2, 360)
   assert.equal(y + h / 2, box.y + box.h / 2)
-  assert(box.y + box.h <= frameOf(options).h - frameOf(options).bottom + 10, 'Above the comments')
+  assert.equal(box.y + box.h, frameOf(options).h, 'No empty space at the bottom')
+  for (const layout of ['stack', 'float'])
+    for (const fill of [true, false])
+      for (const screen of [game, { videoWidth: 3440, videoHeight: 1440 }]) {
+        const { game: a, camera: b } = tallBoxes({ ...options, fill, tallLayout: layout }, screen)
+        if (layout === 'stack') assert.equal(a.h + b.h, 1280)
+        assert(b.y >= 0 && b.y + b.h <= 1280)
+      }
   assert(!sceneOrder('game', true).includes('duo'))
   assert(sceneOrder('game', false).includes('duo'))
 })

@@ -16,8 +16,10 @@ const bindYoutube = require('../accounts/youtube-window.cjs')
 const PAGES = {
   twitch: 'https://dashboard.twitch.tv/settings/stream',
   youtube: 'https://www.youtube.com/live_dashboard',
+  kick: 'https://dashboard.kick.com/stream',
   facebook: 'https://www.facebook.com/live/producer',
   tiktok: 'https://livecenter.tiktok.com/producer',
+  'camera-privacy': 'ms-settings:privacy-webcam',
   'youtube-terms': 'https://www.youtube.com/t/terms',
   'google-privacy': 'https://policies.google.com/privacy',
   source: 'https://github.com/Ndeta100/vopicast',

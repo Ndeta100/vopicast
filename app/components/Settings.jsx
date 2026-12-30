@@ -1,3 +1,4 @@
+import { cameraName, camerasIn } from '../media/devices.mjs'
 import { WindowsDevices } from './WindowsDevices'
 import { About } from './About'
 import { EncoderCheck } from './EncoderCheck'
@@ -15,6 +16,7 @@ import {
   Video,
   X,
 } from 'lucide-react'
+import { backgrounds } from '../media/looks.mjs'
 import { corners } from '../studio/options.mjs'
 const chapters = [
   ['look', 'Look', Palette],
@@ -45,6 +47,7 @@ export function Settings({
   pending,
   devices,
   refresh,
+  chooseCamera,
   blocked,
   checkSetup,
 }) {
@@ -173,7 +176,7 @@ export function Settings({
                 value={options.cameraHeight}
                 onChange={(e) => update({ cameraHeight: +e.target.value })}
               >
-                {[720, 1080, 2160].map((height) => (
+                {[480, 720, 1080, 2160].map((height) => (
                   <option key={height} value={height}>
                     {height}p
                   </option>
@@ -191,27 +194,40 @@ export function Settings({
                 <option value={60}>60 fps</option>
               </select>
             </label>
-            {['camera'].map((id) => (
-              <label key={id}>
-                {labels[id]}
-                <select
-                  disabled={!!active[id] || !!pending}
-                  value={options[id + 'Id']}
-                  onChange={(e) => update({ [id + 'Id']: e.target.value })}
-                >
-                  <option value="">Default</option>
-                  {devices
-                    .filter(
-                      (d) => d.deviceId && d.kind === (id === 'mic' ? 'audioinput' : 'videoinput'),
-                    )
-                    .map((d, i) => (
-                      <option value={d.deviceId} key={d.deviceId}>
-                        {d.label || labels[id] + ' ' + (i + 1)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            ))}
+            <label>
+              {labels.camera}
+              <select
+                disabled={!!pending}
+                value={options.cameraId}
+                onChange={(e) =>
+                  active.camera && e.target.value
+                    ? chooseCamera(e.target.value)
+                    : update({ cameraId: e.target.value })
+                }
+              >
+                <option value="">Default</option>
+                {camerasIn(devices).map((camera, i) => (
+                  <option value={camera.deviceId} key={camera.deviceId}>
+                    {cameraName(camera, i)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Background
+              <select
+                value={options.camBackground}
+                onChange={(e) => update({ camBackground: e.target.value })}
+              >
+                {Object.entries(backgrounds)
+                  .filter(([id]) => desktop || !['blur', 'remove'].includes(id))
+                  .map(([id, { name }]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+              </select>
+            </label>
             <p>
               {active.camera
                 ? 'Camera input · ' + active.resolution
@@ -298,7 +314,7 @@ export function Settings({
           <div className="card">
             <p>
               {options.tall
-                ? 'In a tall picture, your camera sits above your screen.'
+                ? 'In a tall picture, choose where you are under Camera, Frame in the Controls.'
                 : 'With your screen and camera both on, drag the camera or pick a corner.'}
             </p>
             {!options.tall && (

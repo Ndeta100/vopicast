@@ -2,20 +2,21 @@
 
 # Vopicast
 
-**The streaming studio you do not have to learn.** A free, open-source app for Windows. Pick what you are making, check what viewers will see, and go live on YouTube, Twitch, Facebook or TikTok.
+**The streaming studio you do not have to learn.** A free, open-source app for Windows. Pick what you are making, check what viewers will see, and go live on YouTube, Twitch, Kick, Facebook or TikTok.
 
 ![Vopicast during a live stream, with a game, a camera and the scene buttons](website/vopicast/pictures/studio.jpg)
 
-|                       | OBS                                        | Vopicast                                                |
-| --------------------- | ------------------------------------------ | ------------------------------------------------------- |
-| First setup           | Build scenes and add sources yourself      | Pick Play a game, Talk to camera or Show my screen      |
-| Going live            | Choose a service, key, encoder and bitrate | Continue with YouTube, or paste a key                   |
-| Before you start      | You check everything                       | A checklist says what viewers will see and hear         |
-| When it struggles     | Dropped-frame statistics                   | A sentence saying what to do                            |
-| Chat, alerts and logo | Browser sources from other websites        | Type your channel name, pick a picture                  |
-| Two platforms at once | A plugin or a paid service                 | Press Stream to a second platform too                   |
-| Clips for TikTok      | Save, then cut in a video editor           | Press Clip: one wide video and one upright              |
-| When you are stuck    | Search for a tutorial                      | Ask the assistant, with your own ChatGPT or Claude plan |
+|                        | OBS                                        | Vopicast                                                   |
+| ---------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| First setup            | Build scenes and add sources yourself      | Pick Play a game, Talk to camera or Show my screen         |
+| Going live             | Choose a service, key, encoder and bitrate | Continue with YouTube, or paste a key                      |
+| Before you start       | You check everything                       | A checklist says what viewers will see and hear            |
+| When it struggles      | Dropped-frame statistics                   | A sentence saying what to do                               |
+| Chat, alerts and logo  | Browser sources from other websites        | Type your channel name, pick a picture                     |
+| Two platforms at once  | A plugin or a paid service                 | Press Stream to a second platform too                      |
+| Clips for TikTok       | Save, then cut in a video editor           | Press Clip: one wide video and one upright                 |
+| Looking good on camera | Filters and plugins                        | One-tap looks, blur or remove your room, and lens controls |
+| When you are stuck     | Search for a tutorial                      | Ask the assistant, with your own ChatGPT or Claude plan    |
 
 OBS remains the better choice for plugins, complex layouts and large productions. Vopicast will not chase those.
 
@@ -34,6 +35,10 @@ The game, the streamer and the chat in these pictures are drawn examples.
 Download `Vopicast-Setup.exe` from [Releases](https://github.com/Ndeta100/vopicast/releases). It needs 64-bit Windows 11 and no administrator password. The app is new and [not signed yet](docs/code-signing.md), so Windows may ask you to confirm.
 
 What changed in each version is on the [Releases](https://github.com/Ndeta100/vopicast/releases) page. If you already have Vopicast, close it and run the new installer.
+
+![The camera controls with looks, a goal and a countdown on the picture](website/vopicast/pictures/camera.jpg)
+
+**Look the way you want.** Pick a look, soften your skin, blur or remove your room, or use a green screen. Add a goal, a countdown, your latest supporter and your links. All of it happens on your PC.
 
 ## Made for long streams and ordinary laptops
 
@@ -56,11 +61,12 @@ Version 0.4.0 passed all 138 unit tests, and every release is built and opened o
 | The window freezes                              | Noticed after 5 seconds, then the same scene goes on                                      |
 | Separate audio tracks                           | Each track holds only its own sound                                                       |
 | Colors in recordings                            | At most 3 of 255 off                                                                      |
+| Hiding your room                                | No sign of the room in 212 checks while it started. No lost pictures at 1080p60           |
 | Sound and picture over six minutes              | Never more than 13 ms apart                                                               |
 | A 1080p60 game on a Radeon RX 7800 XT           | About 58 of 60 pictures a second                                                          |
 | Games that take the whole screen for themselves | Work when you share the screen. Not steady yet when shared as a window                    |
 | Streaming and recording for 8 hours             | Never dropped, but failed the sound check. [What we found and fixed](docs/8-hour-test.md) |
-| 24-hour stream                                  | Running, not finished                                                                     |
+| 24-hour stream                                  | Not done. A run was stopped after 54 minutes, healthy until then                          |
 | **Intel and NVIDIA graphics**                   | **Not tested yet. Your report would help most**                                           |
 | **A real TikTok account**                       | **Not tested yet**                                                                        |
 

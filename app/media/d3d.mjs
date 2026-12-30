@@ -12,18 +12,18 @@ precision highp float;
 in vec2 point;
 uniform sampler2D screenImage, cameraImage;
 uniform vec4 screenRect, cameraRect, box;
-uniform float radius, light;
+uniform float radius, light, line;
 uniform vec3 border;
 out vec4 color;
 void main(){
   vec3 base=texture(screenImage,(point-screenRect.xy)/screenRect.zw).rgb;
   vec2 q=abs(point-box.xy-box.zw*.5)-box.zw*.5+radius;
   float edge=length(max(q,0.))+min(max(q.x,q.y),0.)-radius;
-  if(edge < 4.){
+  if(edge < line*.5+.5){
     vec3 cam=texture(cameraImage,(point-cameraRect.xy)/cameraRect.zw).rgb;
     vec3 lifted=1.-(1.-cam)*(1.-cam*min(1.,light))*(1.-cam*max(0.,light-1.));
     base=mix(lifted,base,smoothstep(-.5,.5,edge));
-    base=mix(border,base,smoothstep(3.,4.,abs(edge)));
+    if(line>0.)base=mix(border,base,smoothstep(line*.5-.5,line*.5+.5,abs(edge)));
   }
   color=vec4(base,1.);
 }`
@@ -54,7 +54,7 @@ function make(width, height) {
   gl.useProgram(program)
   const loc = (name) => gl.getUniformLocation(program, name)
   const uniforms = Object.fromEntries(
-    ['screenRect', 'cameraRect', 'box', 'radius', 'light', 'border'].map((name) => [
+    ['screenRect', 'cameraRect', 'box', 'radius', 'light', 'line', 'border'].map((name) => [
       name,
       loc(name),
     ]),
@@ -69,7 +69,7 @@ function make(width, height) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     return texture
   })
-  return (ctx, screen, camera, rect, crop, box, radius, light, tint) => {
+  return (ctx, screen, camera, rect, crop, box, radius, light, tint, line) => {
     if (gl.isContextLost()) return false
     for (const [i, video] of [screen, camera].entries()) {
       if (video.readyState < 2) return false
@@ -82,6 +82,7 @@ function make(width, height) {
     gl.uniform4fv(uniforms.box, box)
     gl.uniform1f(uniforms.radius, radius)
     gl.uniform1f(uniforms.light, light)
+    gl.uniform1f(uniforms.line, line)
     gl.uniform3fv(
       uniforms.border,
       tint

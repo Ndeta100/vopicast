@@ -1,0 +1,108 @@
+/* How someone looks on camera */
+.cameraPanel > .segments button {
+  min-width: 0;
+  padding: 0;
+  font-size: 12.5px;
+}
+@media (max-width: 1540px) {
+  .cameraPanel > .segments button {
+    font-size: 11.5px;
+    letter-spacing: -0.2px;
+  }
+}
+.chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  gap: 6px;
+}
+.chips.pairs {
+  grid-template-columns: 1fr 1fr;
+}
+.chips button {
+  min-height: 38px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.fine summary {
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+.fine .cameraZoom {
+  margin-top: 12px;
+}
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.panel .dots button:not(.source, .segments button) {
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--dot, var(--brand));
+}
+.panel .dots button[data-is='none']:not(.source, .segments button) {
+  background: linear-gradient(135deg, transparent 47%, var(--danger) 47% 53%, transparent 53%)
+    var(--raised);
+}
+.panel .dots button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.panel input[type='color'] {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 3px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+.tint {
+  flex: 1;
+  font-size: 13px;
+}
+.hold {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.lens {
+  display: grid;
+  gap: 10px;
+}
+/* Things on the stream picture */
+.extra input:is([type='text'], [type='number']),
+.extra textarea {
+  width: 100%;
+  min-width: 0;
+}
+.extra textarea {
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--raised);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  resize: none;
+}
+.count {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.count input {
+  padding: 0 10px;
+}

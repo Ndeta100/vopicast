@@ -27,7 +27,7 @@ export async function followScreen(desktop, fps, { onTrack, onClosed, onGame }) 
     if (message.kind === 'sdr' || message.kind === 'failed') answered()
     if (message.kind === 'game') onGame(message.detail === 'open')
     // Without a converted picture the ordinary capture notices this itself.
-    if (message.kind === 'closed' && track) onClosed()
+    if (message.kind === 'closed' && (track || message.detail === 'unplugged')) onClosed()
   }
   window.addEventListener('message', show)
   const forget = desktop.onHelper(hear)

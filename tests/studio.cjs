@@ -12,13 +12,27 @@ module.exports = function studio(name, limit = 60000) {
   // Animations are part of what is tested, also on a PC that has them switched off.
   app.commandLine.appendSwitch('force-prefers-no-reduced-motion')
   app.setPath('videos', tmp)
+  // A window that nobody can see must still be drawn.
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
   dialog.showSaveDialog = async () => ({ filePath: path.join(tmp, 'sample.mp4') })
   // Tests may open more windows, so remember the studio itself.
   let studioWindow
   app.once('browser-window-created', (_, win) => {
     studioWindow = win
     // Do not take the keyboard from whoever is using this PC.
-    win.show = win.showInactive
+    // Nor their screen: the window is see-through, unless someone wants to watch the test.
+    if (process.env.VOPICAST_WATCH) win.show = win.showInactive
+    else {
+      win.setOpacity(0)
+      win.setIgnoreMouseEvents(true)
+      win.setSkipTaskbar(true)
+      win.show = win.showInactive
+      const restore = win.restore.bind(win)
+      win.restore = () => {
+        restore()
+        win.setOpacity(0)
+      }
+    }
   })
   const run = (s) => studioWindow.webContents.executeJavaScript(s, true)
   require('../desktop/main.cjs')

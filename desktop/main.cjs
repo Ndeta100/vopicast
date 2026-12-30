@@ -14,6 +14,7 @@ const features = [
   require('./window/picker.cjs'),
   require('./capture/inventory.cjs').bindInventory,
   require('./capture/microphone.cjs'),
+  require('./capture/person.cjs').bindPerson,
   require('./readiness.cjs').bindReadiness,
   require('./window/shortcuts.cjs'),
   require('./window/chat.cjs'),

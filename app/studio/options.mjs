@@ -1,7 +1,12 @@
 import { tidyScenes } from '../media/layouts.mjs'
+import { tidyLens } from '../media/lens.mjs'
+import { lookDefaults, tidyLook } from '../media/looks.mjs'
 import { MOST_PICTURES } from '../media/pictures.mjs'
 import { kinds } from './scenes.mjs'
 import { tidyFiles, tidySongs } from './songs.mjs'
+import { splitOf } from '../media/frame.mjs'
+import { tidySpots } from '../media/spots.mjs'
+import { tidyWidgets, widgetDefaults } from '../media/widgets.mjs'
 
 // Everything the studio remembers, with names shared by the window and the assistant.
 export const defaults = {
@@ -27,7 +32,7 @@ export const defaults = {
   theme: 'Tide',
   pauseTheme: 'Iris',
   endTheme: 'Ember',
-  // null decides by itself: a game on a very wide screen fills the picture.
+  // null decides by itself: a very wide screen fills the picture.
   fill: null,
   screenZoom: 1,
   screenX: 0.5,
@@ -43,7 +48,7 @@ export const defaults = {
   lower: false,
   x: 0,
   y: 0,
-  since: 5,
+  since: 6,
   size: 210,
   shape: 'Circle',
   mirror: true,
@@ -51,6 +56,15 @@ export const defaults = {
   mic: 90,
   screen: 65,
   zoom: 1,
+  ...lookDefaults,
+  // What each camera's own controls were set to, by device.
+  lenses: {},
+  ...widgetDefaults,
+  // Things dragged on the picture. See media/spots.mjs.
+  spots: {},
+  // In a tall picture: the camera above the game, or floating over it.
+  tallLayout: 'stack',
+  tallCamera: 400,
   cameraX: 0.5,
   cameraY: 0.5,
   cameraHeight: 1080,
@@ -112,9 +126,11 @@ export function pictureOf({ quality, tall }) {
 function updated(saved) {
   // Version 3 lowers the game while someone speaks. Without it, voices got lost in a match.
   // Version 4 fits very wide screens by itself.
+  // Version 6 undoes a camera size that a first try at repairing pictures had chosen.
   const { since = 1 } = saved
   return {
-    since: 5,
+    since: 6,
+    ...(since < 6 && saved.cameraHeight === 480 ? { cameraHeight: 1080 } : {}),
     // Version 5 keeps the stream going when the window breaks.
     ...(since < 5 ? { continuity: true } : {}),
     ...(since < 4 && !saved.fill ? { fill: null } : {}),
@@ -129,6 +145,12 @@ export function restore(saved) {
     ...defaults,
     ...saved,
     ...updated(saved),
+    ...tidyLook(saved),
+    ...tidyWidgets(saved),
+    spots: tidySpots(saved.spots),
+    tallLayout: saved.tallLayout === 'float' ? 'float' : 'stack',
+    tallCamera: splitOf(saved),
+    lenses: tidyLens(saved.lenses),
     custom: tidyScenes(saved.custom),
     songs: tidySongs(saved.songs),
     pictures: tidyFiles(saved.pictures, MOST_PICTURES),

@@ -1,3 +1,4 @@
+import { settle } from '../media/spots.mjs'
 import { useRef } from 'react'
 import {
   ExternalLink,
@@ -87,7 +88,7 @@ export function Extras({ extras, music, options, update, phase, openPage }) {
               <select
                 aria-label="Logo position"
                 value={options.logoCorner}
-                onChange={(e) => update({ logoCorner: e.target.value })}
+                onChange={(e) => update(settle(options, { logoCorner: e.target.value }))}
               >
                 {corners.map((name) => (
                   <option key={name}>{name}</option>

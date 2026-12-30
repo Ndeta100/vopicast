@@ -17,6 +17,7 @@ files:
   - build/inventory.exe
   - build/wasapi.exe
   - build/broadcaster.exe
+  - build/person.*
   - youtube-app.json
   - twitch-app.json
 extraFiles:

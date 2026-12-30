@@ -1,5 +1,6 @@
 const { desktopCapturer } = require('electron')
 const createHelper = require('../capture/helper.cjs')
+const { nameOf } = require('../capture/displays.cjs')
 
 module.exports = function bindPicker(win, bridge) {
   const contents = win.webContents
@@ -16,10 +17,10 @@ module.exports = function bindPicker(win, bridge) {
         thumbnailSize: { width: 0, height: 0 },
       })
     ).filter((item) => item.id !== win.getMediaSourceId())
-    return choices.map(({ name, id }, index) => ({
+    return choices.map((source, index) => ({
       index,
-      name,
-      display: id.startsWith('screen:'),
+      name: nameOf(source),
+      display: source.id.startsWith('screen:'),
     }))
   })
   // Pictures take longer than names, so the list opens first and fills in.

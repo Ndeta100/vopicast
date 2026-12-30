@@ -89,19 +89,19 @@ test('Ultrawide sources fit without clipping or fill by cropping', () => {
       calls.push(args)
     },
   }
-  paint(ctx, { screen }, { scene: 'screen' })
+  paint(ctx, { screen }, { scene: 'screen', fill: false })
   paint(ctx, { screen }, { scene: 'screen', fill: true })
   assert.equal(calls[0][3], 1280)
   assert.deepEqual(calls[1], [screen, -220, 0, 1720, 720])
-  // Without a choice, only a game on such a screen fills by itself.
+  // Without a choice, such a screen fills by itself, so there are no bars.
   const width = (of, options) => {
     calls.length = 0
     paint(ctx, { screen: of }, { scene: 'screen', fill: null, ...options })
     return calls[0][3]
   }
   assert.equal(width(screen, { kind: 'game' }), 1720)
-  assert.equal(width(screen, { kind: 'show' }), 1280)
-  assert.equal(width(screen, { kind: 'game', fill: false }), 1280)
+  assert.equal(width(screen, { kind: 'show' }), 1720)
+  assert.equal(width(screen, { kind: 'show', fill: false }), 1280)
   assert.equal(width({ videoWidth: 1920, videoHeight: 1200 }, { kind: 'game' }), 1152)
 })
 

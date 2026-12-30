@@ -167,6 +167,137 @@ button.theme {
 .drag:hover {
   outline-color: #ffffffb0;
 }
+.drag b[data-size] {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: var(--brand);
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.drag.camera b[data-size] {
+  right: 6%;
+  bottom: 6%;
+}
+.drag:is(:hover, :focus-visible, :active) b[data-size] {
+  opacity: 1;
+}
+.drag.item {
+  border-radius: 8px;
+}
+.drag.item:focus-visible {
+  outline-color: var(--accent);
+}
+.drag.split {
+  left: 0;
+  right: 0;
+  height: 18px;
+  margin-top: -9px;
+  display: grid;
+  place-items: center;
+  cursor: ns-resize;
+}
+.drag.split:hover {
+  outline: none;
+}
+.drag.split b {
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 1px 4px #0009;
+  opacity: 0.55;
+}
+.drag.split:is(:hover, :active) b {
+  opacity: 1;
+}
+.snapLine {
+  position: absolute;
+  z-index: 1;
+  background: var(--accent);
+  pointer-events: none;
+}
+.snapLine.upright {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.snapLine.flat {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+/* What phone apps lay over the picture. Drawn here only, never in the stream. */
+.phoneView {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.phoneView > div {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  background: #00000073;
+}
+.phoneView em {
+  color: #fff;
+  font: 600 11px var(--text, inherit);
+}
+.phoneView :is(b, i) {
+  display: block;
+  height: 6px;
+  border-radius: 4px;
+  background: #ffffff8c;
+}
+.phoneTop {
+  top: 0;
+  height: 10.94%;
+  align-items: center;
+  border-bottom: 1px dashed #ffffff80;
+}
+.phoneTop i {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.phoneTop span {
+  display: grid;
+  gap: 4px;
+  width: 54px;
+}
+.phoneTop em {
+  margin-left: auto;
+}
+.phoneBottom {
+  bottom: 0;
+  height: 22.66%;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-top: 1px dashed #ffffff80;
+}
+.phoneBottom em {
+  margin-bottom: auto;
+}
+.phoneBottom b {
+  width: 55%;
+}
+.phoneBottom b:nth-of-type(2) {
+  width: 42%;
+}
+.phoneBottom i {
+  width: 72%;
+  height: 20px;
+  border-radius: 10px;
+}
 .drag:active {
   cursor: grabbing;
 }

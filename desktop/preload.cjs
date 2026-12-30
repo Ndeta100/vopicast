@@ -17,6 +17,7 @@ ipcRenderer.on('capture:frame', (_, slot) => {
 contextBridge.exposeInMainWorld('studio', {
   choose: (index) => ipcRenderer.send('capture:select', index),
   inventory: () => ipcRenderer.invoke('capture:inventory'),
+  person: () => ipcRenderer.invoke('camera:person'),
   micStart: (id, name) => ipcRenderer.invoke('mic:start', id, name),
   micStop: (id) => ipcRenderer.send('mic:stop', id),
   micAck: (id) => ipcRenderer.send('mic:ack', id),

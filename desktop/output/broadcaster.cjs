@@ -27,7 +27,15 @@ function instructions(facts, { picture, program }) {
   if (screen) lines.push('place screen ' + screen)
   if (camera && plain(facts.camera)) {
     lines.push('camera ' + plain(facts.camera))
-    lines.push(`place camera ${camera} ${(number(facts.light, 0, 2) ?? 0).toFixed(3)}`)
+    const { contrast, colour, warmth, tint } = facts.look ?? {}
+    const look = [
+      number(facts.light, 0, 2) ?? 0,
+      number(contrast, 0, 3) ?? 1,
+      number(colour, 0, 3) ?? 1,
+      number(warmth, -1, 1) ?? 0,
+      number(tint, -1, 1) ?? 0,
+    ]
+    lines.push(`place camera ${camera} ${look.map((n) => n.toFixed(3)).join(' ')}`)
   }
   const mic = number(facts.mic?.gain, 0.001, 2)
   if (mic && typeof facts.mic.name === 'string') {
