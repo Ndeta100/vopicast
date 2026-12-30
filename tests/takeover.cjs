@@ -79,19 +79,20 @@ start(async () => {
   await delay(2500)
 
   const file = path.join(tmp, 'live.flv')
-  // One pixel for each quarter second: the green of the shared window has to stay.
+  // One pixel for each picture: the green of the shared window has to stay in every one.
   const raw = await decode(
     file,
-    ...['-vf', 'fps=4,crop=iw/4:ih/4,scale=1:1:flags=area', '-pix_fmt', 'rgb24', '-f', 'rawvideo'],
+    ...['-vf', 'crop=iw/4:ih/4,scale=1:1:flags=area', '-pix_fmt', 'rgb24', '-f', 'rawvideo'],
   )
   const greens = []
   for (let i = 0; i < raw.length; i += 3)
     greens.push(raw[i + 1] > 140 && raw[i] < 80 && raw[i + 2] < 120)
-  console.log('Green by quarter second', greens.map((on) => (on ? '#' : '.')).join(''))
   const first = greens.indexOf(true)
   const last = greens.lastIndexOf(true)
-  assert(greens.slice(first, last).every(Boolean), 'Viewers lost the picture')
-  assert(last - first > (4 + away - 2) * 4, 'The picture did not go on after the crash')
+  const dark = greens.slice(first, last).filter((on) => !on).length
+  console.log('Pictures with the window', last - first, 'and without it', dark)
+  assert.equal(dark, 0, 'Viewers lost the picture')
+  assert(last - first > (4 + away - 2) * 30, 'The picture did not go on after the crash')
   const pcm = await decode(file, '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le')
   const sound = new Float32Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length))
   // How strong the 1000 Hz tone is in each half second.
@@ -110,7 +111,7 @@ start(async () => {
     tones.slice(2, 8).some((v) => v > 0.001),
     'No game tone before the crash. Check the Windows playback endpoint and app capture.',
   )
-  const heard = tones.slice(2, Math.floor(last / 2) - 1)
+  const heard = tones.slice(2, Math.floor(last / 15) - 1)
   assert(heard.filter((v) => v > 0.001).length >= heard.length - 3, 'Viewers lost the sound')
 
   const recordings = fs.readdirSync(path.join(tmp, 'Vopicast'))
@@ -120,6 +121,13 @@ start(async () => {
     const count = frames.toString().split('\n').length
     console.log(path.basename(one), count, 'pictures')
     assert(count > 100, 'A recording is too short')
+    // Right pictures at wrong times play as a jump and a standstill.
+    const packets = (await decode(one, '-map', '0:v', '-c', 'copy', '-f', 'framecrc')).toString()
+    const [, over] = packets.match(/#tb 0: 1\/(\d+)/)
+    const times = [...packets.matchAll(/^0,\s*-?\d+,\s*(-?\d+)/gm)].map(([, at]) => at / over)
+    const gap = Math.max(...times.slice(1).map((at, i) => at - times[i]))
+    console.log('Longest wait between two pictures', gap.toFixed(3), 's')
+    assert(gap < 0.5, 'The recording stands still')
   }
   console.log(
     fs

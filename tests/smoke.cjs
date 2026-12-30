@@ -11,6 +11,9 @@ app.commandLine.appendSwitch('use-fake-ui-for-media-stream')
 // Chromium's capture process crashes when its fake camera uses GPU buffers.
 app.commandLine.appendSwitch('disable-features', 'MediaFoundationD3D11VideoCapture')
 dialog.showSaveDialog = async () => ({ filePath: path.join(tmp, 'sample.mp4') })
+app.once('browser-window-created', (_, win) => require('./unseen.cjs')(win))
+// A window that nobody can see must still be drawn.
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 require('../desktop/main.cjs')
 const delay = (n) => new Promise((resolve) => setTimeout(resolve, n))
 let receiver

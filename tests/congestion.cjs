@@ -1,8 +1,10 @@
 // A slow upload must lower the quality and keep the stream alive.
 const assert = require('node:assert/strict')
 const net = require('node:net')
-const { start, run, click, goLive, receive, state, waitFor, delay, tmp } =
-  require('./studio.cjs')('congestion')
+const { start, run, click, goLive, receive, state, waitFor, delay, tmp } = require('./studio.cjs')(
+  'congestion',
+  90000,
+)
 let allowance = Infinity
 const proxy = net.createServer({ highWaterMark: 16384 }, (from) => {
   const to = net.connect(19482, '127.0.0.1')
@@ -24,7 +26,7 @@ start(async () => {
   // Soft moving detail uses the full bitrate but can still be compressed further.
   await run(`{
     const c=document.createElement('canvas');c.width=1280;c.height=720;const x=c.getContext('2d')
-    const n=document.createElement('canvas');n.width=200;n.height=113;const y=n.getContext('2d'),p=y.createImageData(200,113)
+    const n=document.createElement('canvas');n.width=480;n.height=270;const y=n.getContext('2d'),p=y.createImageData(480,270)
     for(let i=0;i<p.data.length;i++)p.data[i]=i%4===3?255:Math.random()*255
     y.putImageData(p,0,0)
     let i=0;setInterval(()=>{i++;x.drawImage(n,-(i*4%600),-(i*2%400),1930,1130)},33)
@@ -38,6 +40,8 @@ start(async () => {
     Number(
       (await run("document.querySelector('footer small').innerText")).match(/([\d.]+) Mbps/)?.[1],
     )
+  // The encoder takes some seconds to reach its full rate.
+  for (let i = 0; i < 15 && !((await rate()) > 4); i++) await delay(1000)
   const before = await rate()
   allowance = 2500 // kilobits per second, equal to bits per millisecond
   const seen = new Set()

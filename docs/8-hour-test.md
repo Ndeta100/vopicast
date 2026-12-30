@@ -2,7 +2,7 @@
 
 On 30 December 2026 we let Vopicast 0.4.0 stream and record for eight hours without a break. The stream never dropped, but the test **failed** its sound check and showed us a real bug. This page says what we did, what we measured, what went wrong and how we fixed it.
 
-**The fix is not in 0.4.0.** It comes with the next version. The eight hours have not been repeated with it yet.
+**The fix is in version 0.5.0**, not in 0.4.0. The eight hours have not been repeated with it yet.
 
 ## What we did
 

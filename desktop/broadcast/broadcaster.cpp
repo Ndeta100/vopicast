@@ -76,6 +76,8 @@ struct Session {
         screen.start(device.Get());
         camera.start(device.Get());
         flv.start();
+        // Usually a few hundredths of a second. Without it viewers see one dark picture first.
+        for (const double patience = now() + 0.4; screen.wanted() && !screen.latest() && now() < patience && !closing;) Sleep(2);
         const double began = now();
         mixer.start(flv, began);
         HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 2, TIMER_ALL_ACCESS); // 2 = high resolution

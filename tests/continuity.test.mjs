@@ -57,3 +57,32 @@ test('takeover can buffer the beginning until the second file opens', async () =
   assert.equal(Buffer.concat(chunks).toString(), 'firstsecond')
   source.end()
 })
+
+test('the live stream does not change the times in the recording beside it', async () => {
+  const picture = (ms) => {
+    const tag = Buffer.alloc(20)
+    tag[0] = 9
+    tag.writeUIntBE(5, 1, 3)
+    tag.writeUIntBE(ms, 4, 3)
+    tag[11] = 0x27
+    tag[12] = 1
+    tag.writeUInt32BE(16, 16)
+    return tag
+  }
+  const header = Buffer.from([0x46, 0x4c, 0x56, 1, 5, 0, 0, 0, 9, 0, 0, 0, 0])
+  const live = new Timeline()
+  live.resume()
+  live.write(Buffer.concat([header, picture(6000)]))
+  live.switchSource()
+  const source = new PassThrough()
+  const copy = recordingBranch(source)
+  source.pipe(live, { end: false })
+  for (const bytes of [header, picture(0), picture(33), picture(66)]) source.write(bytes)
+  // The file opens only after the live side has had them.
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert(live.latest > 6000)
+  const saved = copy.read()
+  const times = [0, 1, 2].map((i) => saved.readUIntBE(13 + i * 20 + 4, 3))
+  assert.deepEqual(times, [0, 33, 66])
+  copy.destroy()
+})

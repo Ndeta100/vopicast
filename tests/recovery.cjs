@@ -5,7 +5,10 @@ const fs = require('node:fs')
 const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'vopicast-recovery-'))
 app.setPath('userData', tmp)
 app.setPath('videos', tmp)
-app.once('browser-window-created', (_, win) => win.once('show', () => win.hide()))
+app.once('browser-window-created', (_, win) => {
+  require('./unseen.cjs')(win)
+  win.once('show', () => win.hide())
+})
 require('../desktop/main.cjs')
 const delay = (n) => new Promise((resolve) => setTimeout(resolve, n))
 let receiver

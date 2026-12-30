@@ -20,6 +20,9 @@ for (const file of [
   'build/wasapi.exe',
   'build/broadcaster.exe',
   'build/Vopicast.mcpb',
+  'build/person.js',
+  'build/person.wasm',
+  'build/person.onnx',
 ])
   assert(existsSync(path.join(inside, file)), file + ' is missing')
 // The helpers have to start without anything else installed.
