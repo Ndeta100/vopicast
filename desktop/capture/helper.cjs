@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const createSound = require('./sound.cjs')
 const shared = require('./shared.cjs')
+const { displayOf, placeOf } = require('./displays.cjs')
 const graphics = require('../graphics.cjs')
 
 const program = path.join(__dirname, '..', '..', 'build', 'screen-helper.exe')
@@ -18,14 +19,6 @@ module.exports = function createHelper(win, bridge) {
   const sound = createSound(program, bridge)
   const tell = (run, kind, detail) => bridge.send('capture:helper', { run, kind, detail })
 
-  function place({ id, display_id }) {
-    const [kind, number] = id.split(':')
-    if (kind === 'window') return ['window', number]
-    const display = screen.getAllDisplays().find((d) => String(d.id) === display_id)
-    const { x, y, width, height } = (display ?? screen.getPrimaryDisplay()).bounds
-    const middle = screen.dipToScreenPoint({ x: x + width / 2, y: y + height / 2 })
-    return ['screen', String(Math.round(middle.x)), String(Math.round(middle.y))]
-  }
   function stop(run) {
     if (!current || (run && current.run !== run)) return
     const old = current
@@ -35,7 +28,9 @@ module.exports = function createHelper(win, bridge) {
   }
 
   function start(fps, run, tries = 0) {
-    const child = spawn(program, [...place(source), String(fps), String(process.pid)], {
+    const place = placeOf(source)
+    if (!place) return tell(run, 'closed', 'unplugged')
+    const child = spawn(program, [...place, String(fps), String(process.pid)], {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'ignore'],
       // The same card as the window, because a picture cannot be shared between two.
@@ -116,6 +111,7 @@ module.exports = function createHelper(win, bridge) {
     stop()
     sound.stop()
     if (!source || process.platform !== 'win32' || !fs.existsSync(program)) return 0
+    if (!placeOf(source)) return 0
     start(Number(fps) === 60 ? 60 : 30, ++runs)
     return runs
   })
@@ -127,6 +123,24 @@ module.exports = function createHelper(win, bridge) {
     stop(run)
   })
   bridge.on('capture:fps', (fps) => current?.child.stdin.write(`fps ${Number(fps) || 30}\n`))
+  // The shared monitor was unplugged or switched off. With only one there is nothing else to show,
+  // and it is back when someone switches it on, so its stream goes on.
+  let count = screen.getAllDisplays().length
+  const counted = () => (count = screen.getAllDisplays().length)
+  function unplugged(_, { id }) {
+    const several = count > 1
+    counted()
+    const lost = source
+    if (!several || lost?.display_id !== String(id)) return
+    // Changing the arrangement in Windows takes monitors away for a moment.
+    setTimeout(() => {
+      if (source !== lost || displayOf(lost)) return
+      stop()
+      tell(runs, 'closed', 'unplugged')
+    }, 3000)
+  }
+  screen.on('display-added', counted)
+  screen.on('display-removed', unplugged)
   const silence = () => {
     stop()
     sound.stop()
@@ -135,11 +149,15 @@ module.exports = function createHelper(win, bridge) {
   contents.on('did-start-navigation', (event) => {
     if (event.isMainFrame && !event.isSameDocument) silence()
   })
-  win.on('closed', silence)
+  win.on('closed', () => {
+    screen.off('display-added', counted)
+    screen.off('display-removed', unplugged)
+    silence()
+  })
   return {
     shared(video) {
       source = video
-      shared.picture = place(video)
+      shared.source = video
     },
   }
 }

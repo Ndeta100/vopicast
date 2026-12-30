@@ -39,7 +39,9 @@ static class ScreenHelper {
       Console.OutputEncoding = new System.Text.UTF8Encoding(false);
       SetProcessDpiAwarenessContext(new IntPtr(-4));
       if (args[0] == "window") window = new IntPtr(long.Parse(args[1]));
-      else monitor = MonitorFromPoint(new Point { X = int.Parse(args[1]), Y = int.Parse(args[2]) }, 2);
+      else monitor = MonitorFromPoint(new Point { X = int.Parse(args[1]), Y = int.Parse(args[2]) }, 0);
+      // Never the nearest one instead: nobody chose to show that.
+      if (window == IntPtr.Zero && monitor == IntPtr.Zero) throw new Exception("That screen is gone");
       fps = int.Parse(args[args.Length - 2]);
       owner = int.Parse(args[args.Length - 1]);
       vopicast = OpenProcess(0x0040, false, owner);

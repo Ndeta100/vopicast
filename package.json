@@ -27,6 +27,7 @@
     "touch": "electron tests/touch.cjs",
     "cameras": "electron tests/cameras.cjs",
     "sizes": "electron tests/sizes.cjs",
+    "monitors": "electron tests/monitors.cjs",
     "media-paths": "electron tests/media-paths.cjs",
     "standby": "electron tests/standby.cjs",
     "takeover": "electron tests/takeover.cjs",

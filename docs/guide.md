@@ -123,6 +123,14 @@ Press New scene above the scenes. Start from a ready layout, then drag pieces an
 
 The assistant makes and changes the same scenes. Ask for example for "me big on the left and chat on the right", or "make the text in Interview larger". It asks before changing a scene viewers can see, and before deleting one.
 
+## More than one monitor
+
+Vopicast shares one monitor at a time. Choose it from the pictures in the list; the main one is marked, and each shows its size. **Switch screen** changes to another while you are live, without a gap.
+
+A good setup is the game on your main monitor and Vopicast with the chat on the other. Viewers only see the monitor you share, and Vopicast hides itself there too. With **Only the game**, sound comes from the game that fills the shared monitor.
+
+If the shared monitor is unplugged or switched off, sharing ends after three seconds and Vopicast says so. It never moves to another monitor by itself, because something private could be on it. Showing two monitors in one picture is not possible yet.
+
 ## How you look on camera
 
 Turn the camera on and the **Camera** panel appears under Sources. The big picture is the preview.
