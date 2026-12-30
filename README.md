@@ -48,18 +48,19 @@ What changed in each version is on the [Releases](https://github.com/Ndeta100/vo
 
 Version 0.4.0 passed all 138 unit tests, and every release is built and opened on a clean Windows PC by GitHub before it goes out. More than 40 tests drive the real window: they crash it during a stream, cut the connection, slow down the upload, unplug a headset, and compare colors, sound and timing in the finished video.
 
-| Tested                                          | Result                                                                 |
-| ----------------------------------------------- | ---------------------------------------------------------------------- |
-| The window crashes during a stream              | No picture missing. The takeover was on air after about 0.2 seconds    |
-| The window freezes                              | Noticed after 5 seconds, then the same scene goes on                   |
-| Separate audio tracks                           | Each track holds only its own sound                                    |
-| Colors in recordings                            | At most 3 of 255 off                                                   |
-| Sound and picture over six minutes              | Never more than 13 ms apart                                            |
-| A 1080p60 game on a Radeon RX 7800 XT           | About 58 of 60 pictures a second                                       |
-| Games that take the whole screen for themselves | Work when you share the screen. Not steady yet when shared as a window |
-| 8-hour and 24-hour streams                      | Running now, not finished                                              |
-| **Intel and NVIDIA graphics**                   | **Not tested yet. Your report would help most**                        |
-| **A real TikTok account**                       | **Not tested yet**                                                     |
+| Tested                                          | Result                                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| The window crashes during a stream              | No picture missing. The takeover was on air after about 0.2 seconds                       |
+| The window freezes                              | Noticed after 5 seconds, then the same scene goes on                                      |
+| Separate audio tracks                           | Each track holds only its own sound                                                       |
+| Colors in recordings                            | At most 3 of 255 off                                                                      |
+| Sound and picture over six minutes              | Never more than 13 ms apart                                                               |
+| A 1080p60 game on a Radeon RX 7800 XT           | About 58 of 60 pictures a second                                                          |
+| Games that take the whole screen for themselves | Work when you share the screen. Not steady yet when shared as a window                    |
+| Streaming and recording for 8 hours             | Never dropped, but failed the sound check. [What we found and fixed](docs/8-hour-test.md) |
+| 24-hour stream                                  | Not run yet                                                                               |
+| **Intel and NVIDIA graphics**                   | **Not tested yet. Your report would help most**                                           |
+| **A real TikTok account**                       | **Not tested yet**                                                                        |
 
 [Testing](docs/testing.md) lists every test, its last result and how to run it.
 
@@ -68,6 +69,7 @@ Version 0.4.0 passed all 138 unit tests, and every release is built and opened o
 - [How Vopicast works](docs/guide.md): every feature, the code, and how to build and release it
 - [How broadcasting works](docs/broadcasting/README.md): the takeover, graphics cards, audio and long streams
 - [Testing](docs/testing.md): what is tested and what is not
+- [The 8-hour stream test](docs/8-hour-test.md): how we did it, the bug it found and the fix
 - [Code signing](docs/code-signing.md) and the [release checklist](docs/release-checklist.md)
 
 ## Privacy

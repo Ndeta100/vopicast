@@ -160,7 +160,9 @@ export function createEngine() {
     })
     own.encoder.configure(sound)
     own.copy = track.clone()
-    own.reader = new MediaStreamTrackProcessor({ track: own.copy }).readable.getReader()
+    // Holds about a second, so sound is not lost while a busy PC keeps this window waiting.
+    const processor = new MediaStreamTrackProcessor({ track: own.copy, maxBufferSize: 100 })
+    own.reader = processor.readable.getReader()
     listen(session, own).catch(lost)
     return own
   }
@@ -172,7 +174,7 @@ export function createEngine() {
         // Chromium stamps sound on the same clock as performance.now(). Arrival is the fallback.
         const arrived = performance.now() - (value.numberOfFrames * 1000) / RATE
         const stamped = value.timestamp / 1000
-        const began = Math.abs(stamped - arrived) < 1000 ? stamped : arrived
+        const began = Math.abs(stamped - arrived) < 5000 ? stamped : arrived
         own.clock.heard(began - session.start, value.numberOfFrames)
         own.encoder.encode(value)
       }
@@ -250,8 +252,12 @@ export function createEngine() {
 }
 
 // Sound cards and the system clock drift apart over hours. Steer gently towards real time.
+// Lost sound is different: everything after it is late by the same amount, so jump at once.
+const LOST = 60
 export function audioClock(packet = 1024) {
   const step = (packet * 1000) / RATE
+  let least = Infinity,
+    watched = 0
   let origin = null,
     samples = 0,
     drift = 0,
@@ -262,14 +268,24 @@ export function audioClock(packet = 1024) {
       samples += frames
       if (origin === null) origin = start
       // Late delivery is normal. A slow average ignores it and keeps the real drift.
-      else drift += (start - origin - drift) * 0.002
+      else {
+        const late = start - origin - drift
+        drift += late * 0.002
+        // One late piece means nothing. A quarter of a second without a punctual one does.
+        least = Math.min(least, late)
+        watched += frames
+        if (watched < RATE / 4) return
+        if (least > LOST) drift += least
+        least = Infinity
+        watched = 0
+      }
     },
     next() {
       if (time === null) time = origin ?? 0
       const value = time
       const error = drift - (time - origin - (this.count ?? 0) * step)
       this.count = (this.count ?? 0) + 1
-      time += step + Math.max(-0.5, Math.min(0.5, error))
+      time += step + (error > LOST ? error : Math.max(-0.5, Math.min(0.5, error)))
       return value
     },
   }

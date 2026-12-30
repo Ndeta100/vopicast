@@ -96,3 +96,24 @@ test('Audio stays with a drifting sound card for twelve hours', () => {
   }
   assert(worst < 40, 'Drifted ' + worst.toFixed(1) + ' ms')
 })
+
+test('Sound that was lost moves the clock at once, late pieces do not', () => {
+  const clock = audioClock(480)
+  let last = -1
+  const feed = (from, to, late = () => 0) => {
+    for (let i = from; i < to; i++) {
+      clock.heard(i * 10 + late(i), 480)
+      const time = clock.next()
+      assert(time > last)
+      last = time
+    }
+  }
+  feed(0, 1000)
+  // A burst that arrives late, up to 200 ms, but complete.
+  feed(1000, 1020, (i) => (1020 - i) * 10)
+  feed(1020, 1100)
+  assert(Math.abs(last - 10990) < 12, 'Moved by late pieces: ' + last)
+  // 350 ms never arrive.
+  feed(1135, 1200)
+  assert(Math.abs(last - 11990) < 12, 'Out of step after a loss: ' + last)
+})
