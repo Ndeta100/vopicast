@@ -1,8 +1,10 @@
 // A slow upload must lower the quality and keep the stream alive.
 const assert = require('node:assert/strict')
 const net = require('node:net')
-const { start, run, click, goLive, receive, state, waitFor, delay, tmp } =
-  require('./studio.cjs')('congestion', 90000)
+const { start, run, click, goLive, receive, state, waitFor, delay, tmp } = require('./studio.cjs')(
+  'congestion',
+  90000,
+)
 let allowance = Infinity
 const proxy = net.createServer({ highWaterMark: 16384 }, (from) => {
   const to = net.connect(19482, '127.0.0.1')
