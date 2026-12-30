@@ -65,7 +65,9 @@ start(async () => {
     true})()`)
   await click('Camera · Off')
   await run("document.querySelector('[data-scene=intro]').click();true")
-  await delay(5000)
+  // A slow computer draws this camera only once or twice a second.
+  for (let i = 0; i < 100 && (await run('window.asked.length')) < 2; i++) await delay(250)
+  await delay(1500)
   const scene = await run("document.querySelector('[data-scene][aria-pressed=true]').dataset.scene")
   assert.equal(scene, 'intro', 'The repair changed the scene')
   const note = await run('document.body.innerText.match(/Your camera sent[^\\n]*/)?.[0]')

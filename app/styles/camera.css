@@ -1,8 +1,14 @@
 /* How someone looks on camera */
 .cameraPanel > .segments button {
   min-width: 0;
-  padding: 0 4px;
+  padding: 0;
   font-size: 12.5px;
+}
+@media (max-width: 1540px) {
+  .cameraPanel > .segments button {
+    font-size: 11.5px;
+    letter-spacing: -0.2px;
+  }
 }
 .chips {
   display: grid;

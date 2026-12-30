@@ -46,15 +46,16 @@ export function createJudge() {
   return (share, row) => {
     const before = looks.at(-1)?.row
     const moves = !before || differ(before, 0, row, 0, row.length / 4) > 0.2
-    looks = [...looks, { share: moves ? share : 0, row }].slice(-6)
+    looks = [...looks, { share: moves ? share : 0, row }].slice(-8)
     const torn = looks.filter((look) => look.share)
+    const shares = torn.map((look) => look.share)
+    const steady = Math.max(...shares) - Math.min(...shares) < 0.03
     return {
-      cut: torn.length > 1 ? Math.min(0.6, Math.max(...torn.map((look) => look.share)) + 0.01) : 0,
-      broken: torn.length >= 3,
-      // Always the same place: asking for a smaller picture would only make it worse.
-      steady:
-        Math.max(...torn.map((look) => look.share)) - Math.min(...torn.map((look) => look.share)) <
-        0.03,
+      cut: torn.length > 1 ? Math.min(0.6, Math.max(...shares) + 0.01) : 0,
+      // Always the same place: asking for a smaller picture would only make it worse. A slow USB
+      // connection can hit the same place three times by chance, so that takes more looks.
+      broken: torn.length >= (steady ? 6 : 3),
+      steady,
     }
   }
 }

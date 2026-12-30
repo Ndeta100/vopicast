@@ -52,7 +52,10 @@ test('Stripes of an unfinished camera picture are found, and real pictures are l
   assert.deepEqual((({ broken, steady }) => [broken, steady])(judge(0.15, row(3))), [true, false])
   const same = createJudge()
   for (const i of [1, 2]) same(0.23, row(i))
-  assert(same(0.22, row(3)).steady, 'The camera itself')
+  assert(!same(0.22, row(3)).broken, 'Three alike can be chance')
+  for (const i of [4, 5]) same(0.23, row(i))
+  const sure = same(0.22, row(6))
+  assert(sure.broken && sure.steady, 'The camera itself')
   const still = createJudge()
   let last
   for (let i = 0; i < 6; i++) last = still(0.2, row(1))

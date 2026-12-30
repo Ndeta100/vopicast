@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { cameraSettings, micFailure, db } from '../media/devices.mjs'
+import { cameraFailure, db, micFailure, openCamera } from '../media/devices.mjs'
 import { openMic } from '../media/microphone.mjs'
 import { Activity } from 'lucide-react'
 
@@ -43,9 +43,7 @@ export function DeviceCheck({ settings, options, disabled, desktop }) {
     const messages = []
     try {
       const open = async () => {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: cameraSettings(options),
-        })
+        const stream = await openCamera(options)
         sources.push(stream)
         if (signal.aborted) {
           stop()
@@ -67,8 +65,8 @@ export function DeviceCheck({ settings, options, disabled, desktop }) {
             if (!signal.aborted && video.srcObject) video.requestVideoFrameCallback(frame)
           }
           video.requestVideoFrameCallback(frame)
-        } catch {
-          messages.push('Camera unavailable')
+        } catch (error) {
+          messages.push(cameraFailure(error, options.cameraId).text)
         }
       if (signal.aborted) return
       try {

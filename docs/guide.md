@@ -74,6 +74,7 @@ Windows x64 desktop studio with local MP4 recording and live H.264/AAC output. U
 1. Use the sun or moon button to switch between light and dark. Vopicast remembers this choice.
 2. Open Go live and press Check my setup first. It takes about half a minute, stays on your PC and offers the best quality. To test only your devices, open Settings, choose them and use Test camera and mic. This local check reports frame dimensions, frame count and audio signal. It releases both devices after the check.
 3. Choose 1080p30 to start. Add a screen and camera, then enable the microphone. Check the meters. Game sound is on for games. Viewers hear only the game or app you share, unless you choose Everything under Sources.
+   Any shape of screen works. Very wide screens fill the picture and lose their sides, and laptop screens that are a little taller than a stream, such as 1920 × 1200, lose a thin strip at the top and bottom. Drag the picture to choose the part, or press **Show whole screen**. Upright and 4:3 screens and single windows are shown whole.
 4. Pick Games, Chatting or Tutorials above the scenes to get scenes with names that fit. Customize the opening, break and goodbye cards independently. All title cards silence the microphone and PC sound, and a note on the picture says so while you are live. Press 1 through 9 to select an available scene while Vopicast has focus. Inside a game, hold Ctrl + Shift and press F with the number on the scene, such as F5 for scene 5. Ctrl + Shift + F10 mutes the microphone and Ctrl + Shift + F11 saves a clip. Settings can turn these off. An ultrawide display fills the picture by itself, with its sides cut. Use Show whole screen to keep the entire picture over a soft background, or Fill the picture to crop the sides. Drag the picture to choose the part viewers see, or use Screen zoom for more detail. Vopicast leaves its own window out of screen sharing; Settings can turn this off.
 5. Record a sample, stop and play the MP4. Desktop recording writes directly to disk in fragments, so it stays playable after a crash. The browser version saves WebM, so download it before closing.
 6. Set visibility at the destination before pressing Start stream. The stream can publish immediately. Check platform reception separately. Switch screen keeps your current feed until the next window opens. Keep target windows visible and sensitive content off the captured screen.
@@ -134,6 +135,19 @@ Turn the camera on and the **Camera** panel appears under Sources. The big pictu
 Drag the camera on the picture to move it, pull its corner to resize it, and scroll over it to zoom. When the camera fills its place, dragging chooses which part viewers see.
 
 Some camera pictures end too early, and the bottom turns into vertical stripes. Vopicast cuts that part off. If its height keeps changing, a slow USB connection is likely, so Vopicast tries 720p once and goes back if that does not help. If it is always the same height, the camera itself does it, and its size stays as you chose. The check is in `app/media/torn.mjs`. `REAL_DEVICES=yes npx electron tests/camera-path.cjs` opens your real camera for a few seconds and counts such pictures; nothing is shown or saved.
+
+### When a camera does not work
+
+| What Vopicast says               | What it means                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Windows blocks the camera        | The privacy switch of Windows is off. The button opens the right page                           |
+| Close other apps that may use it | Teams, Discord, OBS or the maker's own app may hold the camera                                  |
+| The camera you chose is missing  | It is unplugged. One click uses another camera; Vopicast never changes to another one by itself |
+| Your camera only sees black      | Its cover is closed, the room is dark, or it is a virtual camera whose program is not running   |
+| Your camera stood still          | Vopicast started it again, once. If it stops again, unplug it and plug it in                    |
+| Your camera sends few pictures   | Below 13 a second. Most often the room is dark and automatic exposure slows the camera down     |
+
+While you are live or recording, a camera that was unplugged comes back by itself when it returns within a minute. With several cameras, choose one at the top of the Camera panel, also while live. Infrared cameras for signing in and virtual cameras come last in the list, so Default does not pick them.
 
 Finding you in the picture happens on your PC with a small model that comes with the app. Nothing is downloaded or sent. Until it knows where you are, Blur softens everything and Remove shows nothing. Very fast moves can show a little of the room at your edges, so do not rely on it for real secrets.
 

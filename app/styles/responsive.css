@@ -54,8 +54,34 @@
   .scenes button {
     font-size: 12px;
   }
+  /* Four buttons fit beside the panel once their icons are gone. */
+  .program .row {
+    gap: 5px;
+  }
+  .program .row svg {
+    display: none;
+  }
+  .program button {
+    padding-inline: 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 960px) {
+  /* The buttons of Windows need their corner of the header too. */
+  header strong {
+    font-size: 0;
+    gap: 0;
+  }
+  header .clip span {
+    display: none;
+  }
 }
 @media (max-width: 880px) {
+  /* The shelf below already marks this scene. */
+  .program:has(.row > :nth-child(3)) > .line {
+    display: none;
+  }
   .sceneShelf .kinds {
     width: auto;
   }

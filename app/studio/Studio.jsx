@@ -475,7 +475,9 @@ export default function Studio() {
                   {...{ sources, options, update }}
                   openSettings={() => settings.current.showModal()}
                 />
-                {active.camera && <CameraPanel {...{ options, update, desktop, media, active }} />}
+                {active.camera && (
+                  <CameraPanel {...{ options, update, desktop, media, active, sources }} />
+                )}
                 <Visible value={visible}>
                   <Mixer {...{ active, card, muted, setMuted, options, update, mixer }} />
                 </Visible>
@@ -546,6 +548,7 @@ export default function Studio() {
         }}
         devices={sources.devices}
         refresh={sources.refresh}
+        chooseCamera={sources.chooseCamera}
       />
       <StreamDialog
         {...{ desktop, scenes, scene, options, update, active, volume, toggle, pending }}

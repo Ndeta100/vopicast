@@ -16,6 +16,7 @@ const stand = (source, colour) => {
     videoWidth: source.videoWidth,
     videoHeight: source.videoHeight,
     cut: source.cut,
+    whole: source.whole,
   })
 }
 const rest = () => new Promise((resolve) => setTimeout(resolve, 30))

@@ -1,3 +1,4 @@
+import { cameraName, camerasIn } from '../media/devices.mjs'
 import { WindowsDevices } from './WindowsDevices'
 import { About } from './About'
 import { EncoderCheck } from './EncoderCheck'
@@ -46,6 +47,7 @@ export function Settings({
   pending,
   devices,
   refresh,
+  chooseCamera,
   blocked,
   checkSetup,
 }) {
@@ -192,27 +194,25 @@ export function Settings({
                 <option value={60}>60 fps</option>
               </select>
             </label>
-            {['camera'].map((id) => (
-              <label key={id}>
-                {labels[id]}
-                <select
-                  disabled={!!active[id] || !!pending}
-                  value={options[id + 'Id']}
-                  onChange={(e) => update({ [id + 'Id']: e.target.value })}
-                >
-                  <option value="">Default</option>
-                  {devices
-                    .filter(
-                      (d) => d.deviceId && d.kind === (id === 'mic' ? 'audioinput' : 'videoinput'),
-                    )
-                    .map((d, i) => (
-                      <option value={d.deviceId} key={d.deviceId}>
-                        {d.label || labels[id] + ' ' + (i + 1)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            ))}
+            <label>
+              {labels.camera}
+              <select
+                disabled={!!pending}
+                value={options.cameraId}
+                onChange={(e) =>
+                  active.camera && e.target.value
+                    ? chooseCamera(e.target.value)
+                    : update({ cameraId: e.target.value })
+                }
+              >
+                <option value="">Default</option>
+                {camerasIn(devices).map((camera, i) => (
+                  <option value={camera.deviceId} key={camera.deviceId}>
+                    {cameraName(camera, i)}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label>
               Background
               <select

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Pipette, RotateCcw } from 'lucide-react'
+import { cameraName, camerasIn } from '../media/devices.mjs'
 import { applyLens, automatic, lensOf } from '../media/lens.mjs'
 import {
   backgrounds,
@@ -403,13 +404,30 @@ function Lens({ options, update, media, active }) {
 }
 
 // Everything about how someone looks on camera, with the picture itself as the preview.
-export function CameraPanel({ options, update, desktop, media, active }) {
+export function CameraPanel({ options, update, desktop, media, active, sources }) {
   const [tab, setTab] = useState('look')
+  const cameras = camerasIn(sources.devices)
+  const now = media.current.camera?.srcObject?.getVideoTracks()[0]?.getSettings().deviceId
   return (
     <div className="panel cameraPanel">
       <div className="line">
         <h2>Camera</h2>
       </div>
+      {cameras.length > 1 && (
+        <select
+          aria-label="Which camera"
+          disabled={!!sources.pending}
+          value={cameras.some(({ deviceId }) => deviceId === now) ? now : ''}
+          onChange={(e) => sources.chooseCamera(e.target.value)}
+        >
+          {!cameras.some(({ deviceId }) => deviceId === now) && <option value="">Camera</option>}
+          {cameras.map((camera, i) => (
+            <option key={camera.deviceId} value={camera.deviceId}>
+              {cameraName(camera, i)}
+            </option>
+          ))}
+        </select>
+      )}
       <Segments label="Camera settings" items={tabs} value={tab} choose={setTab} />
       {tab === 'look' && <Look {...{ options, update }} />}
       {tab === 'background' && <Background {...{ options, update, desktop, media }} />}

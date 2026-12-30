@@ -84,9 +84,15 @@ export const CAMERA_WITH_CHAT = 214
 
 export const isWide = (screen) => screen?.videoWidth / screen?.videoHeight > 2
 // Until someone chooses, a very wide screen fills the picture, because bars look like a mistake.
-// Its sides are cut, and dragging chooses the part. In a tall picture only games are cut.
+// Its sides are cut, and dragging chooses the part. So does the screen of most laptops, which is a
+// little taller than a stream. A single window stays whole, and so do upright and square screens,
+// where too much would be lost. In a tall picture only games are cut.
+const isTallish = ({ whole, videoWidth, videoHeight }) =>
+  !!whole && videoWidth / videoHeight >= 1.49 && videoWidth / videoHeight < 1.76
+export const cropped = (options, screen) => !options.tall && !!screen && isTallish(screen)
 export const fills = (options, screen) =>
-  options.fill ?? (options.tall ? options.kind === 'game' : isWide(screen))
+  options.fill ??
+  (options.tall ? options.kind === 'game' : isWide(screen) || cropped(options, screen))
 
 // Where the screen lands inside a box, and how much of it hangs over the edge to be dragged.
 export function view(screen, options, box = screenBox(options)) {

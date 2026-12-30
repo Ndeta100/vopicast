@@ -79,3 +79,76 @@ export function micFailure(error, selected, native = false) {
       return 'Mic unavailable. Check the input in Windows Sound and try again.'
   }
 }
+
+// Laptops list an infrared camera for signing in, and programs such as OBS add one that is black
+// until they run. Neither is what someone means by "my camera", unless they choose it.
+const rank = ({ label = '' }) =>
+  /\bIR\b|infrared|windows hello/i.test(label)
+    ? 2
+    : /virtual|obs[- ]camera|snap camera|manycam|xsplit|droidcam source/i.test(label)
+      ? 1
+      : 0
+export const camerasIn = (devices) =>
+  devices
+    .filter(({ kind, deviceId }) => kind === 'videoinput' && deviceId)
+    .map((device, at) => ({ device, at }))
+    .sort((a, b) => rank(a.device) - rank(b.device) || a.at - b.at)
+    .map(({ device }) => device)
+// Opens the chosen camera, or the one people mean when nothing is chosen.
+export async function openCamera(options) {
+  let { cameraId } = options
+  if (!cameraId) {
+    const all = await navigator.mediaDevices.enumerateDevices().catch(() => [])
+    const [best] = camerasIn(all)
+    // Only when the first camera of Windows is an infrared or a virtual one.
+    if (best && best.deviceId !== all.find(({ kind }) => kind === 'videoinput')?.deviceId)
+      cameraId = best.deviceId
+  }
+  const video = cameraSettings({ ...options, cameraId })
+  return within(15000, navigator.mediaDevices.getUserMedia({ video }), (stream) =>
+    stream.getTracks().forEach((track) => track.stop()),
+  )
+}
+export const cameraName = ({ label }, i = 0) =>
+  label.replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '').trim() || 'Camera ' + (i + 1)
+
+// What went wrong, in words that say what to do. "fix" names a button.
+export function cameraFailure(error, chosen) {
+  switch (error?.name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return {
+        text: 'Windows blocks the camera. Allow desktop apps to use it, then try again.',
+        fix: 'privacy',
+      }
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return chosen
+        ? { text: 'The camera you chose is not connected.', fix: 'other' }
+        : { text: 'No camera found. Plug one in, or switch it on if it has a button.' }
+    case 'NotReadableError':
+    case 'AbortError':
+      return {
+        text: 'Your camera did not start. Close other apps that may use it, such as Teams, Discord or OBS.',
+        fix: 'again',
+      }
+    case 'TimeoutError':
+      return {
+        text: 'Your camera is on but sends no picture. Unplug it and plug it in again.',
+        fix: 'again',
+      }
+    default:
+      return { text: 'Your camera did not start. Unplug it and plug it in again.', fix: 'again' }
+  }
+}
+// Some cameras never answer. Without a limit the button would wait forever.
+export function within(ms, promise, late = () => {}) {
+  let timer
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      promise.then(late, () => {})
+      reject(new DOMException('No answer', 'TimeoutError'))
+    }, ms)
+  })
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer))
+}

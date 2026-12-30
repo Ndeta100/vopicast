@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, CircleX, Gauge, LoaderCircle, TriangleAlert } from 'lucide-react'
-import { cameraSettings, micFailure } from '../media/devices.mjs'
+import { cameraFailure, micFailure, openCamera, within } from '../media/devices.mjs'
 import { measure } from '../media/engine.mjs'
 import { openMic } from '../media/microphone.mjs'
 import { advise } from '../studio/advice.mjs'
@@ -69,10 +69,10 @@ export function Readiness({ dialog, desktop, options, update, media, phase, open
       if (!video) {
         const known = await navigator.mediaDevices.enumerateDevices()
         if (!known.some(({ kind }) => kind === 'videoinput')) return undefined
-        own = await navigator.mediaDevices.getUserMedia({ video: cameraSettings(options) })
+        own = await openCamera(options)
         video = document.createElement('video')
         Object.assign(video, { muted: true, playsInline: true, srcObject: own })
-        await video.play()
+        await within(8000, video.play())
         await wait(1200)
       }
       // Counts what the camera delivers, whether or not this window is in front.
@@ -94,10 +94,8 @@ export function Readiness({ dialog, desktop, options, update, media, phase, open
       await counting
       const fps = (frames * 1000) / 1500
       return { width: video.videoWidth, height: video.videoHeight, fps }
-    } catch {
-      return {
-        error: 'The camera did not open. Close other apps that use it, or choose another one.',
-      }
+    } catch (error) {
+      return { error: cameraFailure(error, options.cameraId).text }
     } finally {
       own?.getTracks().forEach((track) => track.stop())
     }
