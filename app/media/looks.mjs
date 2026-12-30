@@ -56,7 +56,8 @@ export function tidyLook(saved) {
     ...made,
     camBackground: Object.hasOwn(backgrounds, saved.camBackground) ? saved.camBackground : 'none',
     camBlur: usual('camBlur', 0, 100),
-    camKey: COLOR.test(saved.camKey) ? saved.camKey : lookDefaults.camKey,
+    camKey:
+      COLOR.test(saved.camKey) && strongColor(saved.camKey) ? saved.camKey : lookDefaults.camKey,
     camKeyRange: usual('camKeyRange', 0, 100),
     frameColor:
       ['theme', 'none'].includes(saved.frameColor) || COLOR.test(saved.frameColor)
@@ -73,6 +74,34 @@ export const cutsOut = (options) => ['remove', 'green'].includes(options.camBack
 export const isPlain = (options) =>
   !hidesRoom(options) && Object.keys(tones).every((key) => !options[key])
 
+// Grey, black and white are also in faces, hair and clothes. Only a strong color can be a cloth.
+export function strongColor(hex) {
+  const parts = (hex.match(/[0-9a-f]{2}/gi) ?? []).map((part) => parseInt(part, 16))
+  return Math.max(...parts) - Math.min(...parts) >= 40
+}
+const plane = ([r, g, b]) => [
+  (-0.1146 * r - 0.3854 * g + 0.5 * b) / 255,
+  (0.5 * r - 0.4542 * g - 0.0458 * b) / 255,
+]
+// How much of the camera picture has the color of the cloth, from 0 to 1.
+export function clothShare(pixels, { camKey, camKeyRange }) {
+  const key = plane(camKey.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16)))
+  let count = 0
+  for (let i = 0; i < pixels.length; i += 4) {
+    const at = plane([pixels[i], pixels[i + 1], pixels[i + 2]])
+    if (Math.hypot(at[0] - key[0], at[1] - key[1]) < keyRange(camKeyRange)) count++
+  }
+  return count / (pixels.length / 4)
+}
+export const keyRange = (camKeyRange) => 0.05 + (camKeyRange ?? 45) * 0.004
+let glance
+export function clothIn(camera, options) {
+  if (!camera?.videoWidth) return 1
+  glance ??= new OffscreenCanvas(64, 36).getContext('2d', { willReadFrequently: true })
+  glance.drawImage(camera, 0, 0, 64, 36)
+  return clothShare(glance.getImageData(0, 0, 64, 36).data, options)
+}
+
 // The color of the cloth, from the two top corners of the camera picture.
 export function clothColor(camera) {
   if (!camera?.videoWidth) return null
@@ -85,7 +114,8 @@ export function clothColor(camera) {
   // One corner can hold a lamp or a shelf. The more colorful one is the cloth.
   const strong = (c) => Math.max(...c) - Math.min(...c)
   const best = strong(a) > strong(b) ? a : b
-  return '#' + best.map((n) => n.toString(16).padStart(2, '0')).join('')
+  const found = '#' + best.map((n) => n.toString(16).padStart(2, '0')).join('')
+  return strongColor(found) ? found : null
 }
 
 // The numbers the drawing code works with. picture.h uses the first four in the same way.

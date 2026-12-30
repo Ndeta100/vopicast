@@ -83,10 +83,10 @@ export const COLUMN = { x: 868, y: 130, w: 380, h: 459 }
 export const CAMERA_WITH_CHAT = 214
 
 export const isWide = (screen) => screen?.videoWidth / screen?.videoHeight > 2
-// Until someone chooses, a game fills the picture on a very wide screen and in a tall picture.
-// The action is in the middle. Other screens stay whole, because text at the side matters.
+// Until someone chooses, a very wide screen fills the picture, because bars look like a mistake.
+// Its sides are cut, and dragging chooses the part. In a tall picture only games are cut.
 export const fills = (options, screen) =>
-  options.fill ?? (options.kind === 'game' && (!!options.tall || isWide(screen)))
+  options.fill ?? (options.tall ? options.kind === 'game' : isWide(screen))
 
 // Where the screen lands inside a box, and how much of it hangs over the edge to be dragged.
 export function view(screen, options, box = screenBox(options)) {
@@ -173,6 +173,7 @@ function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
   if (radius) ctx.roundRect(-w / 2, -h / 2, w, h, radius)
   else ctx.rect(-w / 2, -h / 2, w, h)
   ctx.clip()
+  ctx.save()
   // What hangs over the edge can be moved, for people who do not sit in the middle.
   ctx.translate(dx, dy)
   if (options.mirror) ctx.scale(-1, 1)
@@ -185,10 +186,11 @@ function paintCamera(ctx, camera, options, { x, y, w, h }, radius) {
   }
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'source-over'
+  ctx.restore()
+  // The border stays with the frame, wherever the picture inside it was moved.
   const line = radius ? frameLine(options) : null
   if (line) {
     ctx.beginPath()
-    ctx.translate(-dx, -dy)
     ctx.roundRect(-w / 2, -h / 2, w, h, radius)
     ctx.lineWidth = line.width
     ctx.strokeStyle = line.color

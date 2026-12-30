@@ -42,8 +42,10 @@ self.onmessage = async ({ data }) => {
       })
       return self.postMessage({ ready: true })
     }
+    const began = performance.now()
     const { mask, share } = await find(data.picture, data.turn)
-    self.postMessage({ mask, share, turn: data.turn }, [mask.buffer])
+    const { turn, part } = data
+    self.postMessage({ mask, share, turn, part, took: performance.now() - began }, [mask.buffer])
   } catch (error) {
     self.postMessage({ error: String(error?.message || error) })
   }

@@ -32,7 +32,7 @@ export const defaults = {
   theme: 'Tide',
   pauseTheme: 'Iris',
   endTheme: 'Ember',
-  // null decides by itself: a game on a very wide screen fills the picture.
+  // null decides by itself: a very wide screen fills the picture.
   fill: null,
   screenZoom: 1,
   screenX: 0.5,
@@ -48,7 +48,7 @@ export const defaults = {
   lower: false,
   x: 0,
   y: 0,
-  since: 5,
+  since: 6,
   size: 210,
   shape: 'Circle',
   mirror: true,
@@ -126,9 +126,11 @@ export function pictureOf({ quality, tall }) {
 function updated(saved) {
   // Version 3 lowers the game while someone speaks. Without it, voices got lost in a match.
   // Version 4 fits very wide screens by itself.
+  // Version 6 undoes a camera size that a first try at repairing pictures had chosen.
   const { since = 1 } = saved
   return {
-    since: 5,
+    since: 6,
+    ...(since < 6 && saved.cameraHeight === 480 ? { cameraHeight: 1080 } : {}),
     // Version 5 keeps the stream going when the window breaks.
     ...(since < 5 ? { continuity: true } : {}),
     ...(since < 4 && !saved.fill ? { fill: null } : {}),

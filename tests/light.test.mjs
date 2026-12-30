@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { averageOf, cameraLight, lightNeeded } from '../app/media/light.mjs'
+import { averageOf, cameraLight, faceLevel, lightNeeded } from '../app/media/light.mjs'
 import { preflight } from '../app/media/platforms.mjs'
 import { restore } from '../app/studio/options.mjs'
 
@@ -10,6 +10,16 @@ test('a dark camera is lifted and a bright one is left alone', () => {
   assert.equal(lightNeeded(0.05), 80)
   assert.equal(averageOf([255, 255, 255, 255, 0, 0, 0, 255]).toFixed(2), '0.50')
   assert.equal(cameraLight({}, { autoLight: false, light: 40 }), 40)
+})
+test('a bright wall does not leave a dark face dark', () => {
+  const pixels = new Uint8ClampedArray(48 * 27 * 4).fill(200)
+  const inFace = (x, y) => x > 0.35 && x < 0.65 && y > 0.1
+  for (let y = 0; y < 27; y++)
+    for (let x = 0; x < 48; x++)
+      if (inFace((x + 0.5) / 48, (y + 0.5) / 27))
+        pixels.fill(30, (y * 48 + x) * 4, (y * 48 + x) * 4 + 3)
+  assert(faceLevel(pixels, 48, 27) < averageOf(pixels) - 0.15)
+  assert(faceLevel(pixels, 48, 27, (x, y) => +inFace(x, y)) < 0.2)
 })
 test('older settings move the camera off the score, but only from the old default', () => {
   const quality = '1080p30'

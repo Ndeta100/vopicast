@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { platformFor, preflight, tallOn, wholeServer } from '../app/media/platforms.mjs'
 import { cameraRect } from '../app/media/scene.mjs'
 import { moved, placed, putBack, settle, spotAt, tidySpots } from '../app/media/spots.mjs'
-import { calmer, createJudge, stripes } from '../app/media/torn.mjs'
+import { createJudge, nextTry, stripes } from '../app/media/torn.mjs'
 import { defaults, restore } from '../app/studio/options.mjs'
 
 test('Something dragged stays where it was put, in each picture shape', () => {
@@ -49,14 +49,18 @@ test('Stripes of an unfinished camera picture are found, and real pictures are l
   const row = (seed) => picture(100, 100, seed).slice(-192)
   assert.equal(judge(0.2, row(1)).cut, 0, 'Once is nothing')
   assert(judge(0.23, row(2)).cut >= 0.23)
-  assert(judge(0.15, row(3)).broken)
+  assert.deepEqual((({ broken, steady }) => [broken, steady])(judge(0.15, row(3))), [true, false])
+  const same = createJudge()
+  for (const i of [1, 2]) same(0.23, row(i))
+  assert(same(0.22, row(3)).steady, 'The camera itself')
   const still = createJudge()
   let last
   for (let i = 0; i < 6; i++) last = still(0.2, row(1))
   assert(!last.broken && !last.cut, 'A still image is not a broken camera')
-  assert.deepEqual(calmer({ height: 1080, fps: 60 }), { cameraHeight: 1080, cameraFps: 30 })
-  assert.deepEqual(calmer({ height: 1080, fps: 30 }), { cameraHeight: 720, cameraFps: 30 })
-  assert.equal(calmer({ height: 480, fps: 30 }), null)
+  const first = { cameraHeight: 1080, cameraFps: 60 }
+  assert.deepEqual(nextTry({ height: 1080, fps: 60 }), { cameraHeight: 720, cameraFps: 30 })
+  assert.deepEqual(nextTry({ height: 720, fps: 30, first }), { ...first, last: true })
+  assert.equal(nextTry({ height: 720, fps: 30 }), null)
 })
 test('The broken part of the camera never shows', () => {
   const camera = { videoWidth: 1920, videoHeight: 1080, cut: 0.25 }

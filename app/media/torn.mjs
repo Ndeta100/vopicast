@@ -1,5 +1,6 @@
-// Some cameras send more than their USB connection can carry. The pictures then arrive unfinished,
-// and Windows fills the missing bottom by repeating the last row, which looks like vertical stripes.
+// Some camera pictures end too early, and the last row is repeated down to the bottom, which looks
+// like vertical stripes. With a slow USB connection the place changes from picture to picture. Some
+// cameras do it by themselves, always at the same place, whatever size they are asked for.
 const WIDTH = 48
 const LEAST = 0.03
 
@@ -30,12 +31,12 @@ export function stripes(pixels, width, height) {
   return share > LEAST && share < 0.95 ? share : 0
 }
 
-// What to ask the camera for instead, or null when there is nothing smaller left.
-export function calmer({ height, fps }) {
-  if (fps > 31) return { cameraHeight: height, cameraFps: 30 }
-  if (height > 720) return { cameraHeight: 720, cameraFps: 30 }
-  if (height > 480) return { cameraHeight: 480, cameraFps: 30 }
-  return null
+// What to try next with a camera that sends unfinished pictures. Less data helps when the USB
+// connection is too slow. If it does not help, the full size with its bottom cut off looks best.
+export function nextTry({ height, fps, first }) {
+  if (first) return height === first.cameraHeight ? null : { ...first, last: true }
+  if (height <= 720 && fps <= 31) return null
+  return { cameraHeight: 720, cameraFps: 30 }
 }
 
 // Remembers the last looks. The stripes are cut off at once; the camera is asked for less only when
@@ -50,6 +51,10 @@ export function createJudge() {
     return {
       cut: torn.length > 1 ? Math.min(0.6, Math.max(...torn.map((look) => look.share)) + 0.01) : 0,
       broken: torn.length >= 3,
+      // Always the same place: asking for a smaller picture would only make it worse.
+      steady:
+        Math.max(...torn.map((look) => look.share)) - Math.min(...torn.map((look) => look.share)) <
+        0.03,
     }
   }
 }
@@ -74,12 +79,12 @@ export function watchForTears(video, onBroken) {
         sheet.drawImage(small, 0, 0)
         small.close()
         const { data } = sheet.getImageData(0, 0, WIDTH, height)
-        const { cut, broken } = judge(stripes(data, WIDTH, height), data.slice(-WIDTH * 4))
+        const { cut, broken, steady } = judge(stripes(data, WIDTH, height), data.slice(-WIDTH * 4))
         if (stopped) return
         video.cut = cut
         if (broken && !told) {
           told = true
-          onBroken()
+          onBroken(steady)
         }
       }
     } catch {}

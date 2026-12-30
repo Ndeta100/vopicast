@@ -4,6 +4,8 @@ import { applyLens, automatic, lensOf } from '../media/lens.mjs'
 import {
   backgrounds,
   clothColor,
+  clothIn,
+  strongColor,
   cutsOut,
   lookDefaults,
   lookOf,
@@ -85,6 +87,17 @@ function Background({ options, update, desktop, media }) {
   const state = useSyncExternalStore(onPerson, personState)
   const { camBackground } = options
   const finds = ['blur', 'remove'].includes(camBackground)
+  // Many people press Green screen without a cloth. Say so instead of showing a strange picture.
+  const [bare, setBare] = useState(false)
+  const [weak, setWeak] = useState(false)
+  const { camKey, camKeyRange } = options
+  useEffect(() => {
+    setBare(false)
+    if (camBackground !== 'green') return
+    const look = () => setBare(clothIn(media.current.camera, { camKey, camKeyRange }) < 0.08)
+    const timer = setInterval(look, 1000)
+    return () => clearInterval(timer)
+  }, [camBackground, camKey, camKeyRange])
   return (
     <>
       <div className="chips pairs" role="group" aria-label="Background">
@@ -121,13 +134,17 @@ function Background({ options, update, desktop, media }) {
                 type="color"
                 aria-label="Color of the cloth"
                 value={options.camKey}
-                onChange={(e) => update({ camKey: e.target.value })}
+                onChange={(e) => {
+                  setWeak(!strongColor(e.target.value))
+                  if (strongColor(e.target.value)) update({ camKey: e.target.value })
+                }}
               />
               Cloth color
             </label>
             <button
               onClick={() => {
                 const camKey = clothColor(media.current.camera)
+                setWeak(!camKey)
                 if (camKey) update({ camKey })
               }}
             >
@@ -135,6 +152,18 @@ function Background({ options, update, desktop, media }) {
               Match my cloth
             </button>
           </div>
+          {(bare || weak) && (
+            <div role="alert" className="hold">
+              {weak
+                ? 'That color is too pale or dark. A green or blue cloth works best.'
+                : 'There is no cloth of this color behind you.'}
+              {desktop && (
+                <button onClick={() => update({ camBackground: 'remove' })}>
+                  Remove my room without a cloth
+                </button>
+              )}
+            </div>
+          )}
           <Slider
             label="How much to remove"
             name="camKeyRange"

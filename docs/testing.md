@@ -8,7 +8,7 @@ Results below are from 29 and 30 December 2026, for version 0.4.0, on one PC: Ry
 
 | What                                               | Result                                                                                  |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Unit tests                                         | 138 of 138 pass in 0.4.0, and 155 of 155 in the code for the next version               |
+| Unit tests                                         | 138 of 138 pass in 0.4.0, and 156 of 156 in the code for the next version               |
 | Tests in the real window                           | All pass, except the exclusive full-screen game, which is not steady yet                |
 | Build and tests on a clean PC                      | Pass on GitHub, with Microsoft's compiler                                               |
 | Six-minute 1080p60 stream                          | Passes. Sound stayed within −2 to 13 ms of the picture                                  |

@@ -1,5 +1,5 @@
 import { cameraLight } from './light.mjs'
-import { hidesRoom, isPlain, cutsOut, strengths } from './looks.mjs'
+import { hidesRoom, isPlain, cutsOut, keyRange, strengths } from './looks.mjs'
 import { MASK, personIn } from './person.mjs'
 
 // Turns the camera picture into the one viewers see: light, colors, sharpness, skin and background.
@@ -20,10 +20,10 @@ const room = `#version 300 es
 precision highp float;
 in vec2 at;
 uniform sampler2D image, mask;
-uniform float known;
+uniform float known, part;
 out vec4 color;
 void main(){
-  float wall=1.-known*smoothstep(.1,.5,texture(mask,at).r);
+  float wall=1.-known*smoothstep(.1,.5,texture(mask,vec2(at.x,at.y/part)).r);
   wall=max(wall,.004);
   color=vec4(texture(image,at).rgb*wall,wall);
 }`
@@ -46,7 +46,7 @@ precision highp float;
 in vec2 at;
 uniform sampler2D image, mask, soft;
 uniform vec2 dot_;
-uniform float known, light, contrast, colour, warmth, tint, sharp, smoothing, range;
+uniform float known, part, light, contrast, colour, warmth, tint, sharp, smoothing, range;
 uniform int background;
 uniform vec3 key;
 out vec4 color;
@@ -57,6 +57,18 @@ vec3 toned(vec3 c){
   c*=vec3(1.+.16*warmth+.06*tint,1.-.1*tint,1.-.16*warmth+.06*tint);
   c=(c-.5)*contrast+.5;
   return clamp(mix(vec3(dot(c,seen)),c,colour),0.,1.);
+}
+// The outline is small, so it is fitted to the picture: neighbors that look alike decide together.
+float person(vec3 c){
+  float sum=0.,all=0.;
+  for(int i=0;i<16;i++){
+    float turn=float(i)*2.399963,far=sqrt(float(i)+.3)*.0021;
+    vec2 to=at+vec2(cos(turn),sin(turn))*far*vec2(1.,1.5);
+    vec3 d=texture(image,to).rgb-c;
+    float w=exp(-dot(d,d)*90.-float(i)*.06)+.002;
+    sum+=texture(mask,vec2(to.x,to.y/part)).r*w;all+=w;
+  }
+  return sum/all;
 }
 void main(){
   vec3 c=texture(image,at).rgb;
@@ -69,7 +81,7 @@ void main(){
     float spill=1.-smoothstep(range,range+.3,away);
     if(key.g>key.b)c.g=min(c.g,mix(c.g,max(c.r,c.b),spill));
     else c.b=min(c.b,mix(c.b,max(c.r,c.g),spill));
-  }else if(background>0)whole=known*smoothstep(.5,.85,texture(mask,at).r);
+  }else if(background>0)whole=known*smoothstep(background==1?.35:.45,background==1?.75:.8,person(c));
   if(whole>0.){
     if(smoothing>0.){
       // Evens out small differences and keeps edges, only where the colors are those of skin.
@@ -202,9 +214,10 @@ function createPainter() {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, person.mask)
       }
       const known = person ? 1 : 0
+      const part = person?.part ?? 1
       const background = ['none', 'blur', 'remove', 'green'].indexOf(options.camBackground)
       if (background === 1) {
-        pass(programs.room, first, { image, mask }, { known })
+        pass(programs.room, first, { image, mask }, { known, part })
         const step = 0.5 + options.camBlur / 45
         for (const reach of [step, step * 0.6]) {
           pass(programs.spread, second, { image: first }, { way: [reach / SOFT.width, 0] })
@@ -219,9 +232,10 @@ function createPainter() {
         {
           ...strengths(options),
           known,
+          part,
           light,
           background: Math.max(0, background),
-          range: 0.05 + (options.camKeyRange ?? 45) * 0.004,
+          range: keyRange(options.camKeyRange),
           key: key.map((part) => parseInt(part, 16) / 255),
           dot_: [1 / width, 1 / height],
         },

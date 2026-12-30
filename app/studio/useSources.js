@@ -3,7 +3,7 @@ import { openMic } from '../media/microphone.mjs'
 import { applyLens } from '../media/lens.mjs'
 import { cameraSettings, micFailure, pcSound, realDevice } from '../media/devices.mjs'
 import { watchForBlack } from '../media/black.mjs'
-import { calmer, watchForTears } from '../media/torn.mjs'
+import { nextTry, watchForTears } from '../media/torn.mjs'
 import { followScreen } from '../media/converted.mjs'
 import { programSound } from '../media/program-sound.mjs'
 import { findLayout, sourcesOf } from '../media/layouts.mjs'
@@ -167,6 +167,7 @@ export function useSources({
       frameRate: { ideal: fps, max: fps },
     }
     const item = document.createElement('video')
+    item.calm = calm
     if (id === 'mic')
       item.helper = await openMic(
         audio().ctx,
@@ -253,7 +254,8 @@ export function useSources({
         say('Mic disconnected. It turns back on if it returns within a minute.')
       } else say(labels[id] + ' disconnected. Turn it on again in Sources.')
     }
-    if (id === 'camera') item.unwatch = watchForTears(item, () => current() && calmDown(item))
+    if (id === 'camera')
+      item.unwatch = watchForTears(item, (steady) => current() && calmDown(item, steady))
     if (id !== 'screen') return
     item.unwatch = watchForBlack(item, () => {
       if (!current()) return
@@ -268,22 +270,36 @@ export function useSources({
     hearScreen(item, mix)
   }
 
-  // Pictures that arrive unfinished get smaller until the camera can deliver them whole.
-  async function calmDown(item) {
+  // A camera whose pictures arrive unfinished is asked for smaller ones, once.
+  const toldOf = useRef(new Set())
+  async function calmDown(item, steady) {
     const [track] = item.srcObject.getVideoTracks()
-    const { frameRate } = track.getSettings()
-    const calm = calmer({ height: item.videoHeight, fps: frameRate })
-    const size = `${item.videoWidth} × ${item.videoHeight} at ${Math.round(frameRate)} fps`
+    const fps = Math.round(track.getSettings().frameRate)
+    const size = `${item.videoWidth} × ${item.videoHeight} at ${fps} fps`
     desktop?.problem?.(`The camera sends unfinished pictures at ${size}`)
-    const hint = 'Try another USB port, without a hub.'
-    if (!calm) return say('Your camera sends broken pictures. The broken part is cut off. ' + hint)
+    if (steady) {
+      const { deviceId } = track.getSettings()
+      if (toldOf.current.has(deviceId)) return
+      toldOf.current.add(deviceId)
+      return say(
+        'Your camera sends stripes at the bottom, so Vopicast cuts them off. Resetting it in its own app may repair it.',
+      )
+    }
+    const hint = 'Another USB port, without a hub, can help.'
+    const cut = 'Your camera sends broken pictures. The broken part is cut off. ' + hint
+    if (item.calm?.last) return
+    const { cameraHeight, cameraFps } = latest.current.options
+    const calm = nextTry({ height: item.videoHeight, fps, first: item.calm?.first })
+    if (!calm) return say(cut)
+    if (!calm.last) calm.first = { cameraHeight, cameraFps }
     if (!(await latest.current.toggle('camera', { replace: true, calm }))) {
       if (media.current.camera === item) disable('camera')
       return say('Your camera stopped. Turn it on again in Sources.')
     }
-    update(calm)
     say(
-      `Your camera sent broken pictures at ${size}, so it now uses ${calm.cameraHeight}p. ${hint}`,
+      calm.last
+        ? cut
+        : `Your camera sent broken pictures at ${size}, so it now uses ${calm.cameraHeight}p. ${hint}`,
     )
   }
 
