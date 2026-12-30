@@ -1,12 +1,18 @@
 // Opens the packaged app, not the source code, and checks that its window works.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 const folder = path.resolve(process.argv[2] || 'dist/win-unpacked')
 const inside = path.join(folder, 'resources', 'app')
+const version = (file) => JSON.parse(readFileSync(file, 'utf8')).version
+assert.equal(
+  version(path.join(inside, 'package.json')),
+  version(path.join(import.meta.dirname, '../package.json')),
+  'Stale package version',
+)
 for (const file of [
   'node_modules/ffmpeg-static/ffmpeg.exe',
   'build/screen-helper.exe',

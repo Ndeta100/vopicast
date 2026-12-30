@@ -18,6 +18,7 @@
     "sync": "electron tests/sync.cjs",
     "stall": "electron tests/stall.cjs",
     "headset": "electron tests/headset.cjs",
+    "silent-game": "electron tests/silent-game.cjs",
     "colour": "electron tests/colour.cjs",
     "hdr": "electron tests/hdr.cjs",
     "closing": "electron tests/closing.cjs",

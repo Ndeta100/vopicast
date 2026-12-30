@@ -36,7 +36,7 @@ With the option on, a recording has four tracks: Everything, Microphone, Game an
 
 ### How the media paths work
 
-- **Audio.** `desktop/capture/wasapi.cpp` uses event-driven shared-mode capture and asks Windows to convert to mono float samples at 48 kHz. The helper duplicates mono to stereo and emits silence for silent packets. Capture runs on a Pro Audio scheduled thread and writing on another, with a quarter-second queue between them (`desktop/capture/ring.h`), so a busy app cannot stall the microphone. The desktop bridge caps outstanding packets and tears down the child on renderer loss. An AudioWorklet buffers the PCM with a 25 ms target before the existing Web Audio mixer. The native path needs manual reactivation after input loss.
+- **Audio.** `desktop/capture/wasapi.cpp` uses event-driven shared-mode capture and asks Windows to convert to mono float samples at 48 kHz. The helper duplicates mono to stereo and emits silence for silent packets. Capture runs on a Pro Audio scheduled thread and writing on another, with a quarter-second queue between them (`desktop/capture/ring.h`), so a busy app cannot stall the microphone. The desktop bridge caps outstanding packets and tears down the child on renderer loss. An AudioWorklet buffers the PCM with a 45 ms starting target before the existing Web Audio mixer. A buffer underrun adds 10 ms of reserve up to a 65 ms target per session. This trades some latency for fewer audible gaps. Measure end-to-end delay separately on real devices. The native path needs manual reactivation after input loss.
 - **Cleanup.** The desktop build embeds the pinned processor and WebAssembly module from `@sapphi-red/web-noise-suppressor`. The app uses the same capture and denoise functions for source activation and mic testing. Compare peak level with the RMS reading after the first second. The controls apply to microphone input only. The package includes the processor license and RNNoise notices.
 - **Video.** `app/media/d3d.mjs` blends the screen and camera textures in a shader with crop, mirroring, exposure, rounded edges and the theme border. The existing overlay and output canvas still handle final presentation. This is a hybrid path. Measure it on each GPU before assuming it saves CPU or power.
 - **Continuity.** `desktop/output/continuity.cjs` parses FLV boundaries, carries timestamps across producers and repeats H.264 parameter sets on the first replacement keyframe. The broadcaster and the standby picture both go through it. The recovered window never opens a camera or mic by itself.
@@ -141,7 +141,7 @@ Save the build, hardware and driver versions, power mode, scene, encoder, timest
 
 ## Reproducing the Windows checks
 
-Use a fresh preview build before the Electron tests. The GPU check intentionally fails if the shader is unavailable. The audio test substitutes generated PCM at the child-process boundary. It cannot certify a physical microphone or its driver.
+Use a fresh preview build before the Electron tests. The GPU check intentionally fails if the shader is unavailable. The audio test substitutes generated PCM at the child-process boundary. It cannot certify a physical microphone or its driver. Set `SPEECH_WAV` to a local speech fixture of at least five seconds to compare levels with suppression on and off as well.
 
 ```sh
 npm run preview
@@ -153,16 +153,27 @@ npx --no-install electron tests/handover.cjs
 npm run tracks
 npm run readiness
 npm run headset
+npm run silent-game
 npm run fallback
 npm run endurance -- 8 1080p30
 ```
 
-The endurance runner accepts 8, 12 or 24 hours and 720p30, 1080p30 or 1080p60. It uses two generated video sources, a synchronized tone, simulated chat, local RTMP and simultaneous recording in a temporary profile. It enables D3D11 and continuity and logs the compositor actually used. It never needs a real mic, camera, account or public receiver. It samples memory, disk space, status and output sizes once a minute, checks both files continue growing and tests sync at 13 positions per file. It stops below an 8 GB disk reserve. The startup allowance is approximately 87 GB free for eight hours or 237 GB for 24 hours with one destination. Use mains power. The test inhibits display sleep while running. Successful runs remove the two large media files and retain measurements in the printed temporary directory. Failed runs leave the files for diagnosis.
+The endurance runner accepts 8, 12 or 24 hours and 720p30, 1080p30 or 1080p60. It uses two generated video sources, a synchronized tone, simulated chat, local RTMP and simultaneous recording in a temporary profile. It enables D3D11 and continuity and logs the compositor actually used. It never needs a real mic, camera, account or public receiver. It checks the microphone warning every five seconds. Set `SOAK_PORT` to choose another local receiver port. It samples memory, disk space, status and output sizes once a minute, checks both files continue growing and tests sync at 13 positions per file. It stops below an 8 GB disk reserve. The startup allowance is approximately 87 GB free for eight hours or 237 GB for 24 hours with one destination. Use mains power. The test inhibits display sleep while running. Successful runs remove the two large media files and retain measurements in the printed temporary directory. Failed runs leave the files for diagnosis.
 
 ### Observations on the AMD desktop
 
 - The D3D11 check found both generated foreground and background colors in the composed frame. A one-minute 1080p60 test sampled 53–55 fps, with 0.1 ms estimated drift in the recording and −1.0 ms in the received stream. The measured FPS falls short of a sustained 60 fps claim.
-- The white-noise fixture measured −28 dBFS RMS before suppression and −50 dBFS after settling. The startup peak changed by only 1 dB. Speech quality and real-room isolation need listening tests.
+- The original white-noise fixture measured −28 dBFS RMS before suppression and −50 dBFS after settling. The startup peak changed by only 1 dB. Under concurrent test load suppression sometimes fell to 1–2 dB with a 25 ms starting buffer. With a 45 ms starting buffer five consecutive trials measured −28 dBFS before and −78 dBFS after settling. These are readings for a seeded synthetic source. With locally synthesized English speech alone the RMS level moved from −22 to −23 dBFS. Speech quality and real-room isolation need listening tests.
 - A local receiver stayed connected across a deliberate renderer crash, standby and manual resumption. A first run surfaced decoder warnings. Repeating the H.264 parameter sets removed those warnings on the repeated test. External streaming services still need independent validation.
 - With explicit permission, the compiled WASAPI helper delivered 133,920 frames from the AMD desktop's default microphone in a three-second test window. Peak was −14.7 dBFS and RMS was −31.3 dBFS. Both duplicated channels matched. The test retained no audio. To repeat with permission, set `REAL_DEVICES=yes` for `node tests/wasapi.cjs`. These levels do not establish intelligibility, latency or laptop compatibility.
 - The FFmpeg automatic hardware probe selected AMD AMF first and encoded 120 generated frames at 260 fps on the desktop. This measures a short synthetic encode only.
+
+### Long-session failure analysis
+
+An eight-hour 1080p30 run on 0.3.2 kept writing video after the microphone muted. The generated tone stopped at 648.8 seconds, resumed at 664.5 seconds and stopped again at 670.8 seconds. The session counters showed 655 seconds on and 28,149 seconds muted. This matches the echo guard’s temporary mute followed by a persistent mute on a second detection. Checking file growth alone missed the failure.
+
+The guard now requires at least half a second of broadband microphone activity within six seconds before a delayed match can mute the microphone. This reduces false alarms on repeated beeps. A pure tone feeding back may go undetected. The test still runs with echo protection enabled and now reports separate flash and tone counts on a sync failure.
+
+A second failure mode appeared on the Windows desktop. A generated game tone passed through a renderer crash with a playback device available. Later Windows listed only a microphone. Process loopback still opened, but two runs had no game tone even before the crash. When Windows lists no audio output and app audio stays silent for five seconds during streaming or recording, the studio warns the user to check playback. It keeps the selected program isolated. Repeat `npm run takeover` with active headphones or speakers.
+
+During native takeover the extra recording branch has a 32 MiB queue limit. If disk writes fall behind, the app ends that recording and logs the reason so the publisher can keep sending. Check the original file and continuation separately after recovery.

@@ -43,7 +43,10 @@ async function offset(file, from) {
     .map((f) => tones.map((t) => t - f).sort((a, b) => Math.abs(a) - Math.abs(b))[0])
     .filter((gap) => Math.abs(gap) < 450)
     .sort((a, b) => a - b)
-  assert(gaps.length >= 10, `Too few flashes at ${from}s: ${gaps.length}`)
+  assert(
+    gaps.length >= 10,
+    `At ${from}s matched ${gaps.length} events from ${flashes.length} flashes and ${tones.length} tones`,
+  )
   return gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { colour, createEchoGuard, EDGES, STEP } from '../app/media/echo.mjs'
+import { broadband, colour, createEchoGuard, EDGES, STEP } from '../app/media/echo.mjs'
 
 const BANDS = EDGES.length - 1
 const seconds = (n) => (n * 1000) / STEP
@@ -105,4 +105,29 @@ test('A phone playing the stream is still caught while a game plays', () => {
     caught = guard(dB(mic), dB(out[i]), dB(game))
   }
   assert(caught)
+})
+
+test('A delayed train of narrow tones alone cannot lock the microphone off', () => {
+  const spectrum = new Float32Array(1024).fill(-100)
+  assert.equal(broadband(spectrum, 48000), false)
+  spectrum.set([-45, -24, -16, -18, -38], 41)
+  const tone = broadband(spectrum, 48000)
+  assert.equal(tone, false)
+  spectrum[85] = -18
+  assert.equal(broadband(spectrum, 48000), true)
+
+  const run = (diverse) => {
+    const guard = createEchoGuard()
+    const next = random(17)
+    const pulses = Array.from({ length: seconds(25) }, () => {
+      const levels = Array(BANDS).fill(0)
+      if (next() < 0.25) levels[3] = 0.3
+      return dB(levels)
+    })
+    return pulses.some((out, i) =>
+      guard(pulses[i - seconds(3)] || Array(BANDS).fill(0), out, undefined, diverse),
+    )
+  }
+  assert.equal(run(true), true)
+  assert.equal(run(tone), false)
 })

@@ -201,6 +201,25 @@ export default function Studio() {
   }, [active, options.voice, options.duck])
   // People who turn voice cleanup off often play music, and loops of music look like an echo.
   useEchoGuard({ on: !!live && options.voice, audio, mixer, muted: !!muted.mic, setMuted, say })
+  // Process loopback can open successfully with no playback device and deliver silence.
+  // Never switch to whole-PC capture automatically, since it can include private audio.
+  const checkPlayback =
+    (live === 'Sending' || recording === 'Recording') &&
+    sources.soundState === 'on' &&
+    volume('screen') > 0 &&
+    !sources.devices.some((device) => device.kind === 'audiooutput')
+  useEffect(() => {
+    if (!checkPlayback) return
+    let quiet = 0
+    const timer = setInterval(() => {
+      if (mixer.current?.peak('screen') > 0.0001) quiet = 0
+      else if (++quiet === 20) {
+        clearInterval(timer)
+        say('No game sound detected. Check that speakers or headphones are connected in Windows.')
+      }
+    }, 250)
+    return () => clearInterval(timer)
+  }, [checkPlayback])
   // Nobody notices missing game sound from inside the game, so say it early.
   const silentGame =
     live === 'Sending' && !card && ['waiting', 'failed'].includes(sources.soundState)

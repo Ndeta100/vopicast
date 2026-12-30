@@ -40,6 +40,8 @@ What changed in each version is on the [Releases](https://github.com/Ndeta100/vo
 - **Check my setup** tests your graphics card, microphone and camera for real, then suggests the best quality. You find it in Go live and in Settings.
 - **Graphics cards are chosen by testing them.** Some laptops have an NVIDIA chip without a video encoder, such as the T500 or MX450. Vopicast then moves to the Intel or AMD chip by itself.
 - **If the window crashes, your stream goes on.** A separate C++ program takes over the same connection with your screen, camera, microphone and game sound until the window is back. Chat, alerts and AI noise suppression pause during that time. This needs a graphics card that can encode video.
+- **Microphone and background sound.** In Settings, test the microphone alone. If browser capture misses it, try Native Windows mic. AI noise suppression runs locally and can reduce steady noise. Use headphones and select Only the game or Only the app to keep other videos out of the mix. A second voice in the room can still come through.
+- **Direct3D 11.** Enable it in Settings for supported scenes. The studio falls back to the standard compositor when the graphics path is unavailable.
 - **Separate audio tracks.** Recordings can keep your microphone, the game and the music apart for editing. Switch it on in Settings → Streaming.
 
 [How broadcasting works](docs/broadcasting/README.md) has the details, the limits and the test results.
@@ -58,7 +60,7 @@ Version 0.4.0 passed all 138 unit tests, and every release is built and opened o
 | A 1080p60 game on a Radeon RX 7800 XT           | About 58 of 60 pictures a second                                                          |
 | Games that take the whole screen for themselves | Work when you share the screen. Not steady yet when shared as a window                    |
 | Streaming and recording for 8 hours             | Never dropped, but failed the sound check. [What we found and fixed](docs/8-hour-test.md) |
-| 24-hour stream                                  | Not run yet                                                                               |
+| 24-hour stream                                  | Running, not finished                                                                     |
 | **Intel and NVIDIA graphics**                   | **Not tested yet. Your report would help most**                                           |
 | **A real TikTok account**                       | **Not tested yet**                                                                        |
 
