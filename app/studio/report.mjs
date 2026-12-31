@@ -3,12 +3,19 @@ const MOST = 60
 const FLOOR = -60
 const QUIET = -26
 const SILENT = -45
+// Below this, viewers have to guess that a game makes sound at all.
+const FAINT = -27
+const levels = () => Array(1 - FLOOR).fill(0)
+const slotOf = (db) => Math.round(Math.min(0, Math.max(FLOOR, db))) - FLOOR
 
 export function createReport(now, { quality, fps }) {
   const data = {
     ...{ began: now, ended: now, quality, fps, failed: '', moments: [], more: 0 },
     ...{ sent: 0, frames: 0, rate: 0, counted: 0, rated: 0, low: 0, shared: 0, dropped: 0 },
-    mic: { on: 0, muted: 0, off: 0, volume: 0, levels: Array(1 - FLOOR).fill(0) },
+    mic: { on: 0, muted: 0, off: 0, volume: 0, levels: levels(), clipped: 0 },
+    game: { on: 0, muted: 0, volume: 0, levels: levels() },
+    // Share of the processor and the graphics card in use, by every program together.
+    pc: { read: 0, cpu: 0, busy: 0, cards: 0, gpu: 0, full: 0 },
   }
   const open = {}
   let dropped = 0
@@ -26,7 +33,7 @@ export function createReport(now, { quality, fps }) {
 
   return {
     // Once a second while live.
-    sample({ now, streams, fps, mbps, dropped: total, screen, mic, db, volume }) {
+    sample({ now, streams, fps, mbps, dropped: total, screen, mic, db, volume, ...more }) {
       const sending = streams.filter(({ phase }) => phase === 'Sending')
       data.ended = now
       for (const { slot, name, phase, health } of streams) {
@@ -58,11 +65,29 @@ export function createReport(now, { quality, fps }) {
         data.dropped += total >= dropped ? total - dropped : total
         dropped = total
       }
+      const { game, gameDb, gameVolume, clipped, usage } = more
+      if (game === 'muted') data.game.muted++
+      else if (game === 'on') {
+        data.game.on++
+        data.game.volume = gameVolume
+        data.game.levels[slotOf(gameDb)]++
+      }
+      if (usage) {
+        data.pc.read++
+        data.pc.cpu += usage.cpu
+        if (usage.cpu > 90) data.pc.busy++
+        if (usage.gpu >= 0) {
+          data.pc.cards++
+          data.pc.gpu += usage.gpu
+          if (usage.gpu > 95) data.pc.full++
+        }
+      }
       if (!mic) return
       data.mic[mic]++
       if (mic !== 'on') return
       data.mic.volume = volume
-      data.mic.levels[Math.round(Math.min(0, Math.max(FLOOR, db))) - FLOOR]++
+      data.mic.levels[slotOf(db)]++
+      if (clipped) data.mic.clipped++
     },
     // A copy that can be saved at any time.
     finish(now, failed = '') {
@@ -82,6 +107,57 @@ export function voiceLevel({ on, levels }) {
   let left = Math.max(10, on * 0.02)
   for (let i = levels.length - 1; i >= 0; i--) if ((left -= levels[i]) <= 0) return i + FLOOR
   return FLOOR
+}
+
+// The volume that brings a voice to a comfortable level, in steps of ten.
+function betterVolume({ volume }, level) {
+  const wanted = Math.round((volume * 10 ** ((-14 - level) / 20)) / 10) * 10
+  return Math.min(150, Math.max(wanted, volume + 10))
+}
+const clips = ({ on, clipped = 0 }) => clipped >= 5 && clipped > on * 0.02
+
+// How well viewers hear the game. A quiet moment in a game is normal, so only its loud ones count.
+function gameSound({ game }) {
+  if (!game || game.on + game.muted < 30) return null
+  if (game.muted > game.on) return { text: 'Muted', state: 'plain' }
+  if (!game.volume) return { text: 'Volume at 0', state: 'plain' }
+  const level = voiceLevel(game)
+  if (level <= FLOOR) return { text: 'Silent', state: 'poor', level }
+  if (level < FAINT) return { text: 'Hardly heard', state: 'poor', level }
+  return { text: 'Clear', state: 'good', level }
+}
+
+// Things worth saying during the stream, while they can still be put right. Each has a volume that
+// solves it. The caller says each one only once.
+export function liveTips({ mic, game }) {
+  const tips = []
+  const sound = game.on >= 30 && gameSound({ game })
+  if (sound?.text === 'Hardly heard' && game.volume < 50)
+    tips.push({
+      id: 'game',
+      text: `Viewers can hardly hear your game. Its volume is ${game.volume}%.`,
+      fix: { screen: 65 },
+      label: 'Set to 65%',
+    })
+  if (mic.on >= 120) {
+    const level = voiceLevel(mic)
+    // Somebody who has not spoken yet is not quiet.
+    if (level >= SILENT && level < QUIET && mic.volume < 150) {
+      const better = betterVolume(mic, level)
+      tips.push({
+        id: 'mic',
+        text: `Your voice is quiet for viewers. Your microphone is at ${mic.volume}%.`,
+        fix: { mic: better },
+        label: `Set to ${better}%`,
+      })
+    }
+    if (clips(mic))
+      tips.push({
+        id: 'clip',
+        text: 'Your microphone is too loud and crackles. Lower its level in Windows, or sit further away.',
+      })
+  }
+  return tips
 }
 
 export function spell(seconds) {
@@ -112,39 +188,59 @@ function microphone({ mic }) {
     const level = voiceLevel(mic)
     if (level < SILENT) return { text: 'Nearly silent', state: 'poor', level }
     if (level < QUIET) return { text: 'Quiet', state: 'poor', level }
+    if (clips(mic)) return { text: 'Too loud', state: 'poor', level }
   }
   return mic.muted >= 60
     ? { text: `Muted for ${spell(mic.muted)}`, state: 'plain' }
     : { text: 'Clear', state: 'good' }
 }
 
-// One thing to change next time, the most important first.
+// What to change next time, the most important first.
 function advise(data, mic, { lost, lowered }) {
-  const { quality, counted, frames, dropped, low, shared } = data
-  if (mic.text === 'Muted') return 'Your microphone was muted. Unmute it in the Audio mixer.'
+  const { quality, counted, frames, dropped, low, shared, pc = {} } = data
+  const list = []
+  const game = gameSound(data)
+  if (mic.text === 'Muted') list.push('Your microphone was muted. Unmute it in the Audio mixer.')
   if (mic.text === 'Nearly silent')
-    return 'Viewers could hardly hear you. Check in Settings that the right microphone is chosen.'
+    list.push(
+      'Viewers could hardly hear you. Check in Settings that the right microphone is chosen.',
+    )
   if (data.failed || lost.length)
-    return 'Your connection dropped. A network cable is the surest fix; otherwise sit closer to your router.'
+    list.push(
+      'Your connection dropped. A network cable is the surest fix; otherwise sit closer to your router.',
+    )
+  if (game?.text === 'Hardly heard')
+    list.push(
+      data.game.volume < 50
+        ? `Viewers could hardly hear your game. Set Game and PC sound to about 65% in the Audio mixer; it was at ${data.game.volume}%.`
+        : 'Viewers could hardly hear your game. Turn up the sound inside the game.',
+    )
   const pressed = lowered.reduce((n, { seconds }) => n + seconds, 0)
   if (pressed > 30 && pressed > data.sent * 0.02)
-    return quality === '1080p60'
-      ? 'Your internet could not always keep up. Choose 1080p · 30 fps.'
-      : quality === '1080p30'
-        ? 'Your internet could not always keep up. Choose 720p, which needs less.'
-        : 'Your internet could not always keep up. Pause downloads on every device at home.'
+    list.push(
+      quality === '1080p60'
+        ? 'Your internet could not always keep up. Choose 1080p · 30 fps.'
+        : quality === '1080p30'
+          ? 'Your internet could not always keep up. Choose 720p, which needs less.'
+          : 'Your internet could not always keep up. Pause downloads on every device at home.',
+    )
   if ((shared > 30 && low > shared * 0.1) || (counted > 30 && dropped > frames * 0.01))
-    return 'Your PC was too busy for a smooth picture. Limit the frame rate in your game’s settings.'
-  if (mic.text === 'Quiet') {
-    const { volume } = data.mic
-    const wanted = Math.round((volume * 10 ** ((-14 - mic.level) / 20)) / 10) * 10
-    return volume < 150
-      ? `Your voice was quiet. Set Microphone to about ${Math.min(150, Math.max(wanted, volume + 10))}% in the Audio mixer.`
-      : 'Your voice was quiet. Move your microphone closer.'
-  }
+    list.push(
+      pc.read > 5 && pc.busy > pc.read * 0.2 && pc.full <= pc.cards * 0.2
+        ? 'Your processor was too busy for a smooth picture. Close other programs, such as browser tabs, while you play.'
+        : 'Your PC was too busy for a smooth picture. Limit the frame rate in your game’s settings.',
+    )
+  if (mic.text === 'Quiet')
+    list.push(
+      data.mic.volume < 150
+        ? `Your voice was quiet. Set Microphone to about ${betterVolume(data.mic, mic.level)}% in the Audio mixer.`
+        : 'Your voice was quiet. Move your microphone closer.',
+    )
+  if (mic.text === 'Too loud')
+    list.push('Your microphone crackled. Lower its level in Windows, or sit a little further away.')
   if (counted > 30 && shared < counted / 2 && frames / counted < data.fps * 0.75)
-    return 'Your camera sent fewer pictures than planned. More light in the room usually helps.'
-  return ''
+    list.push('Your camera sent fewer pictures than planned. More light in the room usually helps.')
+  return list.slice(0, 4)
 }
 
 // The numbers in words, for the window and for the copied text.
@@ -153,7 +249,11 @@ export function review(data) {
   const lost = moments.filter(({ kind }) => kind === 'lost')
   const lowered = moments.filter(({ kind }) => kind === 'lowered')
   const mic = microphone(data)
-  const advice = advise(data, mic, { lost, lowered })
+  const advices = advise(data, mic, { lost, lowered })
+  const [advice = ''] = advices
+  const game = gameSound(data)
+  const { pc = {} } = data
+  const share = (sum, n) => Math.round(sum / n) + '%'
   const average = counted ? Math.round(frames / counted) : 0
   const good = !failed && !advice && !lost.length
   return {
@@ -169,6 +269,10 @@ export function review(data) {
       { name: 'Picture', text: average ? `${Math.min(average, fps)} of ${fps} fps` : '–' },
       { name: 'Upload', text: rated ? `${(rate / rated).toFixed(1)} Mbps` : '–' },
       { name: 'Microphone', ...mic },
+      ...(game ? [{ name: 'Game sound', ...game }] : []),
+      ...(counted ? [{ name: 'Skipped pictures', text: String(data.dropped) }] : []),
+      ...(pc.read ? [{ name: 'Processor', text: share(pc.cpu, pc.read) }] : []),
+      ...(pc.cards ? [{ name: 'Graphics card', text: share(pc.gpu, pc.cards) }] : []),
     ],
     moments: moments.map((moment) => ({
       at: timeOf(moment.at),
@@ -178,21 +282,21 @@ export function review(data) {
     more,
     failed,
     advice,
+    advices,
   }
 }
 
 export function asText(data) {
-  const { title, began, facts, moments, more, failed, advice } = review(data)
+  const { title, began, facts, moments, more, failed, advices } = review(data)
   return [
     `Vopicast stream report · ${new Date(began).toLocaleString()}`,
     title + (failed ? `: ${failed}` : ''),
     ...facts.map(({ name, text }) => `${name}: ${text}`),
     `Quality: ${data.quality}`,
     ...(data.mic.on ? [`Voice level: ${voiceLevel(data.mic)} dB`] : []),
-    `Skipped pictures: ${data.dropped}`,
     ...(moments.length ? moments.map(({ at, text }) => `${at} ${text}`) : ['No interruptions']),
     ...(more ? [`and ${more} more`] : []),
-    ...(advice ? [`Next time: ${advice}`] : []),
+    ...advices.map((advice) => `Next time: ${advice}`),
   ].join('\n')
 }
 

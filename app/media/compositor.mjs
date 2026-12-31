@@ -1,15 +1,21 @@
 import { frameOf } from './frame.mjs'
 import { findLayout, sourcesOf } from './layouts.mjs'
-import { isCard, paint } from './scene.mjs'
+import { isCard, paint, sceneMoves } from './scene.mjs'
+import { chooseTransition, lengthOf, paintTransition } from './transitions.mjs'
 import { widgetsMove } from './widgets.mjs'
 
 // Scenes melt into each other. The last picture is kept once, on the graphics card.
-const FADE = 260
+// Outside a stream or recording, 30 pictures a second are plenty for a title card that moves.
+const CALM = 1000 / 30
 const melting = new WeakMap()
-function remember(canvas, scene) {
-  if (!melting.has(canvas)) melting.set(canvas, { shown: '', before: null, from: -FADE })
+function remember(canvas, options) {
+  const { scene } = options
+  if (!melting.has(canvas))
+    melting.set(canvas, { shown: '', before: null, from: 0, kind: 'Cut', time: 0 })
   const melt = melting.get(canvas)
   if (melt.shown && melt.shown !== scene && typeof OffscreenCanvas !== 'undefined') {
+    melt.kind = chooseTransition(melt.shown, scene, options)
+    melt.time = lengthOf(melt.kind)
     melt.before ??= new OffscreenCanvas(canvas.width, canvas.height)
     if (melt.before.width !== canvas.width)
       Object.assign(melt.before, { width: canvas.width, height: canvas.height })
@@ -37,7 +43,7 @@ export function createPace(period) {
 export function renderProgram(canvas, media, options, width, fps, output, drawn, overlay) {
   // Always on the graphics card. Elsewhere the encoder would add contrast to the picture.
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false })
-  const fade = remember(canvas, options.scene)
+  const fade = remember(canvas, options)
   const frame = frameOf(options)
   ctx.setTransform(width / frame.w, 0, 0, width / frame.w, 0, 0)
   const layout = findLayout(options, options.scene)
@@ -50,27 +56,26 @@ export function renderProgram(canvas, media, options, width, fps, output, drawn,
       : options.scene === 'camera'
         ? media.camera
         : media.screen || media.camera
-  const period = 1000 / fps
+  const period = output || source ? 1000 / fps : Math.max(CALM, 1000 / fps)
   let last = 0,
     callback,
     watchdog
   function draw() {
     paint(ctx, media, options, overlay)
     const age = performance.now() - fade.from
-    if (age < FADE) {
-      ctx.globalAlpha = 1 - age / FADE
-      ctx.drawImage(fade.before, 0, 0, frame.w, frame.h)
-      ctx.globalAlpha = 1
-    }
+    if (age < fade.time)
+      paintTransition(ctx, fade.before, fade.kind, age / fade.time, frame, options.theme)
     drawn?.()
     last = performance.now()
   }
   draw()
-  if (!output && !source && !overlay?.moving && !widgetsMove(options)) {
+  // A window nobody can see does not need a moving card.
+  const moves = overlay?.moving || widgetsMove(options) || (!options.resting && sceneMoves(options))
+  if (!output && !source && !moves) {
     // A still card only needs drawing until the change has finished.
-    if (performance.now() - fade.from >= FADE) return
+    if (performance.now() - fade.from >= fade.time) return
     const melt = setInterval(() => {
-      if (performance.now() - fade.from >= FADE) clearInterval(melt)
+      if (performance.now() - fade.from >= fade.time) clearInterval(melt)
       draw()
     }, period)
     return () => clearInterval(melt)

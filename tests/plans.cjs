@@ -136,7 +136,7 @@ start(async () => {
     })
     child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
     const { tools } = await send('tools/list', {})
-    assert.equal(tools.length, 13)
+    assert.equal(tools.length, 14)
     const studio = JSON.parse((await use('get_studio')).note)
     assert.equal(studio.settings.opening_title, 'Game night')
     await use('change_setting', { setting: 'opening_title', value: 'From Claude' })
@@ -155,11 +155,10 @@ start(async () => {
       who_can_watch: 'only_me',
     })
     assert.match(wrote.note, /Saved for the next stream/)
-    const made = await use('make_thumbnail', {
-      text: 'ROAD TO GOLD',
-      colors: 'Ember',
-      background: 'stream_picture',
-    })
+    const wish = { text: 'ROAD TO GOLD', colors: 'Ember', picture_name: '', place: 'behind_words' }
+    const onCard = await use('make_thumbnail', { ...wish, background: 'stream_picture' })
+    assert.match(onCard.note, /title card is showing/)
+    const made = await use('make_thumbnail', { ...wish, background: 'artwork' })
     assert.match(made.note, /Made and saved/)
     assert.deepEqual(JSON.parse((await use('get_studio')).note).youtube, {
       title: 'Ranked climb with Claude',

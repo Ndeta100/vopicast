@@ -1,15 +1,24 @@
-import { useState, useRef, useImperativeHandle } from 'react'
+import { useEffect, useState, useRef, useImperativeHandle } from 'react'
 import { cards, palettes } from '../media/slates.mjs'
+import { PictureLibrary } from './PictureLibrary'
 import { ScenePreview } from './ScenePreview'
 import { Segments } from './Segments'
 import { X } from 'lucide-react'
 
 const titles = { intro: 'Opening title', break: 'Break title', end: 'Goodbye title' }
-export function SceneDesigner({ design, update, scenes, media, active }) {
+export function SceneDesigner({ design, update, scenes, media, active, pictures }) {
   const modal = useRef(null)
   const [draft, setDraft] = useState({})
   const [editing, setEditing] = useState('intro')
-  const { theme: themeKey, title: titleKey } = cards[editing]
+  const { theme: themeKey, title: titleKey, picture: pictureKey } = cards[editing]
+  const change = (patch) => setDraft((now) => ({ ...now, ...patch }))
+  // A picture removed from the library also leaves the draft.
+  useEffect(() => {
+    const gone = Object.values(cards).filter(
+      ({ picture }) => draft[picture] && !pictures.list.some(({ id }) => id === draft[picture]),
+    )
+    if (gone.length) change(Object.fromEntries(gone.map(({ picture }) => [picture, ''])))
+  }, [pictures.list])
   useImperativeHandle(
     design,
     () => ({
@@ -26,7 +35,17 @@ export function SceneDesigner({ design, update, scenes, media, active }) {
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          update(draft)
+          // Only what this window changes. Pictures may have been added or removed meanwhile.
+          const keys = Object.values(cards).flatMap((card) => [
+            card.title,
+            card.theme,
+            card.picture,
+          ])
+          update(
+            Object.fromEntries(
+              [...keys, 'brand', 'tagline', 'cardMotion'].map((key) => [key, draft[key]]),
+            ),
+          )
           modal.current.close()
         }}
       >
@@ -43,7 +62,15 @@ export function SceneDesigner({ design, update, scenes, media, active }) {
           choose={setEditing}
         />
         <div className="demo">
-          <ScenePreview id={editing} media={media} active={active} options={draft} sharp={2.5} />
+          <ScenePreview
+            id={editing}
+            media={media}
+            active={active}
+            options={draft}
+            sharp={2.5}
+            pictures={pictures.version}
+            lively
+          />
         </div>
         <div className="row">
           {Object.entries(palettes).map(([name, colors]) => (
@@ -58,6 +85,20 @@ export function SceneDesigner({ design, update, scenes, media, active }) {
             </button>
           ))}
         </div>
+        <h4>Your own background</h4>
+        <PictureLibrary
+          pictures={pictures}
+          chosen={draft[pictureKey]}
+          show={(id) => change({ [pictureKey]: draft[pictureKey] === id ? '' : id })}
+        />
+        <label>
+          <input
+            type="checkbox"
+            checked={!!draft.cardMotion}
+            onChange={(e) => change({ cardMotion: e.target.checked })}
+          />{' '}
+          Move the built-in backgrounds gently
+        </label>
         {[
           ['brand', 'Channel name', 28],
           [titleKey, titles[editing], 26],

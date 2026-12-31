@@ -101,8 +101,10 @@ export default function Studio() {
   }
 
   const sourcesOn = useRef({})
+  // The scene that has to appear at once, because the old one shows something private.
+  const hurry = useRef('')
   const report = useReport({
-    ...{ mixer, options, picture, muted, card, say, sourcesOn },
+    ...{ desktop, update, mixer, options, picture, muted, card, say, sourcesOn },
     // Never on top of something the person is busy with.
     show: () => document.querySelector('dialog[open]') || reportCard.current.showModal(),
   })
@@ -124,6 +126,7 @@ export default function Studio() {
     onGame(open) {
       if (open || !live || options.kind !== 'game' || !options.gameGuard || card) return
       if (own ? !sourcesOf(own).includes('screen') : scene === 'camera') return
+      hurry.current = 'break'
       setScene('break')
       audio().chime(false)
       say(`Your game closed, so viewers see “${options.pause}” instead of your desktop.`, {
@@ -149,6 +152,8 @@ export default function Studio() {
     options,
     update,
     canvas,
+    media,
+    active,
     scene,
     logo: extras.logo,
     outputs,
@@ -164,7 +169,8 @@ export default function Studio() {
   })
 
   useEffect(() => {
-    const program = { ...options, scene }
+    const quick = hurry.current === scene
+    const program = { ...options, scene, quick, resting: !visible && !phase }
     return renderProgram(
       canvas.current,
       media.current,
@@ -175,7 +181,7 @@ export default function Studio() {
       outputs.frame,
       overlay.current,
     )
-  }, [options, active, scene, !!phase, chat.moving, extras.logo, pictures.version])
+  }, [options, active, scene, !!phase, chat.moving, extras.logo, pictures.version, visible])
   useHandover({
     ...{ desktop, media, options, scene, active, volume, width },
     on: outputs.streams.some(({ slot, protected: safe }) => slot === 'live' && safe),
@@ -187,7 +193,10 @@ export default function Studio() {
   const { second } = outputs
   useEffect(() => {
     if (!second) return
-    const program = { ...options, tall: second.tall, scene: sceneFor(options, scene, second.tall) }
+    const program = {
+      ...{ ...options, tall: second.tall, quick: hurry.current === scene },
+      scene: sceneFor(options, scene, second.tall),
+    }
     return renderProgram(
       second.canvas,
       media.current,
@@ -199,6 +208,10 @@ export default function Studio() {
       overlay.current,
     )
   }, [second, options, active, scene, chat.moving, extras.logo, pictures.version])
+  // After both pictures above have used it, so the next change is an ordinary one again.
+  useEffect(() => {
+    hurry.current = ''
+  }, [scene])
   useEffect(() => {
     mixer.current?.configure(options.voice, options.duck)
   }, [active, options.voice, options.duck])
@@ -365,6 +378,34 @@ export default function Studio() {
     // Otherwise the first platform gets the outline and looks chosen.
     goLive.current.querySelector('[aria-pressed=true]')?.focus()
   }
+  // For the assistant, after the person said yes. Presses the button in the window, so every check
+  // there still counts, and says honestly whether the stream started.
+  const liveNow = useRef(live)
+  liveNow.current = live
+  async function startStream() {
+    const sheet = goLive.current
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    if (!sheet.open) openGoLive()
+    await wait(100)
+    const form = sheet.querySelector('form')
+    if (!form) return { ok: false, note: 'Streaming works in the desktop app.' }
+    if (!form.checkValidity()) {
+      form.reportValidity()
+      return { ok: false, note: 'The stream key is still missing. The Go live window is open.' }
+    }
+    form.requestSubmit()
+    for (let waited = 0; waited < 60000; waited += 200) {
+      await wait(200)
+      if (liveNow.current) return { ok: true, note: 'The stream is starting.' }
+      const problem = sheet.open && sheet.querySelector('[role=alert]')?.textContent
+      if (problem) return { ok: false, note: 'It did not start. ' + problem }
+      if (!sheet.open && waited > 5000) break
+    }
+    return {
+      ok: false,
+      note: 'The stream did not start. The person can press Go live to try again.',
+    }
+  }
   useNews({ desktop, options, busy: outputs.busy, say, openGoLive, setHold })
   const assistant = useAssistant({
     desktop,
@@ -389,6 +430,12 @@ export default function Studio() {
       recording,
       canStart,
       openGoLive,
+      goLiveOpen: () => !!goLive.current.open,
+      goLiveOn: () =>
+        [goLive.current.dataset.platform, goLive.current.dataset.second].filter(Boolean),
+      startStream,
+      report: report.last,
+      music,
       chooseSound: sources.chooseSound,
       start: outputs.start,
       stop: outputs.stop,
@@ -509,6 +556,7 @@ export default function Studio() {
                 screen={!!active.screen}
                 mic={sounding('mic')}
                 sound={sounding('sound')}
+                freeHands={options.freeHands}
                 youtube={!!youtube.channel}
                 own={options.custom.length > 0}
               />
@@ -526,11 +574,11 @@ export default function Studio() {
       <StreamReport report={report} dialog={reportCard} />
       {hold && <Standby {...{ hold, desktop, outputs, picture }} dismiss={() => setHold(null)} />}
       <LiveCheck {...{ outputs, desktop, youtube }} />
-      <StreamDetails {...{ youtube, options }} seen={youtube.seen} dialog={details} />
+      <StreamDetails {...{ youtube, options, pictures }} seen={youtube.seen} dialog={details} />
       <ClipsDialog clips={clips} dialog={clipList} />
       <Toast {...{ message, offer }} download={outputs.download} dismiss={() => say('')} />
       <SourcePicker desktop={desktop} items={sources.choices} select={sources.pick} />
-      <SceneDesigner {...{ design, update, scenes, media, active }} />
+      <SceneDesigner {...{ design, update, scenes, media, active, pictures }} />
       <SceneEditor
         {...{ editor, options, media, active, live, scene, pictures }}
         save={saveScene}

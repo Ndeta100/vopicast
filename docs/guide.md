@@ -123,6 +123,20 @@ Press New scene above the scenes. Start from a ready layout, then drag pieces an
 
 The assistant makes and changes the same scenes. Ask for example for "me big on the left and chat on the right", or "make the text in Interview larger". It asks before changing a scene viewers can see, and before deleting one.
 
+## Pictures that move
+
+Add Picture takes stills, GIFs, animated WebP, and MP4 or WebM videos without their sound, up to 60 MB each. Use them in your own scenes, or as the background of a title card under Customize. Pictures, text and color boxes can also move gently: Float, Pulse or Drift.
+
+Only one picture of an animation is in memory at a time, and nothing moves while it is not shown. Large videos still cost work, so prefer 1080p or less.
+
+Under Settings › Look, **Change between scenes** sets the transition. Automatic picks a color sweep around title cards, a zoom to and from the full camera, and a short fade otherwise. When a closed game brings up the break scene, it appears at once.
+
+YouTube thumbnails are always still. Design one can place your camera, your stream or one of your pictures beside or behind the words.
+
+## After a stream
+
+The report shows how long you streamed, pictures per second, upload, skipped pictures, your microphone, the game sound, and how busy the processor and graphics card were with every program together. It lists interruptions and up to four things to change next time. During a stream, Vopicast says once when viewers can hardly hear your game or your voice, with a button that raises it. All of this stays on your PC.
+
 ## More than one monitor
 
 Vopicast shares one monitor at a time. Choose it from the pictures in the list; the main one is marked, and each shows its size. **Switch screen** changes to another while you are live, without a gap.
@@ -202,8 +216,9 @@ Open the Assistant tab and use the plan you already pay for:
 - **Use an API key instead** takes a [Claude](https://platform.claude.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys) key and bills each question to that account.
 
 - It can change scenes, sources, volumes and settings, start and stop recordings, and open the right window. It can only use the actions listed in `desktop/assistant/tools.cjs`.
-- It cannot start a stream. You always press Start stream yourself. While you are live, it asks before turning on a source, unmuting, or ending the stream.
-- The company you choose receives what you type and the studio settings, including your titles. It never receives your picture, sound, chat, window names or stream key.
+- It can start a stream only after you press Yes. While you are live, it also asks before turning on a source, unmuting, showing the room behind you, deleting a scene, or ending the stream. For everything else it also asks while you are live, until you choose **Act without asking me** in its menu.
+- It can remember what you tell it about you, such as your links and how you like to write. You can read and change that under About you in the stream details.
+- The company you choose receives what you type and the studio settings, including your titles, your links, what is under About you, and the numbers of your last stream report. It never receives your picture, sound, chat, window names or stream key.
 - Keys and sign-ins are encrypted for your Windows account and stay out of the window's code. Disconnect deletes them and ends the ChatGPT session.
 - The Claude app reaches Vopicast through a private Windows pipe with a pass that changes on every start. It is closed unless you connect the Claude app, and nothing listens on the network.
 - Vopicast uses `claude-opus-5-6` or `gpt-6.2-sol`; both names are in `desktop/assistant/providers.cjs`. Claude requests allow a second Claude model to answer if a safety check stops the first. Claude Opus 5.6 requires 30-day data retention, so it does not work for organizations with zero data retention. OpenAI is asked not to store responses.

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadFile, saveFile } from '../media/library.mjs'
-import { isCard } from '../media/scene.mjs'
+import { heightOf } from '../media/frame.mjs'
+import { pictureFor } from '../media/pictures.mjs'
+import { isCard, paint } from '../media/scene.mjs'
 import { design, fromFile } from '../media/thumbnail.mjs'
 
 const lost = { ok: false, note: 'YouTube is not answering. Try again.' }
@@ -8,7 +10,18 @@ const LOOK = 4000
 const LATE = 75000
 
 // The stream's page on YouTube: signing in, title, description, thumbnail and whether it is live.
-export function useYoutube({ desktop, options, update, canvas, scene, logo, outputs, say }) {
+export function useYoutube({
+  desktop,
+  options,
+  update,
+  canvas,
+  media,
+  active,
+  scene,
+  logo,
+  outputs,
+  say,
+}) {
   const service = desktop?.youtube
   const [ready, setReady] = useState(false)
   const [channel, setChannel] = useState('')
@@ -96,6 +109,19 @@ export function useYoutube({ desktop, options, update, canvas, scene, logo, outp
       thumbnail: file ? await file.arrayBuffer() : null,
     }
   }
+  // One moment of a source, with the look, light and hidden room that viewers would see.
+  function picturedBy(from) {
+    if (from === 'stream') return isCard(scene) ? null : canvas.current
+    if (!['screen', 'camera'].includes(from)) return pictureFor(from) ?? null
+    if (!active[from]) return null
+    const still = document.createElement('canvas')
+    Object.assign(still, { width: 1280, height: heightOf(1280) })
+    const { options } = latest.current
+    paint(still.getContext('2d', { alpha: false }), media.current, {
+      ...{ ...options, scene: from, tall: false, lower: false, d3d: false },
+    })
+    return still
+  }
   function check(result) {
     if (result.signedOut) setChannel('')
     return result
@@ -130,14 +156,15 @@ export function useYoutube({ desktop, options, update, canvas, scene, logo, outp
       return { ok: true }
     },
     pickThumbnail: fromFile,
-    // A title card has words of its own, so those use the artwork without them.
-    makeThumbnail: ({ text, colors, fromStream }) =>
-      design({
-        text,
-        colors,
-        logo,
-        picture: fromStream && !isCard(scene) ? canvas.current : null,
-      }),
+    // What a thumbnail can show at this moment. A title card has words of its own.
+    shows: {
+      stream: !isCard(scene),
+      screen: !!active.screen,
+      camera: !!active.camera,
+    },
+    // from is stream, screen, camera, the id of an own picture, or empty for the artwork alone.
+    makeThumbnail: ({ text, colors, from = '', beside }) =>
+      design({ text, colors, logo, beside, picture: picturedBy(from) }),
     async signIn() {
       const result = await service.signIn().catch(() => lost)
       if (result.ok) setChannel(result.channel)

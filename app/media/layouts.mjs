@@ -1,3 +1,4 @@
+import { motions } from './motion.mjs'
 import { palettes } from './slates.mjs'
 
 // Scenes people make themselves. Positions and sizes are percent of the picture, so 50 is the middle.
@@ -18,6 +19,9 @@ const COLOR = /^#[0-9a-f]{6}$/i
 const between = (n, low, high, fallback) =>
   Number.isFinite(Number(n)) ? Math.min(high, Math.max(low, Number(n))) : fallback
 const round = (n) => Math.round(n * 10) / 10
+
+// The screen, camera and chat move by themselves, and stay where people look for them.
+export const canMove = (kind) => ['picture', 'text', 'box'].includes(kind)
 
 export function tidyPiece(piece, tall = false) {
   if (!piece || !Object.hasOwn(pieces, piece.kind)) return null
@@ -45,6 +49,9 @@ export function tidyPiece(piece, tall = false) {
     text: text.slice(0, 120),
     color: COLOR.test(piece.color) ? piece.color : '#ffffff',
     ...(piece.kind === 'picture' ? { picture } : {}),
+    ...(canMove(piece.kind) && piece.motion !== 'None' && motions.includes(piece.motion)
+      ? { motion: piece.motion }
+      : {}),
   }
 }
 // Accepts a scene from storage, the editor or the assistant, and returns one that is safe to draw.

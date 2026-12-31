@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { asText, createReport, readReport, review, spell, timeOf } from '../app/studio/report.mjs'
+import {
+  asText,
+  createReport,
+  liveTips,
+  readReport,
+  review,
+  spell,
+  timeOf,
+} from '../app/studio/report.mjs'
 
 const calm = {
   ...{ fps: 30, mbps: 5.5, dropped: 0, screen: true, mic: 'on', db: -50, volume: 90 },
@@ -23,7 +31,7 @@ test('A good stream says so and gives no advice', () => {
   assert.equal(seen.advice, '')
   assert.deepEqual(
     seen.facts.map(({ text }) => text),
-    ['1 h 0 min', '30 of 30 fps', '5.5 Mbps', 'Clear'],
+    ['1 h 0 min', '30 of 30 fps', '5.5 Mbps', 'Clear', '0'],
   )
 })
 test('Tells when the connection was lost and when it came back', () => {
@@ -90,4 +98,62 @@ test('Stays small, and unreadable reports are ignored', () => {
 test('Times read naturally', () => {
   assert.deepEqual([5, 65, 600, 6120].map(spell), ['5 s', '1 min 5 s', '10 min', '1 h 42 min'])
   assert.deepEqual([31, 4020].map(timeOf), ['00:31', '1:07:00'])
+})
+
+test('Game sound, a crackling microphone and a busy PC are reported with a fix for each', () => {
+  const faint = { game: 'on', gameDb: -50, gameVolume: 4 }
+  const data = stream(600, (s) => ({
+    ...faint,
+    clipped: s % 10 === 0,
+    dropped: s * 2,
+    ...(s % 10 ? {} : { usage: { cpu: 96, gpu: 40 } }),
+  }))
+  const seen = review(data)
+  const fact = (name) => seen.facts.find((item) => item.name === name)?.text
+  assert.equal(fact('Game sound'), 'Hardly heard')
+  assert.equal(fact('Microphone'), 'Too loud')
+  assert.equal(fact('Processor'), '96%')
+  assert.equal(fact('Graphics card'), '40%')
+  assert.equal(fact('Skipped pictures'), '1200')
+  assert(seen.advices.length >= 3 && seen.advices.length <= 4)
+  assert.equal(seen.advice, seen.advices[0])
+  assert.match(seen.advices.join(' '), /it was at 4%.*processor was too busy.*crackled/)
+  const without = review(stream(600, () => ({ usage: { cpu: 20, gpu: -1 } })))
+  assert(!without.facts.some(({ name }) => name === 'Graphics card'))
+})
+test('Quiet sound is said during the stream, but a normal one or silence between words is not', () => {
+  const ids = (change) => liveTips(stream(300, change)).map(({ id }) => id)
+  assert.deepEqual(
+    ids(() => ({ game: 'on', gameDb: -50, gameVolume: 4 })),
+    ['game'],
+  )
+  assert.deepEqual(
+    ids(() => ({ game: 'on', gameDb: -15, gameVolume: 65 })),
+    [],
+  )
+  assert.deepEqual(
+    ids(() => ({ game: 'muted' })),
+    [],
+  )
+  assert.deepEqual(
+    ids((s) => (s % 8 ? {} : { db: -35 })),
+    ['mic'],
+  )
+  assert.deepEqual(
+    ids(() => ({ db: -58 })),
+    [],
+  )
+  assert.deepEqual(
+    ids(() => ({ clipped: true })),
+    ['clip'],
+  )
+})
+test('Reports from before these numbers existed can still be read', () => {
+  const data = stream(600)
+  delete data.game
+  delete data.pc
+  delete data.mic.clipped
+  const old = readReport(JSON.stringify(data))
+  assert(review(old).good)
+  assert.match(asText(old), /Microphone/)
 })

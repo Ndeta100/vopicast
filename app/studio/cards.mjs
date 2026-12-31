@@ -8,6 +8,7 @@ const channels = { microphone: 'Microphone', system_audio: 'Game and PC sound', 
 const outputs = {
   start_recording: ['Starting a recording', 'Choose where to save it'],
   stop_recording: ['Stopping the recording', 'Recording saved'],
+  start_stream: ['Starting your stream', 'Stream started'],
   open_go_live: ['Opening Go live', 'Go live is open'],
   end_stream: ['Ending the stream', 'Stream ended'],
 }
@@ -30,12 +31,18 @@ const settingNames = {
   lower_game_audio_while_speaking: 'Quieter game while you talk',
   hide_desktop_when_game_closes: 'Hide desktop when a game closes',
   save_copy_of_stream: 'Keep a copy of the stream',
+  camera_up_down: 'Your height in the camera',
+  hide_vopicast_from_viewers: 'Hide Vopicast from viewers',
+  about_the_person: 'What I know about you',
+  title_cards_move: 'Moving title cards',
+  keep_live_if_window_crashes: 'Stay live if Vopicast crashes',
 }
 const capital = (words) => words.charAt(0).toUpperCase() + words.slice(1)
 
 function settingValue({ setting, value }, options) {
   const known = Object.hasOwn(settings, setting) && settings[setting]
-  const patch = known && known.parse(String(value))
+  const patch = known && known.parse(String(value), options)
+  if (setting === 'about_the_person') return 'Saved'
   const now = String(patch ? known.read({ ...options, ...patch }) : value)
   return setting === 'stream_kind' ? (kinds[now]?.name ?? now) : capital(now.replaceAll('_', ' '))
 }
@@ -125,6 +132,13 @@ export function cardFor(name, input = {}, { options, desktop }) {
         doing: 'Saving a clip',
         done: 'Clip saved',
         subject: 'No clip saved',
+      }
+    case 'next_song':
+      return {
+        icon: 'music',
+        doing: 'Changing the song',
+        done: 'Next song',
+        subject: 'Music',
       }
     case 'control_output': {
       const [doing, done] = outputs[input.action] ?? ['Working', 'Done']

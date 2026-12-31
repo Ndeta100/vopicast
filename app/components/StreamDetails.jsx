@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Globe, ImagePlus, Link2, Lock, Sparkles, X } from 'lucide-react'
 import { palettes } from '../media/slates.mjs'
 import { audiences } from '../studio/options.mjs'
+import { PictureLibrary } from './PictureLibrary'
 import { Segments } from './Segments'
 
 const icons = { public: Globe, unlisted: Link2, private: Lock }
@@ -51,7 +52,19 @@ export function StreamCard({ youtube, title, audience, picture = youtube.picture
   )
 }
 
-export function StreamDetails({ dialog, youtube, options, seen }) {
+// What can be on a thumbnail, besides words.
+const subjects = [
+  { id: '', name: 'Artwork' },
+  { id: 'stream', name: 'My stream' },
+  { id: 'camera', name: 'Me' },
+  { id: 'own', name: 'A picture' },
+]
+const spots = [
+  { id: 'beside', name: 'Beside the words' },
+  { id: 'behind', name: 'Behind the words' },
+]
+
+export function StreamDetails({ dialog, youtube, options, seen, pictures }) {
   const modal = useRef(null)
   const input = useRef(null)
   const title = useRef(null)
@@ -60,7 +73,9 @@ export function StreamDetails({ dialog, youtube, options, seen }) {
   const [shown, setShown] = useState('')
   const [words, setWords] = useState('')
   const [colors, setColors] = useState('Tide')
-  const [fromStream, setFromStream] = useState(false)
+  const [subject, setSubject] = useState('')
+  const [own, setOwn] = useState('')
+  const [spot, setSpot] = useState('beside')
   const [making, setMaking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -68,8 +83,8 @@ export function StreamDetails({ dialog, youtube, options, seen }) {
 
   useImperativeHandle(dialog, () => ({
     open() {
-      const { streamTitle, streamAbout, streamFor, streamKids } = options
-      setDraft({ streamTitle, streamAbout, streamFor, streamKids })
+      const { streamTitle, streamAbout, streamFor, streamKids, aboutMe } = options
+      setDraft({ streamTitle, streamAbout, streamFor, streamKids, aboutMe })
       setShown('')
       setWords(streamTitle.slice(0, 48))
       setMaking(false)
@@ -99,11 +114,17 @@ export function StreamDetails({ dialog, youtube, options, seen }) {
   useEffect(() => {
     if (!making || !words.trim()) return
     const timer = setTimeout(
-      () => use(youtube.makeThumbnail({ text: words, colors, fromStream })),
+      () =>
+        use(
+          youtube.makeThumbnail({
+            ...{ text: words, colors, beside: spot === 'beside' },
+            from: subject === 'own' ? own : subject,
+          }),
+        ),
       160,
     )
     return () => clearTimeout(timer)
-  }, [making, words, colors, fromStream])
+  }, [making, words, colors, subject, own, spot])
   function close() {
     latest.current++
     setMaking(false)
@@ -190,14 +211,23 @@ export function StreamDetails({ dialog, youtube, options, seen }) {
                     </button>
                   ))}
                 </div>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={fromStream}
-                    onChange={(e) => setFromStream(e.target.checked)}
+                <Segments
+                  label="Picture on the thumbnail"
+                  items={subjects.filter(({ id }) => youtube.shows[id] ?? true)}
+                  value={subject}
+                  choose={setSubject}
+                />
+                {subject === 'own' && (
+                  <PictureLibrary pictures={pictures} chosen={own} show={setOwn} />
+                )}
+                {subject && (
+                  <Segments
+                    label="Where the picture goes"
+                    items={spots}
+                    value={spot}
+                    choose={setSpot}
                   />
-                  Use what my stream shows now
-                </label>
+                )}
               </div>
             )}
           </div>
@@ -226,6 +256,19 @@ export function StreamDetails({ dialog, youtube, options, seen }) {
                 placeholder="Tell people what to expect, and add your links."
                 value={draft.streamAbout || ''}
                 onChange={(e) => change({ streamAbout: clean(e.target.value) })}
+              />
+            </label>
+            <label className="field">
+              <span>
+                About you <small>Only for the assistant</small>
+              </span>
+              <textarea
+                aria-label="About you, for the assistant"
+                rows={2}
+                maxLength={1000}
+                placeholder="Who you are, your links, and how you like to write."
+                value={draft.aboutMe || ''}
+                onChange={(e) => change({ aboutMe: e.target.value })}
               />
             </label>
             <Audience

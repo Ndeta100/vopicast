@@ -35,6 +35,7 @@ static class ScreenHelper {
 
   static int Main(string[] args) {
     if (args[0] == "sound") return SoundHelper.Run(int.Parse(args[1]));
+    if (args[0] == "usage") return UsageHelper.Run();
     try {
       Console.OutputEncoding = new System.Text.UTF8Encoding(false);
       SetProcessDpiAwarenessContext(new IntPtr(-4));

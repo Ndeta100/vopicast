@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addPicture, dropPicture, loadPictures, MOST_PICTURES } from '../media/pictures.mjs'
 import { picturesIn } from '../media/layouts.mjs'
+import { cards } from '../media/slates.mjs'
 
 // Pictures for own scenes. The files stay on this PC; scenes only remember which one they show.
 export function usePictures({ options, update, say }) {
@@ -26,7 +27,7 @@ export function usePictures({ options, update, say }) {
       try {
         await addPicture(id, file)
       } catch {
-        say('Could not add that picture. Try a PNG or JPG.')
+        say('Could not add that. Use a picture, a GIF, or an MP4 or WebM video up to 60 MB.')
         return null
       }
       update((now) => ({ pictures: [...now.pictures, { id, name }] }))
@@ -41,6 +42,11 @@ export function usePictures({ options, update, say }) {
           ...scene,
           pieces: scene.pieces.filter((piece) => piece.picture !== id),
         })),
+        ...Object.fromEntries(
+          Object.values(cards)
+            .filter(({ picture }) => now[picture] === id)
+            .map(({ picture }) => [picture, '']),
+        ),
       }))
       setVersion((n) => n + 1)
     },

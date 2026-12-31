@@ -119,7 +119,16 @@ start(async () => {
   await shot('7-edit-live')
   // Making a thumbnail during a stream must not hold up the picture.
   await click('Design one')
-  await run(`document.querySelector('.maker input[type=checkbox]').click();0`)
+  // A picture of their own, added by hand.
+  await click('A picture')
+  await run(`new Promise((done)=>{const c=document.createElement('canvas');c.width=c.height=1200;
+    const g=c.getContext('2d');g.fillStyle='#ff00ff';g.fillRect(0,0,1200,1200);
+    c.toBlob((b)=>{const box=new DataTransfer();box.items.add(new File([b],'Boss.png',{type:'image/png'}));
+    const el=document.querySelector('.maker input[type=file]');el.files=box.files;
+    el.dispatchEvent(new Event('change',{bubbles:true}));done(1)})})`)
+  await until('the own picture', () =>
+    run(`!!document.querySelector('.maker .library [aria-pressed=true]')`),
+  )
   await run(
     `window.slow=[];new PerformanceObserver((l)=>l.getEntries().forEach((e)=>slow.push(Math.round(e.duration)))).observe({entryTypes:['longtask']});0`,
   )
@@ -131,6 +140,8 @@ start(async () => {
   await click('Update on YouTube')
   await until('new title', () => show.snippet.title === 'Elden Ring: second boss')
   assert.deepEqual(show.snippet.tags, ['kept'])
+  await until('the new thumbnail', () => !google.thumbnails['video-1'].equals(thumbnail))
+  fs.writeFileSync(path.join(tmp, 'thumbnail-2.jpg'), google.thumbnails['video-1'])
   await click('■ End stream')
   await waitFor('Preview')
   await until('the end on YouTube', () => show.state === 'complete')

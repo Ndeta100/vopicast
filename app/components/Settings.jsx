@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { backgrounds } from '../media/looks.mjs'
 import { corners } from '../studio/options.mjs'
+import { transitions } from '../media/transitions.mjs'
 const chapters = [
   ['look', 'Look', Palette],
   ['streaming', 'Streaming', Radio, true],
@@ -98,6 +99,18 @@ export function Settings({
                 </button>
               ))}
             </div>
+            <label>
+              Change between scenes
+              <select
+                value={options.transition}
+                onChange={(e) => update({ transition: e.target.value })}
+              >
+                {transitions.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+            <p>Automatic picks what fits: a color sweep for title cards, a zoom to your camera.</p>
           </div>
         </Group>
         {desktop && (
@@ -393,6 +406,22 @@ export function Settings({
               While you are live with your whole screen shared, viewers see your break scene
               instead.
             </p>
+            {desktop?.assistant && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={options.freeHands}
+                    onChange={(e) => update({ freeHands: e.target.checked })}
+                  />
+                  Let the assistant act without asking
+                </label>
+                <p>
+                  It still asks before going live, ending a stream, deleting a scene, or letting
+                  viewers see or hear something new.
+                </p>
+              </>
+            )}
           </div>
         </Group>
         {desktop && (

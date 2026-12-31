@@ -56,13 +56,21 @@ export function StreamReport({ report, dialog }) {
               No interruptions
             </div>
           )}
-          {seen.advice && (
+          {!!seen.advices.length && (
             <div className="advice">
               <Lightbulb />
-              <span>
+              <div>
                 <b>Next time</b>
-                {seen.advice}
-              </span>
+                {seen.advices.length > 1 ? (
+                  <ul>
+                    {seen.advices.map((text) => (
+                      <li key={text}>{text}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  seen.advice
+                )}
+              </div>
             </div>
           )}
           <div className="foot">

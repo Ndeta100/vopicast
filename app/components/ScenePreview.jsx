@@ -2,10 +2,19 @@ import { useEffect, useRef } from 'react'
 import { frameOf } from '../media/frame.mjs'
 import { findLayout, sourcesOf } from '../media/layouts.mjs'
 import { samples } from '../media/samples.mjs'
-import { isCard, paint } from '../media/scene.mjs'
+import { isCard, paint, sceneMoves } from '../media/scene.mjs'
 import { useVisible } from '../studio/useVisible'
 
-export function ScenePreview({ id, options, media, active, sharp = 1, complete, pictures }) {
+export function ScenePreview({
+  id,
+  options,
+  media,
+  active,
+  sharp = 1,
+  complete,
+  lively,
+  pictures,
+}) {
   const ref = useRef(null)
   const visible = useVisible()
   const { w, h } = frameOf(options)
@@ -29,8 +38,13 @@ export function ScenePreview({ id, options, media, active, sharp = 1, complete, 
       paint(ctx, pictures(), {
         ...options,
         scene: id,
+        resting: !lively,
       })
     draw()
+    if (lively && sceneMoves({ ...options, scene: id })) {
+      const handle = setInterval(draw, 40)
+      return () => clearInterval(handle)
+    }
     if (real && !isCard(id)) {
       const handle = setInterval(draw, 600)
       return () => clearInterval(handle)

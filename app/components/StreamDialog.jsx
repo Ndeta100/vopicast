@@ -186,6 +186,7 @@ export function StreamDialog({
       ref={dialog}
       className="stream"
       data-platform={first.platform}
+      data-second={second.platform || undefined}
       onClose={(e) => {
         e.target.querySelector('form')?.reset()
         setError('')

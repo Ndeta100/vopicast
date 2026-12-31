@@ -297,6 +297,15 @@ dialog.report {
 .advice svg {
   color: var(--accent);
 }
+.report .advice ul {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0 0 0 16px;
+}
+.report .advice li {
+  display: list-item;
+}
 .advice b {
   display: block;
   font-weight: 640;

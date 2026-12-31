@@ -51,7 +51,7 @@ const Line = memo(function Line({ line, assistant }) {
   )
 })
 
-function Top({ provider, assistant }) {
+function Top({ provider, assistant, freeHands }) {
   // Pressing anything in the menu also closes it.
   const item = (label, run) => (
     <button popoverTarget="assistantMenu" popoverTargetAction="hide" onClick={run}>
@@ -72,6 +72,9 @@ function Top({ provider, assistant }) {
         {provider !== 'claude-app' && item('New conversation', assistant.restart)}
         {provider === 'claude-app' && item('Open the install window', assistant.useClaudeApp)}
         {provider === 'chatgpt' && item('Manage usage', () => assistant.openPage('chatgpt'))}
+        {item(freeHands ? 'Ask me before live changes' : 'Act without asking me', () =>
+          assistant.studio().update({ freeHands: !freeHands }),
+        )}
         {item('Disconnect', assistant.disconnect)}
       </div>
     </div>
@@ -129,7 +132,12 @@ function Composer({ assistant, busy, prefill, live }) {
 }
 
 // Only the studio facts it shows are passed in, so the rest of the studio can change without it.
-export const AssistantPanel = memo(function AssistantPanel({ assistant, available, ...now }) {
+export const AssistantPanel = memo(function AssistantPanel({
+  assistant,
+  available,
+  freeHands,
+  ...now
+}) {
   const { provider, lines, busy, question, welcome, prefill } = useSyncExternalStore(
     assistant.subscribe,
     assistant.read,
@@ -162,7 +170,7 @@ export const AssistantPanel = memo(function AssistantPanel({ assistant, availabl
   const working = busy && !question && !lines.at(-1)?.parts && lines.at(-1)?.state !== 'doing'
   return (
     <div className="panel talk assistantTalk">
-      <Top provider={provider} assistant={assistant} />
+      <Top {...{ provider, assistant, freeHands }} />
       <StudioNow {...now} />
       <div className="lines">
         <ul {...list} aria-label="Conversation" aria-live="polite">
