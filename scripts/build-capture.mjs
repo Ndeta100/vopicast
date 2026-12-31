@@ -16,7 +16,7 @@ mkdirSync(path.join(root, 'build'), { recursive: true })
 // Windows cannot replace the helper while Vopicast is sharing a screen, so only do it when needed.
 const output = path.join(root, 'build', 'screen-helper.exe')
 const changed = (file) => statSync(file).mtimeMs
-const programs = ['ScreenHelper.cs', 'SoundHelper.cs', 'Display.cs']
+const programs = ['ScreenHelper.cs', 'SoundHelper.cs', 'UsageHelper.cs', 'Display.cs']
 const from = [...programs, 'hdr.hlsl'].map((name) => path.join(source, name))
 if (existsSync(output) && from.every((file) => changed(file) < changed(output))) {
   console.log('The screen helper is up to date')

@@ -205,3 +205,18 @@ dialog.editor .foot button {
   color: white;
   background: var(--live);
 }
+.library .moves {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: grid;
+  padding: 3px;
+  color: white;
+  background: #000a;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.library .moves svg {
+  width: 11px;
+  height: 11px;
+}

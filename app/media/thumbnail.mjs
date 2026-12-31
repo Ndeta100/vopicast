@@ -50,8 +50,39 @@ export function fitText(measure, text, width, sizes, most = 3) {
   return { size: sizes.at(-1), lines: [words.join(' ')] }
 }
 
-// Large words over the app's artwork, or over a picture of the stream.
-export async function design({ text, colors = 'Tide', picture, logo }) {
+// A picture beside the words stands in a tilted frame with a border and a soft shadow.
+const SIDE = { x: 742, y: 118, w: 470, h: 484, turn: 0.045 }
+function frame(ctx, picture, accent) {
+  const { x, y, w, h, turn } = SIDE
+  ctx.save()
+  ctx.translate(x + w / 2, y + h / 2)
+  ctx.rotate(turn)
+  const shape = new Path2D()
+  shape.roundRect(-w / 2, -h / 2, w, h, 34)
+  ctx.save()
+  ctx.shadowColor = '#000c'
+  ctx.shadowBlur = 60
+  ctx.shadowOffsetY = 22
+  ctx.fillStyle = '#000'
+  ctx.fill(shape)
+  ctx.restore()
+  ctx.save()
+  ctx.clip(shape)
+  const scale = Math.max(w / picture.width, h / picture.height)
+  const [pw, ph] = [picture.width * scale, picture.height * scale]
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(picture, -pw / 2, -ph / 2, pw, ph)
+  ctx.restore()
+  ctx.lineWidth = 9
+  ctx.strokeStyle = accent
+  ctx.stroke(shape)
+  ctx.restore()
+}
+
+// Large words over the app's artwork, over a picture, or beside one.
+export async function design({ text, colors = 'Tide', picture: given, beside, logo }) {
+  const side = beside && given
+  const picture = side ? null : given
   const artwork = picture ? null : await backdropGently(colors)
   const ctx = sheet()
   const [dark, , , accent] = palettes[colors]
@@ -69,7 +100,15 @@ export async function design({ text, colors = 'Tide', picture, logo }) {
     ctx.font = font(size)
     return ctx.measureText(line).width
   }
-  const { size, lines } = fitText(measure, text, 1010, [190, 165, 140, 120, 100, 84, 70])
+  if (side) frame(ctx, side, accent)
+  const room = side ? 620 : 1010
+  const { size, lines } = fitText(
+    measure,
+    text,
+    room,
+    [190, 165, 140, 120, 100, 84, 70],
+    side ? 4 : 3,
+  )
   ctx.font = font(size)
   ctx.textBaseline = 'middle'
   ctx.shadowColor = '#0009'
@@ -78,7 +117,7 @@ export async function design({ text, colors = 'Tide', picture, logo }) {
   const top = HEIGHT / 2 - ((lines.length - 1) * step) / 2
   lines.forEach((line, i) => {
     ctx.fillStyle = lines.length > 1 && i === lines.length - 1 ? accent : '#ffffff'
-    ctx.fillText(line, 72, top + i * step, 1130)
+    ctx.fillText(line, 72, top + i * step, side ? room : 1130)
   })
   ctx.shadowBlur = 0
   ctx.fillStyle = accent
@@ -86,7 +125,7 @@ export async function design({ text, colors = 'Tide', picture, logo }) {
   if (logo) {
     const scale = 130 / Math.max(logo.width, logo.height)
     const [w, h] = [logo.width * scale, logo.height * scale]
-    ctx.drawImage(logo, WIDTH - w - 44, 44, w, h)
+    ctx.drawImage(logo, side ? 72 : WIDTH - w - 44, 44, w, h)
   }
   return save(ctx)
 }

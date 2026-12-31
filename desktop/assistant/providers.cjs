@@ -4,7 +4,7 @@ const { toResponseInputItems } = require('openai/lib/responses/ResponseInputItem
 const { tools, guide } = require('./tools.cjs')
 const { signIn, createSession, SignInError, explainSignIn } = require('./chatgpt.cjs')
 
-const STEPS = 8
+const STEPS = 24
 const TURNS = 40
 const connection = { timeout: 60000, maxRetries: 1 }
 

@@ -1,9 +1,12 @@
 import { loadFile, removeFile, saveFile } from './library.mjs'
+import { MOST_BYTES, openMoving } from './moving.mjs'
 
 // Pictures people put in their own scenes. Each is drawn once at a sensible size and kept.
 export const MOST_PICTURES = 20
 const PIXELS = 1600
 const ready = new Map()
+// The ones that move, with what keeps them moving.
+const moving = new Map()
 
 // Large photos are reduced once, so drawing them stays free of cost.
 export async function readPicture(file, pixels = PIXELS) {
@@ -28,9 +31,19 @@ export async function readPicture(file, pixels = PIXELS) {
     URL.revokeObjectURL(picture.src)
   }
 }
-export const pictureFor = (id) => ready.get(id)
+export function pictureFor(id) {
+  moving.get(id)?.wake()
+  return ready.get(id)
+}
+export const pictureMoves = (id) => moving.has(id)
+async function open(id, file) {
+  const live = await openMoving(file, PIXELS)
+  if (live) moving.set(id, live)
+  ready.set(id, live ? live.picture : await readPicture(file))
+}
 export async function addPicture(id, file) {
-  ready.set(id, await readPicture(file))
+  if (file.size > MOST_BYTES) throw Error('Too large')
+  await open(id, file)
   await saveFile('picture-' + id, file)
 }
 // Resolves to true when something new can be drawn.
@@ -41,13 +54,17 @@ export async function loadPictures(ids) {
       .map(async (id) => {
         const file = await loadFile('picture-' + id).catch(() => null)
         if (!file) return false
-        ready.set(id, await readPicture(file))
-        return true
+        return open(id, file).then(
+          () => true,
+          () => false,
+        )
       }),
   )
   return found.some(Boolean)
 }
 export async function dropPicture(id) {
+  moving.get(id)?.drop()
+  moving.delete(id)
   ready.delete(id)
   await removeFile('picture-' + id).catch(() => {})
 }

@@ -457,6 +457,9 @@ textarea {
 .maker label {
   margin: 10px 0 0;
 }
+.maker > :is(.segments, .library) {
+  margin: 10px 0 0;
+}
 .tones {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

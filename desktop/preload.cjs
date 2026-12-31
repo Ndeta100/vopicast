@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('studio', {
   finish: (kind) => ipcRenderer.invoke('output:finish', kind),
   shortcuts: (enabled) => ipcRenderer.invoke('studio:shortcuts', enabled),
   about: () => ipcRenderer.invoke('studio:about'),
+  usage: () => ipcRenderer.invoke('studio:usage'),
   openLog: () => ipcRenderer.invoke('studio:log'),
   update: () => ipcRenderer.invoke('studio:update'),
   recovered: () => ipcRenderer.invoke('studio:recovered'),

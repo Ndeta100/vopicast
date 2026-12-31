@@ -58,8 +58,12 @@ export function createMixer() {
       speech.ratio.value = 2.5
       speech.attack.value = 0.009
       speech.release.value = 0.16
-      nodes.push(lowCut, speech)
-      channels[id] = { lowCut, speech }
+      // The microphone itself, before anything here changes it, to notice crackling.
+      const raw = ctx.createAnalyser()
+      raw.fftSize = 32768
+      source.connect(raw)
+      nodes.push(lowCut, speech, raw)
+      channels[id] = { lowCut, speech, raw, whole: new Float32Array(raw.fftSize) }
     }
     source
       .connect(gain)
@@ -114,6 +118,7 @@ export function createMixer() {
     if (mic && mic.voice !== voice) {
       mic.voice = voice
       mic.source.disconnect()
+      mic.source.connect(mic.raw)
       mic.speech.disconnect()
       mic.lowCut.disconnect()
       if (voice) mic.source.connect(mic.lowCut).connect(mic.speech).connect(mic.gain)
@@ -190,6 +195,15 @@ export function createMixer() {
     stems: [...stems].map(([name, { stream }]) => ({ name, track: stream.getAudioTracks()[0] })),
     volume(id, value) {
       channels[id]?.gain.gain.setTargetAtTime(value / 100, ctx.currentTime, 0.015)
+    },
+    // Whether the microphone hit its limit in the last two thirds of a second.
+    clips() {
+      const { mic } = channels
+      if (!mic) return false
+      mic.raw.getFloatTimeDomainData(mic.whole)
+      let top = 0
+      for (const value of mic.whole) if (value > 0.985 || value < -0.985) top++
+      return top > 3
     },
     peak(id) {
       return Math.max(0, 1 + Math.log10(peak(id)) / 3)

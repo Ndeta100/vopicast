@@ -1,4 +1,6 @@
 import { frameOf, wrap } from './frame.mjs'
+import { wander } from './motion.mjs'
+import { pictureFor } from './pictures.mjs'
 
 // Render once at full HD. Reuse the same artwork for program output and scene previews.
 export const palettes = {
@@ -102,6 +104,7 @@ export const cards = {
   intro: {
     title: 'title',
     theme: 'theme',
+    picture: 'titlePicture',
     colors: 'Tide',
     words: 'Starting soon',
     line: 'Get comfortable. We’ll be live shortly.',
@@ -109,6 +112,7 @@ export const cards = {
   break: {
     title: 'pause',
     theme: 'pauseTheme',
+    picture: 'pausePicture',
     colors: 'Iris',
     words: 'Be right back',
     line: 'Thanks for staying with us.',
@@ -116,16 +120,18 @@ export const cards = {
   end: {
     title: 'ending',
     theme: 'endTheme',
+    picture: 'endPicture',
     colors: 'Ember',
     words: 'Thanks for watching',
     line: 'See you next time.',
   },
 }
 // The artwork is wide. A tall picture shows the brightest third of it, with a shade under the words.
-export function paintBackdrop(ctx, theme, options) {
+export function paintBackdrop(ctx, theme, options, { s, x, y } = { s: 1, x: 0, y: 0 }) {
   const { w, h } = frameOf(options)
-  if (!options.tall) return ctx.drawImage(backdrop(theme), 0, 0, w, h)
-  ctx.drawImage(backdrop(theme), 980, 0, 607.5, 1080, 0, 0, w, h)
+  const box = [x * w, y * h, w * s, h * s]
+  if (!options.tall) return ctx.drawImage(backdrop(theme), ...box)
+  ctx.drawImage(backdrop(theme), 980, 0, 607.5, 1080, ...box)
   ctx.fillStyle = palettes[theme][0] + '8c'
   ctx.fillRect(0, 0, w, h)
 }
@@ -133,11 +139,34 @@ const places = {
   wide: { x: 78, brand: 126, first: 353, only: 408, second: 478, size: 126, line: 610, room: 940 },
   tall: { x: 48, brand: 290, first: 520, only: 580, second: 624, size: 104, line: 720, room: 630 },
 }
+// A picture or animation of the person's own fills the card, with a shade that keeps the words clear.
+function paintOwn(ctx, picture, theme, options) {
+  const { w, h } = frameOf(options)
+  const s = Math.max(w / picture.width, h / picture.height)
+  const [pw, ph] = [picture.width * s, picture.height * s]
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(picture, (w - pw) / 2, (h - ph) / 2, pw, ph)
+  const [dark] = palettes[theme]
+  const shade = ctx.createLinearGradient(0, 0, options.tall ? 0 : w, options.tall ? h : 0)
+  shade.addColorStop(0, dark + (options.tall ? '70' : 'e0'))
+  shade.addColorStop(0.5, dark + 'a0')
+  shade.addColorStop(1, dark + (options.tall ? '90' : '20'))
+  ctx.fillStyle = shade
+  ctx.fillRect(0, 0, w, h)
+}
 export function paintSlate(ctx, options) {
   const card = cards[options.scene]
   const theme = options[card.theme] || card.colors
   const at = places[options.tall ? 'tall' : 'wide']
-  paintBackdrop(ctx, theme, options)
+  const own = options[card.picture] && pictureFor(options[card.picture])
+  if (own) paintOwn(ctx, own, theme, options)
+  else
+    paintBackdrop(
+      ctx,
+      theme,
+      options,
+      wander(performance.now(), options.still || !options.cardMotion),
+    )
   const accent = palettes[theme][3]
   ctx.save()
   ctx.textAlign = 'left'

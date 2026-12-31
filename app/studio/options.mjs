@@ -6,6 +6,7 @@ import { kinds } from './scenes.mjs'
 import { tidyFiles, tidySongs } from './songs.mjs'
 import { splitOf } from '../media/frame.mjs'
 import { tidySpots } from '../media/spots.mjs'
+import { transitions } from '../media/transitions.mjs'
 import { tidyWidgets, widgetDefaults } from '../media/widgets.mjs'
 
 // Everything the studio remembers, with names shared by the window and the assistant.
@@ -32,6 +33,14 @@ export const defaults = {
   theme: 'Tide',
   pauseTheme: 'Iris',
   endTheme: 'Ember',
+  // Pictures or animations of the person's own behind the title cards, by their id in pictures.
+  titlePicture: '',
+  pausePicture: '',
+  endPicture: '',
+  // The artwork behind a title card wanders slowly.
+  cardMotion: true,
+  // How one scene becomes the next. See media/transitions.mjs.
+  transition: 'Automatic',
   // null decides by itself: a very wide screen fills the picture.
   fill: null,
   // How much of the cut edges still shows, in percent. null follows what the game draws there.
@@ -99,6 +108,10 @@ export const defaults = {
   streamAbout: '',
   streamFor: 'unlisted',
   streamKids: false,
+  // What the person wants the assistant to know when it writes for them.
+  aboutMe: '',
+  // Lets the assistant change things during a stream without asking each time.
+  freeHands: false,
 }
 export const clipLengths = [15, 30, 60]
 export const labels = { screen: 'Screen', camera: 'Camera', mic: 'Mic' }
@@ -141,6 +154,8 @@ function updated(saved) {
     ...(since < 2 && saved.x === 0 && saved.y === 1 ? { y: 0 } : {}),
   }
 }
+const aPicture = (id, pictures) =>
+  Array.isArray(pictures) && pictures.some((item) => item?.id === id) ? id : ''
 export function restore(saved) {
   if (!saved || !Object.hasOwn(profiles, saved.quality)) return defaults
   return {
@@ -161,6 +176,13 @@ export function restore(saved) {
       ? Math.min(100, Math.max(0, saved.screenSides))
       : null,
     tall: saved.tall === true,
+    titlePicture: aPicture(saved.titlePicture, saved.pictures),
+    pausePicture: aPicture(saved.pausePicture, saved.pictures),
+    endPicture: aPicture(saved.endPicture, saved.pictures),
+    cardMotion: saved.cardMotion !== false,
+    transition: transitions.includes(saved.transition) ? saved.transition : defaults.transition,
+    aboutMe: typeof saved.aboutMe === 'string' ? saved.aboutMe.slice(0, 1000) : '',
+    freeHands: saved.freeHands === true,
     kind: Object.hasOwn(kinds, saved.kind) ? saved.kind : defaults.kind,
     appearance: saved.appearance === 'day' ? 'day' : 'night',
     streamFor: Object.hasOwn(audiences, saved.streamFor) ? saved.streamFor : defaults.streamFor,

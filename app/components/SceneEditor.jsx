@@ -12,8 +12,9 @@ import {
   X,
 } from 'lucide-react'
 import * as layouts from '../media/layouts.mjs'
-import { pictureFor } from '../media/pictures.mjs'
+import { motions } from '../media/motion.mjs'
 import { palettes } from '../media/slates.mjs'
+import { files, PictureLibrary } from './PictureLibrary'
 import { ScenePreview } from './ScenePreview'
 import { Segments } from './Segments'
 
@@ -114,58 +115,6 @@ function Piece({ piece, index, chosen, choose, change, others, guide, stage }) {
       )}
     </div>
   )
-}
-
-// Every picture added so far. The same one can be used in several scenes.
-function Library({ pictures, show, add, chosen }) {
-  const [removing, setRemoving] = useState('')
-  return (
-    <div className="library">
-      {pictures.list.map(({ id, name }) => (
-        <div key={id}>
-          <button
-            type="button"
-            title={name}
-            aria-label={'Use ' + name}
-            aria-pressed={id === chosen}
-            onClick={() => show(id)}
-          >
-            <Thumb id={id} version={pictures.version} />
-          </button>
-          <button
-            type="button"
-            className="drop"
-            aria-label={
-              removing === id ? 'Press again to remove from all scenes' : 'Remove ' + name
-            }
-            title={removing === id ? 'Press again to remove from all scenes' : 'Remove'}
-            data-sure={removing === id || undefined}
-            onBlur={() => setRemoving('')}
-            onClick={() => (removing === id ? pictures.remove(id) : setRemoving(id))}
-          >
-            <X />
-          </button>
-        </div>
-      ))}
-      <button type="button" aria-label="Add a new picture" onClick={add}>
-        <ImagePlus />
-      </button>
-    </div>
-  )
-}
-function Thumb({ id, version }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const picture = pictureFor(id)
-    if (!picture) return
-    const { width, height } = ref.current
-    const g = ref.current.getContext('2d')
-    const s = Math.min(width / picture.width, height / picture.height)
-    const [w, h] = [picture.width * s, picture.height * s]
-    g.clearRect(0, 0, width, height)
-    g.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h)
-  }, [id, version])
-  return <canvas ref={ref} width={112} height={72} aria-hidden="true" />
 }
 
 // Arrange a scene by dragging. The assistant makes the same kind of scene from a sentence.
@@ -389,7 +338,7 @@ export function SceneEditor({
                 ref={file}
                 hidden
                 type="file"
-                accept="image/*"
+                accept={files}
                 aria-label="Choose picture"
                 onChange={(e) => {
                   const files = [...e.target.files]
@@ -397,13 +346,7 @@ export function SceneEditor({
                   pick(files)
                 }}
               />
-              {choosing && (
-                <Library
-                  {...{ pictures, show }}
-                  add={() => file.current.click()}
-                  chosen={piece?.picture}
-                />
-              )}
+              {choosing && <PictureLibrary {...{ pictures, show }} chosen={piece?.picture} />}
               {piece ? (
                 <div className="chosen" key={at}>
                   <h4>{layouts.pieces[piece.kind].name}</h4>
@@ -442,6 +385,14 @@ export function SceneEditor({
                       items={piece.kind === 'picture' ? cuts : shapes}
                       value={piece.shape}
                       choose={(shape) => change(at, { shape })}
+                    />
+                  )}
+                  {layouts.canMove(piece.kind) && (
+                    <Segments
+                      label="Movement"
+                      items={motions.map((id) => ({ id, name: id === 'None' ? 'Still' : id }))}
+                      value={piece.motion ?? 'None'}
+                      choose={(motion) => change(at, { motion })}
                     />
                   )}
                   <div className="chips">

@@ -4,7 +4,11 @@ import { kinds, sceneName, sceneOrder } from './scenes.mjs'
 import { MOST_SCENES, newId, overlaps, sameName, tidyScene } from '../media/layouts.mjs'
 import { palettes } from '../media/slates.mjs'
 import { hidesRoom, lookOf, looks, tones } from '../media/looks.mjs'
-import { places } from '../media/widgets.mjs'
+import { places, tidyLinks } from '../media/widgets.mjs'
+import { transitions } from '../media/transitions.mjs'
+import { channelName } from '../chat/twitch.mjs'
+import { platforms } from '../media/platforms.mjs'
+import { review } from './report.mjs'
 
 // Carries out what the assistant asks for. Its tool list is in desktop/assistant/tools.cjs.
 export const sceneIds = {
@@ -62,6 +66,24 @@ const whole = (key, min, max) => {
     },
   }
 }
+// One of the person's own pictures by its name, or none.
+const picture = (key) => ({
+  read: (o) => nameOf(o, o[key]) || 'none',
+  parse(value, options) {
+    if (/^none$/i.test(value.trim())) return { [key]: '' }
+    const found = options?.pictures.find(({ name }) => sameName(name, value))
+    return found ? { [key]: found.id } : null
+  },
+  accepts: 'none, or a name from my_pictures',
+})
+const part = (key, accepts) => ({
+  read: (o) => String(Math.round(o[key] * 100)),
+  parse(value) {
+    const n = parseFloat(value)
+    return Number.isFinite(n) ? { [key]: Math.min(100, Math.max(0, n)) / 100 } : null
+  },
+  accepts,
+})
 const tone = (key) => whole(key, tones[key].min, tones[key].max)
 const rooms = { none: 'as_it_is', blur: 'blur', remove: 'remove', green: 'green_screen' }
 
@@ -75,6 +97,11 @@ export const settings = {
   opening_colors: choice('theme', Object.keys(palettes)),
   break_colors: choice('pauseTheme', Object.keys(palettes)),
   ending_colors: choice('endTheme', Object.keys(palettes)),
+  opening_picture: picture('titlePicture'),
+  break_picture: picture('pausePicture'),
+  ending_picture: picture('endPicture'),
+  title_cards_move: toggle('cardMotion'),
+  scene_transition: choice('transition', transitions),
   camera_position: {
     read: ({ x, y }) => corners.find((_, i) => x === i % 2 && y === Math.floor(i / 2)) || 'custom',
     parse(value) {
@@ -86,14 +113,13 @@ export const settings = {
   camera_shape: choice('shape', ['Circle', 'Square', 'Wide']),
   camera_size: number('size', 100, 480),
   camera_zoom: number('zoom', 1, 3),
-  camera_left_right: {
-    read: (o) => String(Math.round(o.cameraX * 100)),
-    parse(value) {
-      const n = parseFloat(value)
-      return Number.isFinite(n) ? { cameraX: Math.min(100, Math.max(0, n)) / 100 } : null
-    },
-    accepts: 'a number from 0 (person moves left) to 100 (right), 50 is the middle',
-  },
+  camera_left_right: part(
+    'cameraX',
+    'a number from 0 (person moves left) to 100 (right), 50 is the middle',
+  ),
+  camera_up_down: part('cameraY', 'a number from 0 (up) to 100 (down), 50 is the middle'),
+  camera_resolution: { ...choice('cameraHeight', [480, 720, 1080, 2160]), off: 'camera' },
+  camera_frame_rate: { ...choice('cameraFps', [30, 60]), off: 'camera' },
   camera_light: {
     read: (o) => (o.autoLight ? 'auto' : String(o.light)),
     parse(value) {
@@ -157,7 +183,21 @@ export const settings = {
   countdown_position: choice('timerPlace', places),
   show_latest_supporter: toggle('latestOn'),
   show_links: toggle('linksOn'),
+  my_links: {
+    read: (o) => o.links.join(', '),
+    parse(value) {
+      const links = tidyLinks(value.split(/[,\n]/).map((link) => link.trim()))
+      return links.length ? { links } : null
+    },
+    accepts: 'links separated by commas, exactly as the person gave them',
+  },
+  links_position: choice('linksPlace', places),
   screen_zoom: number('screenZoom', 1, 3),
+  screen_left_right: part(
+    'screenX',
+    'a number from 0 (left side shows) to 100 (right side), 50 is the middle',
+  ),
+  screen_up_down: part('screenY', 'a number from 0 (top shows) to 100 (bottom), 50 is the middle'),
   screen_edges: {
     read: (o) => (o.screenSides === null ? 'automatic' : String(o.screenSides)),
     parse(value) {
@@ -209,6 +249,32 @@ export const settings = {
   lower_game_audio_while_speaking: toggle('duck'),
   hide_desktop_when_game_closes: toggle('gameGuard'),
   save_copy_of_stream: toggle('keepCopy'),
+  hide_vopicast_from_viewers: toggle('hideSelf'),
+  voice_cleanup: { ...toggle('voice'), off: 'mic' },
+  strong_noise_removal: { ...toggle('aiNoise'), off: 'mic' },
+  reconnect_by_itself: { ...toggle('reconnect'), idle: true },
+  keep_live_if_window_crashes: { ...toggle('continuity'), idle: true },
+  separate_audio_tracks: { ...toggle('stems'), idle: true },
+  keyboard_shortcuts: toggle('hotkeys'),
+  // The name stays on this PC.
+  twitch_chat_channel: {
+    read: (o) => (o.channel ? 'chosen' : 'none'),
+    parse(value) {
+      if (/^none$/i.test(value.trim())) return { channel: '' }
+      const channel = channelName(value)
+      return channel ? { channel } : null
+    },
+    accepts: 'a Twitch channel name, or none',
+  },
+  about_the_person: {
+    ...text('aboutMe', 1000),
+    parse: (value) =>
+      /^none$/i.test(value.trim())
+        ? { aboutMe: '' }
+        : value.trim()
+          ? { aboutMe: value.trim().slice(0, 1000) }
+          : null,
+  },
   app_theme: {
     read: (o) => (o.appearance === 'night' ? 'dark' : 'light'),
     parse: (value) =>
@@ -216,6 +282,15 @@ export const settings = {
       null,
     accepts: 'dark or light',
   },
+}
+
+function lastStream(data) {
+  const { title, facts, advices } = review(data)
+  return {
+    result: title,
+    ...Object.fromEntries(facts.map(({ name, text }) => [name, text])),
+    next_time: advices,
+  }
 }
 
 // What the assistant is told with each message. No keys, chat, window names or pictures.
@@ -232,7 +307,7 @@ export function describe({
   seen,
   streams = [],
   clips,
-  pictures,
+  report,
 }) {
   const named = Object.entries(sceneIds).find(([, id]) => id === scene)?.[0]
   const own = options.custom.find(({ id }) => id === scene)
@@ -266,6 +341,8 @@ export function describe({
     system_audio: active.sound ? (muted.screen ? 'muted' : 'on') : 'off',
     volumes: { microphone: options.mic, system_audio: options.screen, music: options.music },
     logo_chosen: !!logo,
+    acts_without_asking: options.freeHands ? 'yes' : 'no',
+    ...(report ? { last_stream: lastStream(report) } : {}),
     songs: options.songs.length,
     chat: chat === 'on' ? 'connected' : 'not connected',
     youtube: !youtube?.ready
@@ -287,6 +364,9 @@ export function describe({
 export async function perform(name, input, studio) {
   const { options, active, live, recording, update } = studio
   const enabling = 'You are live. '
+  // Changes that are easy to undo. The person can allow them once and for all. Being seen or heard,
+  // going live, ending a stream and deleting always need a yes of their own.
+  const agreed = (question) => (options.freeHands ? true : studio.confirm(question))
   switch (name) {
     case 'change_scene': {
       const mine = options.custom.find(({ name }) => sameName(name, input.name ?? ''))
@@ -335,7 +415,7 @@ export async function perform(name, input, studio) {
       if (
         live &&
         scene.id === studio.scene &&
-        !(await studio.confirm(`${enabling}Change the scene viewers see now?`))
+        !(await agreed(`${enabling}Change the scene viewers see now?`))
       )
         return no('The person said no. Nothing changed.')
       const showing = studio.saveScene(scene)
@@ -403,7 +483,9 @@ export async function perform(name, input, studio) {
       if (!setting) return no('There is no such setting.')
       if (setting.idle && (live || recording))
         return no('This cannot change during a stream or recording.')
-      const read = setting.parse(String(input.value))
+      if (setting.off && active[setting.off])
+        return no(`Turn the ${setting.off === 'mic' ? 'microphone' : 'camera'} off first.`)
+      const read = setting.parse(String(input.value), options)
       if (!read) return no('Not accepted. Use ' + setting.accepts + '.')
       const patch = settle(options, read)
       const missing =
@@ -418,6 +500,12 @@ export async function perform(name, input, studio) {
         !(await studio.confirm(`${enabling}Show the room behind you?`))
       )
         return no('The person said no. Their room stays hidden.')
+      // These two can let viewers in on something private.
+      const reveals =
+        (patch.hideSelf === false && options.hideSelf && 'Let viewers see Vopicast?') ||
+        (patch.onlyApp === false && options.onlyApp && 'Let viewers hear every sound of this PC?')
+      if (live && reveals && !(await studio.confirm(enabling + reveals)))
+        return no('The person said no. Nothing changed.')
       if ('onlyApp' in patch) studio.chooseSound?.(patch.onlyApp)
       update(patch)
       return yes('Changed to ' + setting.read({ ...options, ...patch }) + '.')
@@ -434,7 +522,32 @@ export async function perform(name, input, studio) {
         ? yes('The clip is saved. The clips panel shows it.')
         : no('The clip could not be saved.')
     }
+    case 'next_song': {
+      if (!options.songs.length) return no('There are no songs yet. Open the logo_and_music panel.')
+      if (!studio.music?.playing) return no('No music is playing now.')
+      studio.music.skip()
+      return yes('The next song is playing.')
+    }
     case 'control_output':
+      if (input.action === 'start_stream') {
+        if (live) return yes('The stream is already running.')
+        if (!studio.canStart) return no('Turn on a screen or camera first.')
+        if (studio.goLiveOpen())
+          return no('The Go live window is open. The person can press Start stream there.')
+        const place = platforms[studio.goLiveOn()]?.name
+        const showing =
+          options.custom.find(({ id }) => id === studio.scene)?.name ??
+          sceneName(options.kind, studio.scene)
+        const heard = active.mic && !studio.muted.mic ? '' : ' Your microphone is off.'
+        const where = place && place !== 'Other' ? ' on ' + place : ''
+        if (
+          !(await studio.confirm(
+            `Start your stream${where} now? Viewers will see “${showing}”.${heard}`,
+          ))
+        )
+          return no('The person said no. No stream was started.')
+        return studio.startStream()
+      }
       if (input.action === 'open_go_live') {
         if (live) return yes('The stream is already running.')
         if (!studio.canStart) return no('Turn on a screen or camera first.')
@@ -479,7 +592,7 @@ export async function perform(name, input, studio) {
       if (!Object.keys(changes).length) return no('Nothing to change was given.')
       if (youtube.link && privacy)
         return no('Who can watch cannot change here during a stream. Use YouTube Studio.')
-      if (youtube.link && !(await studio.confirm(`Change this on YouTube now? ${title || about}`)))
+      if (youtube.link && !(await agreed(`Change this on YouTube now? ${title || about}`)))
         return no('The person said no. Nothing changed.')
       const result = await youtube.save(changes)
       if (!result.ok) return no(result.note)
@@ -498,15 +611,26 @@ export async function perform(name, input, studio) {
         .slice(0, 48)
       if (!words || !['Tide', 'Iris', 'Ember'].includes(input.colors))
         return no('Give a few words and one of the colors.')
+      const from = { artwork: '', stream_picture: 'stream', camera: 'camera', screen: 'screen' }
+      const own = options.pictures.find(({ name }) => sameName(name, input.picture_name ?? ''))
+      const wanted = input.background === 'my_picture' ? own?.id : from[input.background]
+      if (wanted === undefined)
+        return no(
+          input.background === 'my_picture'
+            ? 'There is no picture with that name. my_pictures lists them. The person adds one in the stream_details panel under Design one.'
+            : 'There is no such background.',
+        )
+      if (youtube.shows?.[wanted] === false)
+        return no(
+          wanted === 'stream'
+            ? 'A title card is showing, so there is no stream picture. Use screen or camera, or change scene.'
+            : `The ${wanted} is off. Turn it on first, or use something else.`,
+        )
       const thumbnail = await youtube.makeThumbnail({
-        text: words,
-        colors: input.colors,
-        fromStream: input.background === 'stream_picture',
+        ...{ text: words, colors: input.colors, from: wanted },
+        beside: input.place !== 'behind_words',
       })
-      if (
-        youtube.link &&
-        !(await studio.confirm(`Put the new “${words}” thumbnail on YouTube now?`))
-      )
+      if (youtube.link && !(await agreed(`Put the new “${words}” thumbnail on YouTube now?`)))
         return no('The person said no. Nothing changed.')
       const result = await youtube.save({ thumbnail })
       if (!result.ok) return no(result.note)
