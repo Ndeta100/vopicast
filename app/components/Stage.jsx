@@ -6,6 +6,7 @@ import {
   cameraRect,
   cameraRoom,
   fills,
+  opened,
   isCard,
   screenBox,
   tallBoxes,
@@ -192,6 +193,7 @@ export function Stage({
 }) {
   const card = isCard(scene)
   const filled = fills(options, media.current.screen)
+  const whole = filled && opened(options, media.current.screen)
   const { tall } = options
   const [phone, setPhone] = useState(false)
   const [held, hold] = useState(false)
@@ -223,9 +225,16 @@ export function Stage({
             </button>
           )}
           {!card && active.screen && scene !== 'camera' && showsScreen && (
-            <button onClick={() => update({ fill: !filled, screenSides: null })}>
+            <button
+              onClick={() =>
+                // Opened by itself, so only a fixed choice brings the filled picture back.
+                update(
+                  whole ? { fill: true, screenSides: 0 } : { fill: !filled, screenSides: null },
+                )
+              }
+            >
               <Scan />
-              {filled ? 'Show whole screen' : 'Fill the picture'}
+              {filled && !whole ? 'Show whole screen' : 'Fill the picture'}
             </button>
           )}
           {tall && (

@@ -38,6 +38,7 @@ export function ScenePreview({
       paint(ctx, pictures(), {
         ...options,
         scene: id,
+        resting: !lively,
       })
     draw()
     if (lively && sceneMoves({ ...options, scene: id })) {

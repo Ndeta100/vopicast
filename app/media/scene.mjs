@@ -108,6 +108,13 @@ export const adapts = (options, screen) =>
   Math.abs((options.screenY ?? 0.5) - 0.5) < 0.1
 // How much of one direction has to show, so that everything between two places is in view.
 const span = (from, to, at) => Math.max(1 - from / at, (to - at) / (1 - at))
+// Whether a filled picture has opened so far by itself that viewers see the whole screen, with bars.
+export function opened(options, screen) {
+  const to = adapts(options, screen) && screen.need?.to
+  if (!to) return false
+  const { screenX = 0.5, screenY = 0.5 } = options
+  return span(to.left, to.right, screenX) > 0.99 && span(to.top, to.bottom, screenY) > 0.99
+}
 function filledScale(screen, options, box) {
   const [across, down] = [box.w / screen.videoWidth, box.h / screen.videoHeight]
   const [least, most] = [Math.min(across, down), Math.max(across, down)]
@@ -385,7 +392,7 @@ function paintLayout(ctx, media, options, layout, designing) {
       paintCamera(ctx, source, options, box, radius)
     else if (piece.kind === 'chat' && designing) paintSampleChat(ctx, box)
     else if (piece.kind === 'picture') {
-      const picture = pictureFor(piece.picture)
+      const picture = pictureFor(piece.picture, options.still || options.resting)
       if (picture) paintPicture(ctx, picture, box, piece.shape, zoom)
     } else if (piece.kind === 'box') {
       ctx.fillStyle = piece.color

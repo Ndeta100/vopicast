@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createFinder, createReach, cutOf, needNow, stripsOf } from '../app/media/edges.mjs'
-import { adapts, view } from '../app/media/scene.mjs'
+import { adapts, opened, view } from '../app/media/scene.mjs'
 import { defaults, restore } from '../app/studio/options.mjs'
 
 const wide = { videoWidth: 3440, videoHeight: 1440, whole: true }
@@ -72,6 +72,10 @@ test('What a game draws at the edge comes into view, with no more bars than need
   assert.equal(left.x + left.w / 2, 640)
   const all = view(need({ left: 0, right: 1, top: 0, bottom: 1 }), options)
   assert(Math.abs(all.w - 1280) < 0.01 && Math.abs(all.x) < 0.01, 'Never smaller than whole')
+  const seen = need({ left: 0, right: 1, top: 0, bottom: 1 })
+  assert(opened(options, seen) && !opened(options, wide))
+  assert(!opened(options, need({ ...cutOf(wide), left: 0.06 })), 'Only when nothing is cut')
+  assert(!opened({ ...options, fill: true, screenSides: 0 }, seen), 'A fixed choice wins')
   for (const mine of [{ screenSides: 0 }, { screenX: 0 }, { tall: true, kind: 'game' }])
     assert(!adapts({ ...options, ...mine }, wide), JSON.stringify(mine))
   assert(!adapts({ ...options, fill: false }, wide))

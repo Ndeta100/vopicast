@@ -2,13 +2,19 @@
 
 How Vopicast is tested, what the last results were, and what nobody has tested yet.
 
-Results below are from 29 and 30 December 2026, for versions 0.4.0 and 0.5.0, on one PC: Ryzen 7 7800X3D, Radeon RX 7800 XT and AMD integrated graphics, Windows 11 with a 175 Hz HDR monitor.
+Results below are from 29 to 31 December 2026, for versions 0.4.0 to 0.6.0, on one PC: Ryzen 7 7800X3D, Radeon RX 7800 XT and AMD integrated graphics, Windows 11 with a 175 Hz HDR monitor.
+
+## New in 0.6.0
+
+Moving pictures, transitions, thumbnails with pictures, the fuller report and the assistant's new abilities passed the unit tests and these window tests: smoke, editor, report, plans, youtube, scenes, together, extras, motion, closing and edges. The window tests use a generated camera and stand-ins for YouTube and the assistants. The other tests below were not repeated for this version.
+
+Nobody has tried a long stream with moving pictures yet.
 
 ## In short
 
 | What                                               | Result                                                                                  |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Unit tests                                         | 162 of 162 pass in 0.5.0                                                                |
+| Unit tests                                         | 182 of 182 pass in 0.6.0                                                                |
 | Tests in the real window                           | All pass, except the exclusive full-screen game, which is not steady yet                |
 | Build and tests on a clean PC                      | Pass on GitHub, with Microsoft's compiler                                               |
 | Six-minute 1080p60 stream                          | Passes. Sound stayed within −2 to 13 ms of the picture                                  |

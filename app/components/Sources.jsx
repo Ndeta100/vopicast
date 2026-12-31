@@ -1,7 +1,7 @@
 import { Segments } from './Segments'
 import { Slider } from './Slider'
 import { ArrowLeftRight, ChevronRight, Mic, Monitor, SlidersHorizontal, Video } from 'lucide-react'
-import { fills } from '../media/scene.mjs'
+import { fills, opened } from '../media/scene.mjs'
 import { labels } from '../studio/options.mjs'
 
 const zoom = { min: 1, max: 3, step: 0.1, reset: 1, show: (n) => n.toFixed(1) + '×' }
@@ -70,7 +70,9 @@ export function Sources({ sources, options, update, openSettings }) {
           />
           <small>
             {options.screenSides === null
-              ? 'Your screen has another shape than a stream, so its edges are cut. When a game keeps a score or button there, viewers see more by themselves.'
+              ? opened(options, screen)
+                ? 'Something stands at the edge of your screen, so viewers see all of it, with soft bars. Press Fill the picture to cut the edges instead.'
+                : 'Your screen has another shape than a stream, so its edges are cut. When a game keeps a score or button there, viewers see more by themselves.'
               : 'Click the number to let Vopicast decide.'}
           </small>
         </>

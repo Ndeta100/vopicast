@@ -31,20 +31,39 @@ export async function readPicture(file, pixels = PIXELS) {
     URL.revokeObjectURL(picture.src)
   }
 }
-export function pictureFor(id) {
-  moving.get(id)?.wake()
+// Still gives the first picture of an animation. Small previews and the backup for a crash use it, so
+// they neither keep it running nor catch it between two pictures.
+export function pictureFor(id, still) {
+  const live = moving.get(id)
+  if (live && still) return live.first
+  live?.wake()
   return ready.get(id)
 }
 export const pictureMoves = (id) => moving.has(id)
+function copyOf(picture) {
+  const canvas = document.createElement('canvas')
+  const { width, height } = picture
+  const s = Math.min(1, PIXELS / Math.max(width, height))
+  Object.assign(canvas, { width: Math.ceil(width * s), height: Math.ceil(height * s) })
+  canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height)
+  return canvas
+}
 async function open(id, file) {
   const live = await openMoving(file, PIXELS)
-  if (live) moving.set(id, live)
+  // The same one may have been opened twice at once.
+  moving.get(id)?.drop()
+  if (live) moving.set(id, { ...live, first: copyOf(live.picture) })
   ready.set(id, live ? live.picture : await readPicture(file))
 }
 export async function addPicture(id, file) {
   if (file.size > MOST_BYTES) throw Error('Too large')
   await open(id, file)
-  await saveFile('picture-' + id, file)
+  try {
+    await saveFile('picture-' + id, file)
+  } catch (error) {
+    await dropPicture(id)
+    throw error
+  }
 }
 // Resolves to true when something new can be drawn.
 export async function loadPictures(ids) {

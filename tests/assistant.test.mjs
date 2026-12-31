@@ -59,13 +59,19 @@ test('A stream only starts after a yes, and never behind the Go live window', as
   const start = (s) => perform('control_output', { action: 'start_stream' }, s)
   const ways = {
     goLiveOpen: () => false,
-    goLiveOn: () => 'youtube',
+    goLiveOn: () => ['youtube', 'tiktok'],
     startStream: async () => ({ ok: true, note: 'The stream is starting.' }),
   }
   const never = async () => assert.fail('must not start')
   const refused = studio({ ...ways, startStream: never })
   assert.equal((await start(refused)).ok, false)
-  assert.match(refused.calls[0][1], /on YouTube now\? .*Starting soon.*microphone is off/)
+  assert.match(
+    refused.calls[0][1],
+    /on YouTube and TikTok now\? .*Starting soon.*microphone is off/,
+  )
+  const open = studio({ ...ways, options: { ...defaults, streamFor: 'public' } })
+  await start(open)
+  assert.match(open.calls[0][1], /Everyone can watch/)
   // The switch for acting without asking does not cover going live.
   const free = studio({ ...ways, startStream: never, options: { ...defaults, freeHands: true } })
   assert.equal((await start(free)).ok, false)
@@ -96,6 +102,32 @@ test('Acting without asking covers only what is easy to undo', async () => {
   assert.deepEqual(names(s), [])
   const asks = { ...live(), youtube, options: defaults }
   assert.equal((await perform('set_stream_details', details, asks)).ok, false)
+})
+
+test('Links are kept whole or not at all', async () => {
+  const s = studio()
+  const change = (value) => perform('change_setting', { setting: 'my_links', value }, s)
+  assert.equal((await change('https://example.com/' + 'x'.repeat(40))).ok, false)
+  assert.equal((await change('youtube.com/@me, x.com/me')).ok, true)
+  assert.deepEqual(s.calls, [['update', { links: ['youtube.com/@me', 'x.com/me'] }]])
+})
+
+test('A live thumbnail of the person or their screen always needs a yes', async () => {
+  const make = async (background) => {
+    const s = studio({
+      live: 'Sending',
+      options: { ...defaults, freeHands: true },
+      youtube: {
+        ...{ ready: true, link: 'x', makeThumbnail: async () => 'data' },
+        save: async () => ({ ok: true }),
+      },
+    })
+    const wish = { text: 'HI', colors: 'Tide', picture_name: '', place: 'beside_words' }
+    return (await perform('make_thumbnail', { ...wish, background }, s)).ok
+  }
+  assert.equal(await make('camera'), false)
+  assert.equal(await make('screen'), false)
+  assert.equal(await make('artwork'), true)
 })
 
 test('The assistant uses pictures by name, on cards and thumbnails', async () => {

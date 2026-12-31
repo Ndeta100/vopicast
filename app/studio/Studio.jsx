@@ -431,7 +431,8 @@ export default function Studio() {
       canStart,
       openGoLive,
       goLiveOpen: () => !!goLive.current.open,
-      goLiveOn: () => goLive.current.dataset.platform,
+      goLiveOn: () =>
+        [goLive.current.dataset.platform, goLive.current.dataset.second].filter(Boolean),
       startStream,
       report: report.last,
       music,

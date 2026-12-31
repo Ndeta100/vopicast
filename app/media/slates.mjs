@@ -158,15 +158,10 @@ export function paintSlate(ctx, options) {
   const card = cards[options.scene]
   const theme = options[card.theme] || card.colors
   const at = places[options.tall ? 'tall' : 'wide']
-  const own = options[card.picture] && pictureFor(options[card.picture])
+  const rests = options.still || options.resting
+  const own = options[card.picture] && pictureFor(options[card.picture], rests)
   if (own) paintOwn(ctx, own, theme, options)
-  else
-    paintBackdrop(
-      ctx,
-      theme,
-      options,
-      wander(performance.now(), options.still || !options.cardMotion),
-    )
+  else paintBackdrop(ctx, theme, options, wander(performance.now(), rests || !options.cardMotion))
   const accent = palettes[theme][3]
   ctx.save()
   ctx.textAlign = 'left'

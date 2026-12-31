@@ -4,7 +4,7 @@ import { kinds, sceneName, sceneOrder } from './scenes.mjs'
 import { MOST_SCENES, newId, overlaps, sameName, tidyScene } from '../media/layouts.mjs'
 import { palettes } from '../media/slates.mjs'
 import { hidesRoom, lookOf, looks, tones } from '../media/looks.mjs'
-import { places, tidyLinks } from '../media/widgets.mjs'
+import { MOST_LINKS, places, tidyLinks } from '../media/widgets.mjs'
 import { transitions } from '../media/transitions.mjs'
 import { channelName } from '../chat/twitch.mjs'
 import { platforms } from '../media/platforms.mjs'
@@ -186,10 +186,13 @@ export const settings = {
   my_links: {
     read: (o) => o.links.join(', '),
     parse(value) {
-      const links = tidyLinks(value.split(/[,\n]/).map((link) => link.trim()))
-      return links.length ? { links } : null
+      const given = value.split(/[,\n]/).map((link) => link.trim())
+      const links = tidyLinks(given)
+      // Never keep half a link.
+      const whole = links.length && links.join() === given.filter(Boolean).join()
+      return whole ? { links } : null
     },
-    accepts: 'links separated by commas, exactly as the person gave them',
+    accepts: `up to ${MOST_LINKS} links of at most 40 letters, separated by commas, exactly as the person gave them. Longer ones fit in about_the_person`,
   },
   links_position: choice('linksPlace', places),
   screen_zoom: number('screenZoom', 1, 3),
@@ -534,15 +537,18 @@ export async function perform(name, input, studio) {
         if (!studio.canStart) return no('Turn on a screen or camera first.')
         if (studio.goLiveOpen())
           return no('The Go live window is open. The person can press Start stream there.')
-        const place = platforms[studio.goLiveOn()]?.name
+        const places = studio.goLiveOn()
+        const named = places.filter((id) => id !== 'custom').map((id) => platforms[id].name)
         const showing =
           options.custom.find(({ id }) => id === studio.scene)?.name ??
           sceneName(options.kind, studio.scene)
         const heard = active.mic && !studio.muted.mic ? '' : ' Your microphone is off.'
-        const where = place && place !== 'Other' ? ' on ' + place : ''
+        const where = named.length ? ' on ' + named.join(' and ') : ''
+        const watch = places.includes('youtube') && options.streamFor === 'public'
+        const open = watch ? ' Everyone can watch on YouTube.' : ''
         if (
           !(await studio.confirm(
-            `Start your stream${where} now? Viewers will see “${showing}”.${heard}`,
+            `Start your stream${where} now? Viewers will see “${showing}”.${heard}${open}`,
           ))
         )
           return no('The person said no. No stream was started.')
@@ -630,7 +636,9 @@ export async function perform(name, input, studio) {
         ...{ text: words, colors: input.colors, from: wanted },
         beside: input.place !== 'behind_words',
       })
-      if (youtube.link && !(await agreed(`Put the new “${words}” thumbnail on YouTube now?`)))
+      // A new look at the person or their screen is never shown without a yes.
+      const ask = ['camera', 'screen'].includes(wanted) ? studio.confirm : agreed
+      if (youtube.link && !(await ask(`Put the new “${words}” thumbnail on YouTube now?`)))
         return no('The person said no. Nothing changed.')
       const result = await youtube.save({ thumbnail })
       if (!result.ok) return no(result.note)
