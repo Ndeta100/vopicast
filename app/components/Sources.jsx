@@ -1,6 +1,14 @@
 import { Segments } from './Segments'
 import { Slider } from './Slider'
-import { ArrowLeftRight, ChevronRight, Mic, Monitor, SlidersHorizontal, Video } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  ChevronRight,
+  Mic,
+  Monitor,
+  SlidersHorizontal,
+  Video,
+  ZoomIn,
+} from 'lucide-react'
 import { fills, opened } from '../media/scene.mjs'
 import { labels } from '../studio/options.mjs'
 
@@ -14,7 +22,7 @@ const hearing = {
   failed: 'Windows cannot pick out the sound of this one. Choose Everything.',
 }
 const icons = { screen: Monitor, camera: Video, mic: Mic }
-export function Sources({ sources, options, update, openSettings }) {
+export function Sources({ sources, options, update, reading, keys, openSettings }) {
   const { active, pending, toggle, sourceName, sound, setSound, soundState } = sources
   const game = options.kind === 'game'
   const screen = active.screen && sources.media.current.screen
@@ -50,6 +58,18 @@ export function Sources({ sources, options, update, openSettings }) {
           )
         })}
       </div>
+      {active.screen && (
+        <button
+          className="switch"
+          aria-pressed={reading.on}
+          title="Shows viewers the part around your mouse, large enough to read"
+          onClick={reading.toggle}
+        >
+          <ZoomIn />
+          {reading.on ? 'Zoom back out' : 'Zoom in to read'}
+          <small>{keys ? 'Ctrl + Shift + F12' : ''}</small>
+        </button>
+      )}
       {active.screen && (
         <Slider
           label="Screen zoom"

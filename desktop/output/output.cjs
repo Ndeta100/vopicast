@@ -7,6 +7,7 @@ const { args, recordArgs, indexRecording } = require('./encoder.cjs')
 const hardware = require('./hardware.cjs')
 const { Timeline, standby } = require('./continuity.cjs')
 const { createBroadcaster } = require('./broadcaster.cjs')
+const { describeFreeze, remember } = require('./freeze.cjs')
 const bindClips = require('./clips.cjs')
 const createVault = require('../accounts/destination.cjs')
 const bindTwitch = require('../accounts/twitch-window.cjs')
@@ -61,6 +62,8 @@ module.exports = function bindOutput(win, bridge, log) {
   const broadcaster = createBroadcaster(log)
   bridge.on('output:handover', broadcaster.describe)
   bridge.on('output:layers', broadcaster.layers)
+  let doing = null
+  bridge.on('output:doing', (said) => (doing = remember(doing, said, Date.now())))
   const vault = createVault(app.getPath('userData'), safeStorage)
   handle('page', (id) => Object.hasOwn(PAGES, id) && shell.openExternal(PAGES[id]))
   handle('servers', () => vault.servers())
@@ -331,8 +334,12 @@ module.exports = function bindOutput(win, bridge, log) {
     if (!job?.wrote || job.slate || job.ending || job.failed || job.writing || closing) return
     if (slept) return (job.wrote = now)
     if (now - job.wrote < 5000 || !broadcaster.ready() || contents.isDestroyed()) return
+    log.write(
+      'The window froze during a stream',
+      describeFreeze({ now, wrote: job.wrote, doing, metrics: app.getAppMetrics() }),
+    )
     job.wrote = 0
-    log.write('The window froze during a stream')
+    doing = null
     contents.forcefullyCrashRenderer()
   }, 1000)
   win.on('closed', () => {

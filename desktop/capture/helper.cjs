@@ -83,7 +83,9 @@ module.exports = function createHelper(win, bridge) {
       else if (kind === 'app') sound.aim({ id: +detail[0], name: source?.name })
       else if (kind === 'game') {
         const [state, id, ...title] = detail
-        sound.aim(state === 'open' ? { id: +id, name: title.join(' ') } : null)
+        // Away means its window is gone, and a new one may follow. Its sound can go on.
+        if (state !== 'away')
+          sound.aim(state === 'open' ? { id: +id, name: title.join(' ') } : null)
         tell(run, kind, state)
       } else if (kind) tell(run, kind, detail.join(' '))
     }

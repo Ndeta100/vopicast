@@ -147,7 +147,8 @@ start(async () => {
   await until('the end on YouTube', () => show.state === 'complete')
 
   // The next day.
-  await run('location.reload();0')
+  // From outside, because the window stops a page that reloads itself.
+  BrowserWindow.getAllWindows()[0].webContents.reload()
   await delay(2500)
   receive(ADDRESS, 'second.flv')
   await delay(500)

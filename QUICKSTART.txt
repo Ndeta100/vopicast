@@ -73,6 +73,8 @@ Do not share process listings since they can include the stream key.
 Settings offers automatic hardware detection. Vopicast reconnects up to
 three times per outage. Inside a game, hold Ctrl+Shift and press F with the
 number on the scene, such as F5. Ctrl+Shift+F10 mutes the microphone.
+Ctrl+Shift+F12 zooms in on your mouse, so viewers can read small words.
+Press it again to zoom back out.
 You can record while streaming. Use the sun or moon button to change theme.
 Verify your own inputs, upload and stream privacy before a public show.
 

@@ -1,6 +1,7 @@
 const { globalShortcut } = require('electron')
-// The same number as on the scene, so there is nothing to remember. F10 is the microphone, F11 saves a clip.
-const actions = { 10: 'mic', 11: 'clip' }
+// The same number as on the scene, so there is nothing to remember. F10 is the microphone, F11
+// saves a clip and F12 zooms in to read.
+const actions = { 10: 'mic', 11: 'clip', 12: 'read' }
 for (let i = 1; i <= 9; i++) actions[i] = 'scene:' + i
 
 // Work while a game has focus. Rare combinations avoid taking keys from other apps.

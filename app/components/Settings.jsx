@@ -284,9 +284,12 @@ export function Settings({
               <label>
                 <input
                   type="checkbox"
-                  checked={!!options.aiNoise}
-                  disabled={!options.voice || !!active.mic || !!pending}
-                  onChange={(e) => update({ aiNoise: e.target.checked })}
+                  checked={options.voice && !!options.aiNoise}
+                  disabled={!!active.mic || !!pending}
+                  onChange={(e) =>
+                    // Part of voice cleanup, so it cannot work without it.
+                    update(e.target.checked ? { aiNoise: true, voice: true } : { aiNoise: false })
+                  }
                 />{' '}
                 AI noise suppression · RNNoise
               </label>
@@ -294,12 +297,20 @@ export function Settings({
             <label>
               <input
                 type="checkbox"
-                checked={!options.nativeMic && options.autoGain}
+                checked={!options.nativeMic && options.voice && options.autoGain}
                 disabled={options.nativeMic || !options.voice || !!active.mic || !!pending}
                 onChange={(e) => update({ autoGain: e.target.checked })}
               />
               Automatic microphone gain
             </label>
+            {!options.voice && (
+              <p>
+                Voice cleanup is off, so nothing takes out noise or echo, or evens out your volume.
+              </p>
+            )}
+            {active.mic && (
+              <p>Turn your microphone off under Sources to change the choices above.</p>
+            )}
             <label>
               <input
                 type="checkbox"
@@ -438,7 +449,8 @@ export function Settings({
                 </label>
                 <p>
                   Hold Ctrl + Shift and press F with the number on the scene, such as F5 for scene
-                  5. Ctrl + Shift + F10 mutes or unmutes your microphone, and F11 saves a clip.
+                  5. Ctrl + Shift + F10 mutes or unmutes your microphone, F11 saves a clip, and F12
+                  zooms in on your mouse so viewers can read.
                   {!!blocked.length &&
                     ' Used by another app: ' +
                       blocked.map((k) => k.split('+').pop()).join(', ') +

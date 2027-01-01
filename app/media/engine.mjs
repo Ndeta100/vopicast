@@ -171,6 +171,7 @@ export function createEngine() {
       const { value, done } = await own.reader.read()
       if (done) return
       if (run === session && !own.closed) {
+        session.heard = performance.now()
         // Chromium stamps sound on the same clock as performance.now(). Arrival is the fallback.
         const arrived = performance.now() - (value.numberOfFrames * 1000) / RATE
         const stamped = value.timestamp / 1000
@@ -186,6 +187,7 @@ export function createEngine() {
     frame() {
       const session = run
       if (!session) return
+      session.drawn = performance.now()
       const n = slot(performance.now() - session.start, session.fps, session.last)
       if (n < 0) return
       // A busy card skips a frame instead of building up delay.
@@ -234,6 +236,13 @@ export function createEngine() {
           else close()
         },
       }
+    },
+    // For the problem log: how long ago, in milliseconds, the last picture and sound came by.
+    state() {
+      if (!run) return null
+      const now = performance.now()
+      const { drawn, heard, video, dropped } = run
+      return { picture: now - drawn, sound: now - heard, queue: video.encodeQueueSize, dropped }
     },
     stats() {
       if (!run) return null

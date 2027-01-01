@@ -36,6 +36,7 @@ import { kinds, mainScene, sceneFor, sceneName, sceneOrder } from './scenes.mjs'
 import { useAssistant } from './useAssistant'
 import { useChat } from './useChat'
 import { useClips } from './useClips'
+import { useCloseup } from './useCloseup'
 import { useEchoGuard } from './useEchoGuard'
 import { useHandover } from './useHandover'
 import { useExtras } from './useExtras'
@@ -108,7 +109,7 @@ export default function Studio() {
     // Never on top of something the person is busy with.
     show: () => document.querySelector('dialog[open]') || reportCard.current.showModal(),
   })
-  const outputs = useOutputs({ canvas, audio, desktop, options, picture, say, report })
+  const outputs = useOutputs({ canvas, audio, desktop, options, picture, scene, say, report })
   const { live, recording, phase } = outputs
   const sources = useSources({
     options,
@@ -136,6 +137,8 @@ export default function Studio() {
     },
   })
   const { media, active, pending, toggle } = sources
+  const reading = useCloseup({ desktop, active, media, say })
+  const { closeup } = reading
   sourcesOn.current = active
   // All sound of this PC is shared, so whatever Vopicast plays aloud reaches viewers that way.
   const fromSpeakers = active.sound === 'all' && volume('screen') > 0
@@ -170,7 +173,7 @@ export default function Studio() {
 
   useEffect(() => {
     const quick = hurry.current === scene
-    const program = { ...options, scene, quick, resting: !visible && !phase }
+    const program = { ...options, scene, quick, closeup, resting: !visible && !phase }
     return renderProgram(
       canvas.current,
       media.current,
@@ -194,7 +197,7 @@ export default function Studio() {
   useEffect(() => {
     if (!second) return
     const program = {
-      ...{ ...options, tall: second.tall, quick: hurry.current === scene },
+      ...{ ...options, tall: second.tall, quick: hurry.current === scene, closeup },
       scene: sceneFor(options, scene, second.tall),
     }
     return renderProgram(
@@ -342,6 +345,7 @@ export default function Studio() {
     enabled: options.hotkeys,
     leaveFocus: () => setFocus(false),
     saveClip: clips.save,
+    zoomToRead: reading.toggle,
     toggleMute() {
       if (!active.mic) return say('Microphone is off. Turn it on in Sources first.')
       setMuted((prev) => ({ ...prev, mic: !prev.mic }))
@@ -406,7 +410,13 @@ export default function Studio() {
       note: 'The stream did not start. The person can press Go live to try again.',
     }
   }
-  useNews({ desktop, options, busy: outputs.busy, say, openGoLive, setHold })
+  useNews({ desktop, options, busy: outputs.busy, say, openGoLive, setHold, report })
+  // Ended from the card that appears after a crash, so no output was running here to notice it.
+  const onHold = useRef(false)
+  useEffect(() => {
+    if (onHold.current && !hold && !live) report.end('')
+    onHold.current = !!hold
+  }, [hold, live])
   const assistant = useAssistant({
     desktop,
     say,
@@ -519,14 +529,15 @@ export default function Studio() {
             controls: (
               <>
                 <Sources
-                  {...{ sources, options, update }}
+                  {...{ sources, options, update, reading }}
+                  keys={!!desktop && options.hotkeys}
                   openSettings={() => settings.current.showModal()}
                 />
                 {active.camera && (
                   <CameraPanel {...{ options, update, desktop, media, active, sources }} />
                 )}
                 <Visible value={visible}>
-                  <Mixer {...{ active, card, muted, setMuted, options, update, mixer }} />
+                  <Mixer {...{ active, card, muted, setMuted, options, update, mixer, sources }} />
                 </Visible>
                 <YoutubePanel {...{ youtube, options, openDetails }} seen={youtube.seen} />
                 <ClipsPanel

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 const typing = (e) =>
   /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range'
 
-// Keys 1 to 9 in the window, and Ctrl+Shift+F1 to F11 inside other apps.
+// Keys 1 to 9 in the window, and Ctrl+Shift+F1 to F12 inside other apps.
 export function useShortcuts({
   order,
   desktop,
@@ -12,6 +12,7 @@ export function useShortcuts({
   selectScene,
   toggleMute,
   saveClip,
+  zoomToRead,
   leaveFocus,
 }) {
   const [blocked, setBlocked] = useState([])
@@ -25,7 +26,9 @@ export function useShortcuts({
       ? toggleMute()
       : action === 'clip'
         ? saveClip()
-        : choose(Number(action.split(':')[1]))
+        : action === 'read'
+          ? zoomToRead()
+          : choose(Number(action.split(':')[1]))
 
   useEffect(() => {
     desktop

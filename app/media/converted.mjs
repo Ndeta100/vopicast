@@ -25,7 +25,7 @@ export async function followScreen(desktop, fps, { onTrack, onClosed, onGame }) 
     if (!run) return early.push(message)
     if (message.run !== run) return
     if (message.kind === 'sdr' || message.kind === 'failed') answered()
-    if (message.kind === 'game') onGame(message.detail === 'open')
+    if (message.kind === 'game') onGame(message.detail)
     // Without a converted picture the ordinary capture notices this itself.
     if (message.kind === 'closed' && (track || message.detail === 'unplugged')) onClosed()
   }

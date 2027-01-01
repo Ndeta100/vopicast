@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Mic, MicOff, Volume2, VolumeX } from 'lucide-react'
 import { useVisible } from '../studio/useVisible'
 
-export function Channel({ id, enabled, muted, locked, level, onMute, onLevel, mixer }) {
+export function Channel({ id, enabled, muted, locked, level, onMute, onLevel, mixer, children }) {
   const ref = useRef(null)
   const peakLabel = useRef(null)
   const visible = useVisible()
@@ -64,6 +64,7 @@ export function Channel({ id, enabled, muted, locked, level, onMute, onLevel, mi
         style={{ '--level': level / 1.5 + '%' }}
         onChange={(e) => onLevel(+e.target.value)}
       />
+      {children}
     </div>
   )
 }

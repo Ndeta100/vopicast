@@ -46,6 +46,7 @@ export function useReport({ desktop, ...props }) {
         game: card || !active.sound ? '' : muted.screen ? 'muted' : 'on',
         gameDb: ((mixer.current?.peak('screen') || 0) - 1) * 60,
         gameVolume: options.screen,
+        loudness: mixer.current?.loudness(),
         usage: usage.current,
       })
       usage.current = null
@@ -62,6 +63,31 @@ export function useReport({ desktop, ...props }) {
         say(tip.text, tip.fix ? { label: tip.label, run: () => update(tip.fix) } : null)
       }
       if (data.sent && data.sent % 30 === 0) keep(data)
+    },
+    // The window broke during a stream and started again. The report goes on where it was saved
+    // last. Without a hold, the stream ended with the window.
+    broke(hold) {
+      let data = null
+      try {
+        data = readReport(localStorage.getItem(KEY))
+      } catch {}
+      if (!data?.running) return
+      const report = createReport(Date.now(), latest.current.picture, data)
+      report.broke(hold ? (hold.until ? 'standby' : 'on') : 'ended')
+      if (hold) running.current = report
+      else setLast(report.finish(data.ended, 'Vopicast had a problem and started again.'))
+      keep(data)
+    },
+    // The PC switched off, or Vopicast was closed, before the last report was finished.
+    unfinished() {
+      let data = null
+      try {
+        data = readReport(localStorage.getItem(KEY))
+      } catch {}
+      if (!data?.running || running.current) return
+      const report = createReport(Date.now(), latest.current.picture, data)
+      setLast(report.finish(data.ended, 'Vopicast or your PC closed before the stream ended.'))
+      keep(data)
     },
     end(failed) {
       const data = running.current?.finish(Date.now(), failed)

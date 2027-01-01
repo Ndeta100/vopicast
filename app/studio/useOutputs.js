@@ -15,7 +15,7 @@ const wanted = ['Stream ended.', 'Reconnect canceled.']
 
 // The stream, a second platform if there is one, and the recording. They run separately. Everything
 // with the same shape shares one encode.
-export function useOutputs({ canvas, audio, desktop, options, picture, say, report }) {
+export function useOutputs({ canvas, audio, desktop, options, picture, scene, say, report }) {
   const running = useRef({})
   const began = useRef({})
   const engine = useRef(null)
@@ -42,7 +42,7 @@ export function useOutputs({ canvas, audio, desktop, options, picture, say, repo
   const list = slots
     .filter((slot) => streams[slot].phase)
     .map((slot) => ({ slot, ...streams[slot], name: platforms[streams[slot].platform]?.name }))
-  latest.current = { list, stats, report }
+  latest.current = { list, stats, report, scene }
   const sending = list.filter(({ phase }) => phase === 'Sending')
   // Still live as long as one platform gets the picture. The status bar names the one that does not.
   const live = (sending[0] || list[0])?.phase || ''
@@ -67,7 +67,8 @@ export function useOutputs({ canvas, audio, desktop, options, picture, say, repo
       const more = other.current?.engine.stats()
       if (now)
         setStats({ fps: now.fps, rate: (+now.mbps + +(more?.mbps || 0)).toFixed(1) + ' Mbps' })
-      const { list, stats, report } = latest.current
+      const { list, stats, report, scene } = latest.current
+      desktop?.doing?.({ ...engine.current?.state(), scene, hidden: document.hidden })
       report.sample({
         streams: list.map((item) => ({
           ...item,
