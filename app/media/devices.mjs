@@ -69,7 +69,7 @@ export function micFailure(error, selected, native = false) {
     case 'NotFoundError':
     case 'OverconstrainedError':
       return selected
-        ? 'Selected mic unavailable. Reconnect it or choose Default in Settings.'
+        ? 'Selected mic unavailable. Reconnect it or choose another one in the Audio mixer.'
         : 'No compatible mic found. Check Windows Settings → System → Sound → Input.'
     case 'NotReadableError':
       return 'Mic could not start. Close other audio apps and test the input in Windows Sound.'

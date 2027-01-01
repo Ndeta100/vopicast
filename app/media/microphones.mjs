@@ -7,7 +7,9 @@ const plain = (label = '') =>
     .trim()
 export function micName(label) {
   const whole = plain(label)
-  return /\((.+)\)$/.exec(whole)?.[1] || whole || 'Microphone'
+  const inside = /\((.+)\)$/.exec(whole)?.[1]
+  // Windows counts devices it has seen before, as in "2- Blue Yeti".
+  return inside?.replace(/^\d+- /, '') || whole || 'Microphone'
 }
 
 const roles = ['default', 'communications']
@@ -48,6 +50,28 @@ export function describeMic({ deviceId, label }, devices) {
     camera,
     better: better ? { deviceId: better.deviceId, name: micName(better.label) } : null,
   }
+}
+
+// Every microphone to choose from, also the unusual ones, and what the Windows default means now.
+export function micChoices(devices, chosen, inUse) {
+  const all = devices.filter(({ kind, deviceId }) => kind === 'audioinput' && deviceId)
+  const inputs = all.filter(({ deviceId }) => !roles.includes(deviceId))
+  const short = inputs.map(({ label }) => micName(label))
+  const choices = inputs.map(({ deviceId, label }, i) => ({
+    deviceId,
+    // Two with the same name need all that Windows says about them.
+    name: !label
+      ? 'Microphone ' + (i + 1)
+      : short.indexOf(short[i]) === short.lastIndexOf(short[i])
+        ? short[i]
+        : plain(label),
+  }))
+  if (chosen && !inputs.some(({ deviceId }) => deviceId === chosen))
+    choices.push({ deviceId: chosen, name: 'Not connected' })
+  // While it is on, the one really open counts, because Windows can change its default meanwhile.
+  const label = all.find(({ deviceId }) => deviceId === 'default')?.label
+  const now = (!chosen && inUse?.name) || (label && micName(label))
+  return { choices, standard: 'Windows default' + (now ? ` (${now})` : '') }
 }
 
 // What was just plugged in. Nothing is new in the first list.

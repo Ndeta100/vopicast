@@ -1,17 +1,19 @@
 import { AudioLines } from 'lucide-react'
 import { Channel } from './Channel'
+import { MicPicker } from './MicPicker'
 
 // Which microphone viewers hear, because Windows decides that unless someone chose one.
-function InUse({ mic, pending, use }) {
+function InUse({ sources, options }) {
+  const { mic, pending, useMic: use } = sources
   return (
     <div className="inUse">
-      <small title={mic.name}>{mic.name}</small>
-      {mic.camera && (
+      <MicPicker {...{ sources, options }} />
+      {mic?.camera && (
         <p role="status">
           This one is in your webcam, so it also hears your room. A headset sounds clearer.
         </p>
       )}
-      {mic.better && (
+      {mic?.better && (
         <button disabled={!!pending} onClick={() => use(mic.better.deviceId)}>
           Use {mic.better.name}
         </button>
@@ -39,9 +41,7 @@ export function Mixer({ active, card, muted, setMuted, options, update, mixer, s
           onMute={() => setMuted({ ...muted, [id]: !muted[id] })}
           onLevel={(value) => update({ [id]: value })}
         >
-          {id === 'mic' && sources.mic && (
-            <InUse mic={sources.mic} pending={sources.pending} use={sources.useMic} />
-          )}
+          {id === 'mic' && <InUse {...{ sources, options }} />}
         </Channel>
       ))}
       {card && <div className="mutedNote">Microphone and PC sound are off in this scene</div>}
