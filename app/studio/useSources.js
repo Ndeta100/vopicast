@@ -381,6 +381,9 @@ export function useSources({
     if (await latest.current.toggle('mic', { replace: true, deviceId: deviceId || 'default' }))
       update({ micId: deviceId })
   }
+  // From a list. While the microphone is off, only the choice is remembered.
+  const chooseMic = (deviceId) =>
+    media.current.mic ? useMic(deviceId) : update({ micId: deviceId })
   const inUse = active.mic ? media.current.mic : null
   const mic = inUse ? describeMic(inUse, devices) : null
   const micsBefore = useRef(null)
@@ -620,6 +623,7 @@ export function useSources({
     chooseCamera,
     mic,
     useMic,
+    chooseMic,
     pick,
   }
 }

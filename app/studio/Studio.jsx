@@ -605,9 +605,7 @@ export default function Studio() {
           settings.current.close()
           readiness.current.showModal()
         }}
-        devices={sources.devices}
-        refresh={sources.refresh}
-        chooseCamera={sources.chooseCamera}
+        sources={sources}
       />
       <StreamDialog
         {...{ desktop, scenes, scene, options, update, active, volume, toggle, pending }}

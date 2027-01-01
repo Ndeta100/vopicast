@@ -16,7 +16,7 @@ test('unavailable, incomplete and empty device lists stay distinct', () => {
 test('mic errors distinguish privacy, missing selections, busy inputs and interruptions', () => {
   assert.match(micFailure({ name: 'NotAllowedError' }), /Privacy/)
   assert.match(micFailure({ name: 'NotFoundError' }), /Sound/)
-  assert.match(micFailure({ name: 'OverconstrainedError' }, 'old'), /Default/)
+  assert.match(micFailure({ name: 'OverconstrainedError' }, 'old'), /Audio mixer/)
   assert.match(micFailure({ name: 'NotReadableError' }), /other audio apps/)
   assert.match(micFailure({ name: 'AbortError' }), /interrupted/)
 })

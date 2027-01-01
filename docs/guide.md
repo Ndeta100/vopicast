@@ -107,7 +107,7 @@ With **Only the game**, viewers hear the program you share and nothing else: no 
 
 ## Which microphone viewers hear
 
-Vopicast uses the microphone that Windows has set as its default, unless you choose one in Settings. The Audio mixer shows its name, and says so when it is the one in your webcam, which also hears the room. Plug in another one and Vopicast offers it, but it never switches by itself.
+Vopicast uses the microphone that Windows has set as its default, unless you choose another one in the Audio mixer or in Settings. You can switch while you are live, and a muted microphone stays muted. The Audio mixer says so when it is the one in your webcam, which also hears the room. Plug in another one and Vopicast offers it, but it never switches by itself.
 
 ## Zoom in to read
 

@@ -1,3 +1,4 @@
+import { MicPicker } from './MicPicker'
 import { cameraName, camerasIn } from '../media/devices.mjs'
 import { WindowsDevices } from './WindowsDevices'
 import { About } from './About'
@@ -46,12 +47,11 @@ export function Settings({
   labels,
   active,
   pending,
-  devices,
-  refresh,
-  chooseCamera,
+  sources,
   blocked,
   checkSetup,
 }) {
+  const { devices, refresh, chooseCamera } = sources
   const sheet = useRef(null)
   const [at, setAt] = useState('look')
   const groups = () => [...sheet.current.querySelectorAll('.group')]
@@ -250,27 +250,10 @@ export function Settings({
         </Group>
         <Group id="voice">
           <div className="card">
-            {['mic'].map((id) => (
-              <label key={id}>
-                {labels[id]}
-                <select
-                  disabled={!!active[id] || !!pending}
-                  value={options[id + 'Id']}
-                  onChange={(e) => update({ [id + 'Id']: e.target.value })}
-                >
-                  <option value="">Default</option>
-                  {devices
-                    .filter(
-                      (d) => d.deviceId && d.kind === (id === 'mic' ? 'audioinput' : 'videoinput'),
-                    )
-                    .map((d, i) => (
-                      <option value={d.deviceId} key={d.deviceId}>
-                        {d.label || labels[id] + ' ' + (i + 1)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            ))}
+            <label>
+              {labels.mic}
+              <MicPicker {...{ sources, options }} />
+            </label>
             <label>
               <input
                 type="checkbox"
@@ -309,7 +292,10 @@ export function Settings({
               </p>
             )}
             {active.mic && (
-              <p>Turn your microphone off under Sources to change the choices above.</p>
+              <p>
+                To change voice cleanup, noise suppression or gain, turn your microphone off under
+                Sources.
+              </p>
             )}
             <label>
               <input
