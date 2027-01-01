@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { openMic } from '../media/microphone.mjs'
+import { describeMic, pluggedIn, realMics } from '../media/microphones.mjs'
 import { applyLens } from '../media/lens.mjs'
 import {
   cameraFailure,
@@ -239,8 +240,17 @@ export function useSources({
         await item.play().catch(() => {})
       },
       onClosed: () => item.lost?.(),
-      onGame(open) {
+      onGame(state) {
         if (!current()) return
+        // The window of the game is gone. Its last picture stays until it is clear whether the game
+        // closed or only changed its window, so viewers do not see the desktop behind it.
+        clearTimeout(item.held)
+        // After a closed game, the break scene gets a moment to appear first.
+        const wait = { open: 0, closed: 500 }[state] ?? 4000
+        if (state !== 'away' || latest.current.options.gameGuard)
+          item.held = setTimeout(() => item.play().catch(() => {}), wait)
+        if (state === 'away') return latest.current.options.gameGuard && item.pause()
+        const open = state === 'open'
         setGameOpen(open)
         latest.current.onGame(open)
       },
@@ -366,6 +376,24 @@ export function useSources({
     if (await latest.current.toggle('camera', { replace: true, deviceId }))
       update({ cameraId: deviceId })
   }
+  // The same for a microphone. Only ever after a click: another one could be in another room.
+  async function useMic(deviceId) {
+    if (await latest.current.toggle('mic', { replace: true, deviceId: deviceId || 'default' }))
+      update({ micId: deviceId })
+  }
+  const inUse = active.mic ? media.current.mic : null
+  const mic = inUse ? describeMic(inUse, devices) : null
+  const micsBefore = useRef(null)
+  useEffect(() => {
+    if (!devices.length) return
+    const added = pluggedIn(micsBefore.current, devices, inUse?.deviceId)
+    micsBefore.current = realMics(devices).map(({ deviceId }) => deviceId)
+    if (added && mic)
+      say(`${added.name} is connected. Viewers still hear ${mic.name}.`, {
+        label: 'Use the new one',
+        run: () => useMic(added.deviceId),
+      })
+  }, [devices])
   function cameraTrouble(error, deviceId) {
     const { text, fix } = cameraFailure(error, deviceId || options.cameraId)
     const [other] = camerasIn(devices).filter((d) => d.deviceId !== options.cameraId)
@@ -494,13 +522,14 @@ export function useSources({
       }
       if (id === 'mic') {
         lostMic.current = null
-        const known = item.helper.raw
-          ? await navigator.mediaDevices.enumerateDevices().catch(() => [])
-          : []
+        const known = await navigator.mediaDevices.enumerateDevices().catch(() => [])
         if (!stream.active) throw new DOMException('Mic stopped', 'AbortError')
         item.deviceId = item.helper.raw
           ? realDevice(item.helper.raw.getAudioTracks()[0].getSettings(), known)
-          : ''
+          : deviceId || options.micId
+        item.label =
+          item.helper.raw?.getAudioTracks()[0].label ||
+          known.find((d) => d.kind === 'audioinput' && d.deviceId === 'default')?.label
       }
       if (id === 'mic') mix.attach(id, stream, 0)
       if (previous) {
@@ -547,8 +576,15 @@ export function useSources({
       if (id === 'camera' && !previous) cameraTrouble(error, deviceId)
       else if (id === 'camera')
         say(cameraFailure(error, true).text + ' The camera from before stays on.')
-      else if (id === 'mic') say(micFailure(error, deviceId || options.micId, options.nativeMic))
-      else if (['NotAllowedError', 'AbortError'].includes(error.name))
+      else if (id === 'mic') {
+        const gone = ['NotFoundError', 'OverconstrainedError'].includes(error.name)
+        say(
+          micFailure(error, deviceId || options.micId, options.nativeMic),
+          gone && !previous && options.micId && realMics(devices).length
+            ? { label: 'Use the Windows default', run: () => useMic('') }
+            : null,
+        )
+      } else if (['NotAllowedError', 'AbortError'].includes(error.name))
         say(previous ? 'Current source unchanged.' : 'Capture canceled or permission denied.')
       else say(labels[id] + ' unavailable. Check permissions or choose another device.')
     } finally {
@@ -582,6 +618,8 @@ export function useSources({
     choices: items?.sources,
     toggle,
     chooseCamera,
+    mic,
+    useMic,
     pick,
   }
 }

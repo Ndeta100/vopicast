@@ -1,7 +1,8 @@
 // Runs while a window or screen is shared. On an HDR screen it captures the full picture and
 // converts it on the graphics card, because ordinary capture cuts every highlight off to white.
 // It also notices when a full-screen game closes. It talks to helper.cjs in short lines:
-//   out: sdr | ready <width> <height> <key>... | frame <n> | game open <process> <title> | game closed |
+//   out: sdr | ready <width> <height> <key>... | frame <n> | game open <process> <title> | game away |
+//        game closed |
 //        app <process> | closed | failed <why>
 //   in:  fps <n> | opened <key>... and it stops when the input closes, so it never outlives Vopicast.
 using System;
@@ -62,12 +63,23 @@ static class ScreenHelper {
         if (window == IntPtr.Zero) WatchGame();
         // Windows does not always report this by itself.
         else if (!IsWindow(window)) { Say("closed"); break; }
-      } while (!done.WaitOne(1000));
+      } while (!Rest());
       return 0;
     } catch (Exception e) {
       Say("failed " + e.Message.Replace('\r', ' ').Replace('\n', ' '));
       return 1;
     }
+  }
+  // A second until the next look. A game's window is watched much closer, because the desktop is in
+  // view the moment it is gone.
+  static bool Rest() {
+    for (int i = 0; i < 50; i++) {
+      if (done.WaitOne(20)) return true;
+      if (game == IntPtr.Zero || away || IsWindow(game)) continue;
+      away = true;
+      Say("game away");
+    }
+    return false;
   }
   static void Listen() {
     string line;
@@ -89,6 +101,7 @@ static class ScreenHelper {
   // whatever fills the screen for a while. Only its closing counts, not switching away from it.
   static IntPtr game, filling;
   static int filled, missing;
+  static bool away;
   static void WatchGame() {
     var front = GetForegroundWindow();
     bool full = front != IntPtr.Zero && Fills(front);
@@ -98,9 +111,10 @@ static class ScreenHelper {
       if (filled >= 8) { game = front; SayGame(); }
     } else if (IsWindow(game)) missing = 0;
     else if (full) { game = front; missing = 0; SayGame(); } // Many games replace their window while starting.
-    else if (++missing >= 2) { game = IntPtr.Zero; missing = 0; Say("game closed"); }
+    else if (++missing >= 2) { game = IntPtr.Zero; missing = 0; away = false; Say("game closed"); }
   }
   static void SayGame() {
+    away = false;
     var title = new System.Text.StringBuilder(200);
     GetWindowText(game, title, 200);
     Say("game open " + Program(game) + " " + title.ToString().Replace('\r', ' ').Replace('\n', ' '));

@@ -254,7 +254,16 @@ export const settings = {
   save_copy_of_stream: toggle('keepCopy'),
   hide_vopicast_from_viewers: toggle('hideSelf'),
   voice_cleanup: { ...toggle('voice'), off: 'mic' },
-  strong_noise_removal: { ...toggle('aiNoise'), off: 'mic' },
+  strong_noise_removal: {
+    ...toggle('aiNoise'),
+    // Part of voice cleanup, so it cannot work without it.
+    read: (o) => (o.voice && o.aiNoise ? 'on' : 'off'),
+    parse(value) {
+      const change = toggle('aiNoise').parse(value)
+      return change?.aiNoise ? { ...change, voice: true } : change
+    },
+    off: 'mic',
+  },
   reconnect_by_itself: { ...toggle('reconnect'), idle: true },
   keep_live_if_window_crashes: { ...toggle('continuity'), idle: true },
   separate_audio_tracks: { ...toggle('stems'), idle: true },

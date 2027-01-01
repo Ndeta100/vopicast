@@ -58,7 +58,8 @@ start(async () => {
   await shot('light')
   await click('Done')
   // Still there the next day.
-  await run('location.reload();0')
+  // From outside, because the window stops a page that reloads itself.
+  studio.webContents.reload()
   await delay(2500)
   assert(!(await shown()), 'Only opens by itself right after a stream')
   await click('Last stream')

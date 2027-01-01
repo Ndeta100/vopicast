@@ -430,6 +430,8 @@ footer.bad svg {
 }
 .toast button {
   min-height: 34px;
+}
+.toast button:not(.primary) {
   background: var(--raised);
 }
 

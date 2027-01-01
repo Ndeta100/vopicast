@@ -105,6 +105,14 @@ The helper also notices when a full-screen game closes, so viewers see your brea
 
 With **Only the game**, viewers hear the program you share and nothing else: no notifications, calls or music from other apps. When you share your whole screen, Vopicast follows the game that fills it, and is silent until there is one. If that takes longer than 20 seconds while you are live, it offers to share all sound. `screen-helper.exe sound` records the program through Windows (process loopback), without touching the game.
 
+## Which microphone viewers hear
+
+Vopicast uses the microphone that Windows has set as its default, unless you choose one in Settings. The Audio mixer shows its name, and says so when it is the one in your webcam, which also hears the room. Plug in another one and Vopicast offers it, but it never switches by itself.
+
+## Zoom in to read
+
+A large monitor is made smaller to fit a stream, and then its words are too small for viewers. Press **Zoom in to read** under Sources, or Ctrl + Shift + F12 in any app, and half of the screen fills the picture, around the mouse. The picture follows when the mouse leaves its middle. Press again to zoom back out. With a single window shared, it zooms in on the middle.
+
 ## Clips
 
 While you share, stream or record, Vopicast keeps the last 30 seconds in memory as finished video. Press **Clip**, or Ctrl + Shift + F11 inside a game, to save them. You can keep 15 or 60 seconds instead. The upright copy puts your camera above the middle of the game, for TikTok and Shorts. Clips go to Videos › Vopicast › Clips and are never uploaded.

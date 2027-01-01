@@ -55,7 +55,8 @@ start(async () => {
   await waitFor('Preview')
 
   // Close and come back, as if it were the next day.
-  await run('location.reload();0')
+  // From outside, because the window stops a page that reloads itself.
+  BrowserWindow.getAllWindows()[0].webContents.reload()
   await delay(2500)
   receive(ADDRESS + '/test', 'second.flv')
   await delay(500)

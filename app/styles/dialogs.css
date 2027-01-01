@@ -270,7 +270,7 @@ dialog.report {
   color: var(--sub);
   font-variant-numeric: tabular-nums;
 }
-.report li[data-is='lost'] time {
+.report li:is([data-is='lost'], [data-is='broke']) time {
   color: var(--danger);
 }
 .report li[data-is='lowered'] time {

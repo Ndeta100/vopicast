@@ -1,4 +1,5 @@
 import { findLayout, fitWords } from './layouts.mjs'
+import { closeUp } from './closeup.mjs'
 import { composite } from './d3d.mjs'
 import { needNow } from './edges.mjs'
 import { frameOf, splitOf } from './frame.mjs'
@@ -140,12 +141,13 @@ export function view(screen, options, box = screenBox(options)) {
   const w = videoWidth * s,
     h = videoHeight * s
   const place = (room, size, at = 0.5) => (room - size) * (size > room ? at : 0.5)
-  return {
+  const rect = {
     x: box.x + place(box.w, w, options.screenX),
     y: box.y + place(box.h, h, options.screenY),
     w,
     h,
   }
+  return options.closeup ? closeUp(options.closeup, rect, screen, box) : rect
 }
 
 // The picture's own colors in place of black bars, so soft and slow that they never distract from

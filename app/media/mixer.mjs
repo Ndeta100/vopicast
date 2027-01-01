@@ -15,6 +15,27 @@ export function createMixer() {
   limiter.connect(sent)
   sent.smoothingTimeConstant = 0
   const spectrum = new Float32Array(sent.frequencyBinCount)
+  // How loud the whole stream is to an ear, as platforms measure it (ITU-R BS.1770), left and right.
+  const shelf = ctx.createBiquadFilter()
+  shelf.type = 'highshelf'
+  shelf.frequency.value = 1500
+  shelf.gain.value = 4
+  // One channel is heard on both sides, so it counts twice.
+  shelf.channelCount = 2
+  shelf.channelCountMode = 'explicit'
+  const rumble = ctx.createBiquadFilter()
+  rumble.type = 'highpass'
+  rumble.frequency.value = 38
+  rumble.Q.value = -6
+  const sides = ctx.createChannelSplitter(2)
+  limiter.connect(shelf).connect(rumble).connect(sides)
+  const ears = [0, 1].map((side) => {
+    const ear = ctx.createAnalyser()
+    ear.fftSize = 32768
+    sides.connect(ear, side)
+    return ear
+  })
+  const heard = new Float32Array(32768)
   const channels = {}
   const music = ctx.createGain()
   music.connect(limiter)
@@ -204,6 +225,15 @@ export function createMixer() {
       let top = 0
       for (const value of mic.whole) if (value > 0.985 || value < -0.985) top++
       return top > 3
+    },
+    // In LUFS, over the last two thirds of a second.
+    loudness() {
+      let power = 0
+      for (const ear of ears) {
+        ear.getFloatTimeDomainData(heard)
+        for (const value of heard) power += value * value
+      }
+      return -0.691 + 10 * Math.log10(power / heard.length)
     },
     peak(id) {
       return Math.max(0, 1 + Math.log10(peak(id)) / 3)

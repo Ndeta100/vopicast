@@ -2,7 +2,15 @@
 
 How Vopicast is tested, what the last results were, and what nobody has tested yet.
 
-Results below are from 29 to 31 December 2026, for versions 0.4.0 to 0.6.0, on one PC: Ryzen 7 7800X3D, Radeon RX 7800 XT and AMD integrated graphics, Windows 11 with a 175 Hz HDR monitor.
+Results below are from 29 December 2026 to 1 January 2027, for versions 0.4.0 to 0.7.0, on one PC: Ryzen 7 7800X3D, Radeon RX 7800 XT and AMD integrated graphics, Windows 11 with a 175 Hz HDR monitor.
+
+## New in 0.7.0
+
+Tested on 1 January 2027, after a real stream that froze at its end. The unit tests and these window tests passed: closing, report, handover, takeover, headset, first-stream, youtube, closeup and mics. In the closing test, the recorded stream went from the game straight to the break scene. The other window tests were not repeated for this version.
+
+The tests for the next day (report, first-stream and youtube) never really opened the window again before. Now they do, and pass.
+
+Not tested: a real microphone being plugged in, and the new answer to a closing game with a real game. What made the window freeze is not known yet; the problem log now says more about it.
 
 ## New in 0.6.0
 
@@ -14,7 +22,7 @@ Nobody has tried a long stream with moving pictures yet.
 
 | What                                               | Result                                                                                  |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Unit tests                                         | 182 of 182 pass in 0.6.0                                                                |
+| Unit tests                                         | 195 of 195 pass in 0.7.0                                                                |
 | Tests in the real window                           | All pass, except the exclusive full-screen game, which is not steady yet                |
 | Build and tests on a clean PC                      | Pass on GitHub, with Microsoft's compiler                                               |
 | Six-minute 1080p60 stream                          | Passes. Sound stayed within −2 to 13 ms of the picture                                  |
@@ -68,6 +76,7 @@ The takeover needs a graphics card that encodes video. A frozen window is notice
 | `npm run echo`           | A mic that hears its own stream is muted                                              | Pass, muted after 11 seconds            |
 | `npm run silent-game`    | A shared game is silent and Windows has no speakers or headphones. The studio says so | Pass                                    |
 | `npm run headset`        | A Bluetooth headset drops out and returns                                             | Pass                                    |
+| `npm run mics`           | A headset is plugged in while a webcam microphone is on. Only a click may switch      | Pass                                    |
 | `npm run music`          | Music plays softly and drops while someone talks                                      | Pass                                    |
 | `tests/mic-pipeline.cjs` | The Windows microphone path, with a generated signal                                  | Pass                                    |
 
