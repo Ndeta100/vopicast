@@ -82,6 +82,9 @@ start(async () => {
   assert.equal(await run('opened.length'), before, 'Choosing turned the microphone on')
   await click('Mic · Off')
   await delay(300)
+  // Starting soon sends no sound, so its mute button is locked.
+  await run("document.querySelector('[data-scene=camera]').click();0")
+  await delay(500)
   await click('Mute Microphone')
   await choose('.mixer', 'web')
   assert.deepEqual(await run(`opened.slice(${before})`), ['head', 'web'])
