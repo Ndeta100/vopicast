@@ -22,6 +22,7 @@ start(async () => {
     window.known=[byDefault,web,cam];window.opened=[]
     navigator.mediaDevices.enumerateDevices=async()=>window.known
     navigator.mediaDevices.getUserMedia=async q=>{
+      if(q.video){const c=document.createElement('canvas'),x=c.getContext('2d');setInterval(()=>x.fillRect(0,0,9,9),50);return c.captureStream(30)}
       const id=q.audio.deviceId?.exact||'default'
       window.opened.push(id)
       if(!window.known.some(d=>d.deviceId===id))throw new DOMException('gone','OverconstrainedError')
@@ -82,9 +83,9 @@ start(async () => {
   assert.equal(await run('opened.length'), before, 'Choosing turned the microphone on')
   await click('Mic · Off')
   await delay(300)
-  // Starting soon sends no sound, so its mute button is locked.
+  // Starting soon sends no sound, so its mute button is locked. This scene turns the camera on.
   await run("document.querySelector('[data-scene=camera]').click();0")
-  await delay(500)
+  await delay(1500)
   await click('Mute Microphone')
   await choose('.mixer', 'web')
   assert.deepEqual(await run(`opened.slice(${before})`), ['head', 'web'])
